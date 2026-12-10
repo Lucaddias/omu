@@ -131,11 +131,12 @@ func sha256Streaming() throws {
 func pesosDeclarados() {
     #expect(Pesos.todos.count == 2)
     for peso in Pesos.todos {
-        #expect(peso.bytes > 1_000_000_000)
+        #expect(peso.bytes > 100_000_000)
         #expect(peso.sha256.count == 64)
         #expect(peso.url.scheme == "https")
     }
-    #expect(Pesos.whisperLargeV3.bytes == 3_095_033_483)
+    #expect(Pesos.whisper.nomeArquivo == "ggml-large-v3-turbo-q5_0.bin")
+    #expect(Pesos.whisper.bytes == 574_041_195)
     #expect(Pesos.qwen35_9B.bytes == 6_169_341_984)
 }
 

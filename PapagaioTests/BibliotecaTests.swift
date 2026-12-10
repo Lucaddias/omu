@@ -50,15 +50,13 @@ private actor ContadorDeCleanup {
     func valor() -> Int { quantidade }
 }
 
-// A fila serial da `Biblioteca` é a invariante que impede o Whisper (3 GB) e o
-// Qwen (10,7 GB) de carregarem ao mesmo tempo num Mac cujo piso é 18 GB. Até
-// agora ela não tinha teste nenhum: o `.xcodeproj` tinha um único target.
+// A fila serial da `Biblioteca` impede que Whisper e Qwen fiquem
+// carregados ao mesmo tempo.
 //
 // Os testes não carregam modelo. A pasta de pesos aponta para um diretório
 // temporário vazio, então o `Preflight` reprova logo no começo de
 // `executarProcessamento` e o pipeline retorna cedo — o que exercita
-// exatamente a mecânica da fila (entrar, virar ativo, terminar, chamar o
-// próximo) sem tocar em 13,7 GB.
+// a mecânica da fila (entrar, virar ativo, terminar, chamar o próximo).
 
 @MainActor
 private func bibliotecaDeTeste() throws -> (Biblioteca, URL) {

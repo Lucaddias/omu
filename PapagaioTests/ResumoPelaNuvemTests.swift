@@ -141,7 +141,7 @@ func modoDecideOsPesosExigidos() throws {
     // preflight para antes de olhar os pesos.)
     #expect(!modelos.faltando.contains(Pesos.qwen35_9B))
     if Preflight.ramInstalada >= Preflight.ramMinimaNaNuvem {
-        #expect(modelos.faltando == [Pesos.whisperLargeV3])
+        #expect(modelos.faltando == [Pesos.whisper])
     }
 
     // Outra instância lê a mesma escolha: é o que acontece ao reabrir o app.
@@ -187,7 +187,7 @@ func trocarPastaEVerificarAlternaAutomaticamente() throws {
     #expect(!modelos.qwenBaixado)
     #expect(modelos.nuvemAtivadaAutomaticamente)
     if Preflight.ramInstalada >= Preflight.ramMinimaNaNuvem {
-        #expect(modelos.faltando == [Pesos.whisperLargeV3])
+        #expect(modelos.faltando == [Pesos.whisper])
     }
 
     var mudancas: [ModoDeResumo] = []
@@ -247,8 +247,8 @@ func trocarPastaOuVoltarAoContainerDisparaAoFicarPronto() throws {
     try FileManager.default.createDirectory(at: pastaComWhisper, withIntermediateDirectories: true)
     try FileManager.default.createDirectory(at: pastaVazia, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: raiz) }
-    _ = try criarPesoValido(Pesos.whisperLargeV3, em: pastaDoContainer)
-    _ = try criarPesoValido(Pesos.whisperLargeV3, em: pastaComWhisper)
+    _ = try criarPesoValido(Pesos.whisper, em: pastaDoContainer)
+    _ = try criarPesoValido(Pesos.whisper, em: pastaComWhisper)
 
     let modelos = ModelosViewModel(
         pastaDoContainer: pastaDoContainer,
@@ -282,6 +282,70 @@ func trocarPastaOuVoltarAoContainerDisparaAoFicarPronto() throws {
     #expect(modelos.modo == .nuvemPrivada)
     #expect(modelos.pronto)
     #expect(disparosDePronto == 2)
+}
+
+@MainActor
+@Test("Tamanho do download usa MB ou GB com o separador decimal do idioma")
+func formatacaoDoTamanhoDosModelos() {
+    let pt = Locale(identifier: "pt_BR")
+    let en = Locale(identifier: "en_US")
+    let total = Pesos.whisper.bytes + Pesos.qwen35_9B.bytes
+
+    #expect(ModelosViewModel.formatarTamanho(Pesos.whisper.bytes, locale: pt) == "574 MB")
+    #expect(ModelosViewModel.formatarTamanho(Pesos.whisper.bytes, locale: en) == "574 MB")
+    #expect(ModelosViewModel.formatarTamanho(Pesos.qwen35_9B.bytes, locale: pt) == "6,2 GB")
+    #expect(ModelosViewModel.formatarTamanho(Pesos.qwen35_9B.bytes, locale: en) == "6.2 GB")
+    #expect(ModelosViewModel.formatarTamanho(total, locale: pt) == "6,7 GB")
+    #expect(ModelosViewModel.formatarTamanho(total, locale: en) == "6.7 GB")
+}
+
+@MainActor
+@Test("A migração do Whisper só apaga pesos obsoletos do container com o substituto disponível")
+func migracaoDoWhisperPreservaAPastaEscolhida() throws {
+    let (preferencias, nome) = preferenciasDeTeste()
+    defer { preferencias.removePersistentDomain(forName: nome) }
+    let fm = FileManager.default
+    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let container = raiz.appendingPathComponent("Container", isDirectory: true)
+    let escolhida = raiz.appendingPathComponent("Escolhida", isDirectory: true)
+    defer { try? fm.removeItem(at: raiz) }
+    let nomes = ["ggml-large-v3.bin", "ggml-large-v3.bin.parcial"]
+    let dados = Data("peso anterior".utf8)
+
+    for pasta in [container, escolhida] {
+        try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
+        for arquivo in nomes {
+            try dados.write(to: pasta.appendingPathComponent(arquivo))
+        }
+    }
+    let modelos = ModelosViewModel(
+        pastaDoContainer: container,
+        ignorarPastaEscolhidaPersistida: true,
+        preferencias: preferencias,
+        disponibilidadeDaNuvem: { .disponivel },
+        guardarPastaEscolhida: { $0 },
+        esquecerPastaEscolhida: {}
+    )
+
+    modelos.verificar()
+    for arquivo in nomes {
+        #expect(fm.fileExists(atPath: container.appendingPathComponent(arquivo).path))
+    }
+
+    let atual = try criarPesoValido(Pesos.whisper, em: container)
+    modelos.escolher(escolhida)
+    modelos.limparPesosObsoletosDoContainer()
+    for arquivo in nomes {
+        #expect(fm.fileExists(atPath: container.appendingPathComponent(arquivo).path))
+        #expect(try Data(contentsOf: escolhida.appendingPathComponent(arquivo)) == dados)
+    }
+
+    modelos.usarOContainer()
+    #expect(fm.fileExists(atPath: atual.path))
+    for arquivo in nomes {
+        #expect(!fm.fileExists(atPath: container.appendingPathComponent(arquivo).path))
+        #expect(try Data(contentsOf: escolhida.appendingPathComponent(arquivo)) == dados)
+    }
 }
 
 @MainActor

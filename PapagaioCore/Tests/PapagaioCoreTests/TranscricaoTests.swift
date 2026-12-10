@@ -4,12 +4,12 @@ import Testing
 import WhisperRuntime
 @testable import PapagaioCore
 
-/// Os testes que carregam o peso de 3 GB só rodam se ele estiver na máquina.
+/// Os testes que carregam o peso do Whisper só rodam se ele estiver na máquina.
 /// Em CI sem o modelo, eles são pulados em vez de falharem.
 private var modeloWhisper: URL? {
     let caminho = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Documents/InterviewLab/Models")
-        .appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo)
+        .appendingPathComponent(Pesos.whisper.nomeArquivo)
     return FileManager.default.fileExists(atPath: caminho.path) ? caminho : nil
 }
 
@@ -148,11 +148,8 @@ func decodificadorPCMCru() async throws {
 
 // MARK: - Transcrição real
 
-/// Testes que carregam os 3 GB do Whisper.
-///
-/// `.serialized`: o swift-testing roda em paralelo por padrão, e dois modelos
-/// grandes ao mesmo tempo estouram a GPU
-/// (`kIOGPUCommandBufferCallbackErrorOutOfMemory`) numa máquina de 24 GB.
+/// Testes com o Whisper real. A execução serial evita a disputa por
+/// memória da GPU entre contextos independentes.
 @Suite(.serialized)
 struct TestesComModeloWhisper {
     @Test("WhisperEngine transcreve áudio real em PT-BR, in-process",

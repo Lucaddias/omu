@@ -389,7 +389,7 @@ func semEntitlementNaoHaNuvem() async {
 @Test("Na nuvem privada só o Whisper precisa estar em disco")
 func pesosPorModo() {
     #expect(Pesos.necessarios(para: .local) == Pesos.todos)
-    #expect(Pesos.necessarios(para: .nuvemPrivada) == [Pesos.whisperLargeV3])
+    #expect(Pesos.necessarios(para: .nuvemPrivada) == [Pesos.whisper])
     #expect(Preflight.ramMinima(para: .local) == Preflight.ramMinima)
     #expect(Preflight.ramMinima(para: .nuvemPrivada) == 8 * 1_073_741_824)
     #expect(Preflight.ramMinimaNaNuvem < Preflight.ramMinima)
@@ -401,9 +401,9 @@ func preflightDaNuvem() {
     let vazia = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let gb: Int64 = 1_073_741_824
 
-    // 6 GB livres bastam para o Whisper (3,1 GB) mais a folga…
-    let preflight = Preflight(pastaDeModelos: vazia, discoLivre: 6 * gb)
-    #expect(preflight.avaliar(para: .nuvemPrivada) == .pesosFaltando([Pesos.whisperLargeV3]))
+    // 3 GiB livres bastam para o Whisper (574 MB) mais a folga…
+    let preflight = Preflight(pastaDeModelos: vazia, discoLivre: 3 * gb)
+    #expect(preflight.avaliar(para: .nuvemPrivada) == .pesosFaltando([Pesos.whisper]))
 
     // …mas não para os dois pesos do modo local.
     if Preflight.ramInstalada >= Preflight.ramMinima {

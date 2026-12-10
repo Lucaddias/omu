@@ -80,19 +80,19 @@ public struct WhisperEngine: TranscriptionEngine {
     /// Um só lugar para o identificador: ele vai para `Arquivo.engineTranscricao`
     /// e para o registro no `CicloDeVidaDeModelos`, e os três divergirem seria
     /// um bug silencioso nos metadados.
-    public static let identificador = "whisper-large-v3"
+    public static let identificador = "whisper-large-v3-turbo-q5_0"
 
     public let identifier = WhisperEngine.identificador
 
     private let contexto: ContextoWhisper
 
-    /// - Parameter modelo: caminho do `ggml-large-v3.bin`.
+    /// - Parameter modelo: caminho do `ggml-large-v3-turbo-q5_0.bin`.
     public init(modelo: URL) {
         self.contexto = ContextoWhisper(modelo: modelo)
     }
 
-    /// Reaproveita um contexto já carregado — é o que mantém os 3 GB residentes
-    /// entre transcrições.
+    /// Reaproveita o contexto residente entre transcrições e evita recarregar
+    /// o arquivo de ~574 MB.
     public init(contexto: ContextoWhisper) {
         self.contexto = contexto
     }
