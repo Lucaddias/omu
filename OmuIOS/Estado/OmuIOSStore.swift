@@ -126,7 +126,9 @@ final class OmuIOSStore {
 
     @ObservationIgnored private var inicializado = false
     @ObservationIgnored private var tarefaDownload: Task<Void, Never>?
+    @ObservationIgnored private var tokenDownload: UUID?
     @ObservationIgnored private var tarefasProcessamento: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var tokensProcessamento: [UUID: UUID] = [:]
     @ObservationIgnored private var sessaoGravacao: SessaoGravacao?
     @ObservationIgnored private var tarefaMedicaoGravacao: Task<Void, Never>?
 
@@ -245,9 +247,19 @@ final class OmuIOSStore {
         bytesTotais = Pesos.whisper.bytes
 
         let baixador = downloadDeModelos
+        let token = UUID()
+        tokenDownload = token
         tarefaDownload = Task { [weak self] in
+            defer {
+                if let self, self.tokenDownload == token {
+                    self.tokenDownload = nil
+                    self.tarefaDownload = nil
+                }
+            }
+
             do {
                 let parciais = await baixador.bytesParciais(de: Pesos.whisper)
+                guard self?.tokenDownload == token else { return }
                 if parciais > 0 {
                     self?.bytesBaixados = parciais
                     self?.progressoDownload = min(
@@ -258,24 +270,24 @@ final class OmuIOSStore {
 
                 _ = try await baixador.baixar(Pesos.whisper) { [weak self] progresso in
                     Task { @MainActor [weak self] in
-                        guard let self else { return }
+                        guard let self, self.tokenDownload == token else { return }
                         self.bytesBaixados = progresso.bytesRecebidos
                         self.bytesTotais = progresso.bytesTotais
                         self.progressoDownload = progresso.fracao
                     }
                 }
 
-                guard let self else { return }
+                guard let self, self.tokenDownload == token else { return }
                 self.baixandoModelo = false
                 self.erroDownload = nil
                 self.atualizarEstadoDoModelo()
-                await self.processarPendentesSePronto()
+                self.processarPendentesSePronto()
             } catch is CancellationError {
-                guard let self else { return }
+                guard let self, self.tokenDownload == token else { return }
                 self.baixandoModelo = false
                 self.atualizarEstadoDoModelo()
             } catch {
-                guard let self else { return }
+                guard let self, self.tokenDownload == token else { return }
                 self.baixandoModelo = false
                 self.erroDownload = error.localizedDescription
                 self.atualizarEstadoDoModelo()
@@ -284,6 +296,7 @@ final class OmuIOSStore {
     }
 
     func cancelarDownload() {
+        tokenDownload = nil
         tarefaDownload?.cancel()
         tarefaDownload = nil
         baixandoModelo = false
@@ -330,6 +343,7 @@ final class OmuIOSStore {
     }
 
     func apagar(_ arquivo: Arquivo) async {
+        tokensProcessamento[arquivo.id.rawValue] = nil
         tarefasProcessamento[arquivo.id.rawValue]?.cancel()
         tarefasProcessamento[arquivo.id.rawValue] = nil
         estadosDeProcessamento[arquivo.id.rawValue] = nil
@@ -512,7 +526,9 @@ final class OmuIOSStore {
 
     func iniciarProcessamento(_ arquivo: Arquivo) {
         let id = arquivo.id.rawValue
+        tokensProcessamento[id] = nil
         tarefasProcessamento[id]?.cancel()
+        tarefasProcessamento[id] = nil
 
         atualizarEstadoDoModelo()
         guard whisperBaixado else {
@@ -522,22 +538,26 @@ final class OmuIOSStore {
             return
         }
 
+        let token = UUID()
+        tokensProcessamento[id] = token
         estadosDeProcessamento[id] = .naFila
         tarefasProcessamento[id] = Task { @MainActor [weak self] in
-            await self?.executarPipelineCompleto(para: arquivo.id)
+            await self?.executarPipelineCompleto(para: arquivo.id, token: token)
         }
     }
 
     func tentarResumirNovamente(_ arquivo: Arquivo) {
         let id = arquivo.id.rawValue
         tarefasProcessamento[id]?.cancel()
+        let token = UUID()
+        tokensProcessamento[id] = token
         estadosDeProcessamento[id] = .resumindo
         tarefasProcessamento[id] = Task { @MainActor [weak self] in
-            await self?.executarSomenteResumo(para: arquivo.id)
+            await self?.executarSomenteResumo(para: arquivo.id, token: token)
         }
     }
 
-    private func processarPendentesSePronto() async {
+    private func processarPendentesSePronto() {
         guard whisperBaixado else { return }
         for arquivo in arquivos where arquivo.trechos.isEmpty {
             if case .falha = estadosDeProcessamento[arquivo.id.rawValue] {
@@ -577,15 +597,23 @@ final class OmuIOSStore {
         )
     }
 
-    private func executarPipelineCompleto(para arquivoID: ArquivoID) async {
+    private func executarPipelineCompleto(para arquivoID: ArquivoID, token: UUID) async {
         let uuid = arquivoID.rawValue
-        defer { tarefasProcessamento[uuid] = nil }
+        guard tokensProcessamento[uuid] == token else { return }
+        defer {
+            if tokensProcessamento[uuid] == token {
+                tarefasProcessamento[uuid] = nil
+                tokensProcessamento[uuid] = nil
+            }
+        }
 
         guard let repositorio else {
             estadosDeProcessamento[uuid] = .falha("Repositório local indisponível.")
             return
         }
-        guard let completo = try? await repositorio.buscarCompleto(id: arquivoID) else {
+        let encontrado = try? await repositorio.buscarCompleto(id: arquivoID)
+        guard tokensProcessamento[uuid] == token else { return }
+        guard let completo = encontrado else {
             estadosDeProcessamento[uuid] = .falha("Conversa não encontrada no armazenamento.")
             return
         }
@@ -595,9 +623,11 @@ final class OmuIOSStore {
         do {
             let resultado = try await pipeline.processar(completo) { [weak self] fase in
                 Task { @MainActor [weak self] in
-                    self?.estadosDeProcessamento[uuid] = .de(fase)
+                    guard let self, self.tokensProcessamento[uuid] == token else { return }
+                    self.estadosDeProcessamento[uuid] = .de(fase)
                 }
             }
+            guard tokensProcessamento[uuid] == token else { return }
             atualizarItemEmMemoria(resultado)
             if resultado.resumo != nil {
                 estadosDeProcessamento[uuid] = .concluido
@@ -611,14 +641,17 @@ final class OmuIOSStore {
                 )
             }
         } catch is CancellationError {
+            guard tokensProcessamento[uuid] == token else { return }
             estadosDeProcessamento[uuid] = nil
         } catch {
+            guard tokensProcessamento[uuid] == token else { return }
             // A transcrição é persistida pelo `PipelineDeArquivo` antes do resumo.
             // Se o Apple Private Cloud Compute não estiver disponível (ex.: Simulador
             // ou dispositivo sem Apple Intelligence), preservamos a transcrição local
             // e registramos claramente o motivo.
-            if let salvo = try? await repositorio.buscarCompleto(id: arquivoID),
-               !salvo.trechos.isEmpty {
+            let salvo = try? await repositorio.buscarCompleto(id: arquivoID)
+            guard tokensProcessamento[uuid] == token else { return }
+            if let salvo, !salvo.trechos.isEmpty {
                 atualizarItemEmMemoria(salvo)
                 let motivo: String
                 if let erroNuvem = error as? ErroDaNuvemPrivada {
@@ -635,15 +668,23 @@ final class OmuIOSStore {
         }
     }
 
-    private func executarSomenteResumo(para arquivoID: ArquivoID) async {
+    private func executarSomenteResumo(para arquivoID: ArquivoID, token: UUID) async {
         let uuid = arquivoID.rawValue
-        defer { tarefasProcessamento[uuid] = nil }
+        guard tokensProcessamento[uuid] == token else { return }
+        defer {
+            if tokensProcessamento[uuid] == token {
+                tarefasProcessamento[uuid] = nil
+                tokensProcessamento[uuid] = nil
+            }
+        }
 
         guard let repositorio else {
             estadosDeProcessamento[uuid] = .falha("Repositório local indisponível.")
             return
         }
-        guard let completo = try? await repositorio.buscarCompleto(id: arquivoID) else {
+        let encontrado = try? await repositorio.buscarCompleto(id: arquivoID)
+        guard tokensProcessamento[uuid] == token else { return }
+        guard let completo = encontrado else {
             estadosDeProcessamento[uuid] = .falha("Conversa não encontrada.")
             return
         }
@@ -659,14 +700,18 @@ final class OmuIOSStore {
         do {
             let resultado = try await pipeline.resumirExistente(completo) { [weak self] fase in
                 Task { @MainActor [weak self] in
-                    self?.estadosDeProcessamento[uuid] = .de(fase)
+                    guard let self, self.tokensProcessamento[uuid] == token else { return }
+                    self.estadosDeProcessamento[uuid] = .de(fase)
                 }
             }
+            guard tokensProcessamento[uuid] == token else { return }
             atualizarItemEmMemoria(resultado)
             estadosDeProcessamento[uuid] = .concluido
         } catch is CancellationError {
+            guard tokensProcessamento[uuid] == token else { return }
             estadosDeProcessamento[uuid] = nil
         } catch {
+            guard tokensProcessamento[uuid] == token else { return }
             let motivo = (error as? ErroDaNuvemPrivada)?.description ?? error.localizedDescription
             estadosDeProcessamento[uuid] = .transcritoSemResumo(motivo: motivo)
         }

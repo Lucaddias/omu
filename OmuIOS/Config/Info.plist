@@ -26,6 +26,10 @@
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Ōmu grava o áudio das reuniões para gerar transcrições e resumos.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
