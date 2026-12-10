@@ -232,6 +232,59 @@ func trocarPastaEVerificarAlternaAutomaticamente() throws {
 }
 
 @MainActor
+@Test(
+    "escolher(_:) e usarOContainer() disparam aoFicarPronto quando a troca deixa o app pronto",
+    .enabled(if: Preflight.ramInstalada >= Preflight.ramMinimaNaNuvem)
+)
+func trocarPastaOuVoltarAoContainerDisparaAoFicarPronto() throws {
+    let (preferencias, nome) = preferenciasDeTeste()
+    defer { preferencias.removePersistentDomain(forName: nome) }
+    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let pastaDoContainer = raiz.appendingPathComponent("Container", isDirectory: true)
+    let pastaComWhisper = raiz.appendingPathComponent("ComWhisper", isDirectory: true)
+    let pastaVazia = raiz.appendingPathComponent("Vazia", isDirectory: true)
+    try FileManager.default.createDirectory(at: pastaDoContainer, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: pastaComWhisper, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: pastaVazia, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    _ = try criarPesoValido(Pesos.whisperLargeV3, em: pastaDoContainer)
+    _ = try criarPesoValido(Pesos.whisperLargeV3, em: pastaComWhisper)
+
+    let modelos = ModelosViewModel(
+        pastaDoContainer: pastaDoContainer,
+        ignorarPastaEscolhidaPersistida: true,
+        preferencias: preferencias,
+        disponibilidadeDaNuvem: { .disponivel },
+        guardarPastaEscolhida: { $0 },
+        esquecerPastaEscolhida: {}
+    )
+    var disparosDePronto = 0
+    modelos.aoFicarPronto = { disparosDePronto += 1 }
+
+    // Pasta sem pesos: não fica pronto e não dispara o callback.
+    modelos.escolher(pastaVazia)
+    #expect(!modelos.pronto)
+    #expect(disparosDePronto == 0)
+
+    // Pasta com Whisper (e sem Qwen, usando a nuvem privada automática): fica pronto e dispara.
+    modelos.escolher(pastaComWhisper)
+    #expect(modelos.modo == .nuvemPrivada)
+    #expect(modelos.pronto)
+    #expect(disparosDePronto == 1)
+
+    // Volta para pasta vazia antes de testar `usarOContainer()`.
+    modelos.escolher(pastaVazia)
+    #expect(!modelos.pronto)
+    #expect(disparosDePronto == 1)
+
+    // Voltar para o container que já tem Whisper deixa pronto e dispara.
+    modelos.usarOContainer()
+    #expect(modelos.modo == .nuvemPrivada)
+    #expect(modelos.pronto)
+    #expect(disparosDePronto == 2)
+}
+
+@MainActor
 @Test("Remover o modelo local só apaga o que o Ōmu baixou, e só com o resumo na nuvem")
 func removerModeloLocalRespeitaOModo() throws {
     let (preferencias, nome) = preferenciasDeTeste()
@@ -633,4 +686,67 @@ func falhaDaNuvemCaiNoModeloLocal() async throws {
     #expect(cenario.fila.todas().isEmpty)
     let erro = try #require(biblioteca.erros[cenario.arquivo.id.rawValue])
     #expect(erro.contains(Pesos.qwen35_9B.nomeArquivo))
+}
+
+private actor BloqueioDeCancelamentoDaNuvem {
+    private var entrou = false
+    private var esperaEntrada: CheckedContinuation<Void, Never>?
+    private var liberado = false
+    private var esperaLiberacao: CheckedContinuation<Void, Never>?
+
+    func registrarEntrada() {
+        entrou = true
+        esperaEntrada?.resume()
+        esperaEntrada = nil
+    }
+
+    func aguardarEntrada() async {
+        guard !entrou else { return }
+        await withCheckedContinuation { esperaEntrada = $0 }
+    }
+
+    func aguardarLiberacao() async {
+        guard !liberado else { return }
+        await withCheckedContinuation { esperaLiberacao = $0 }
+    }
+
+    func liberar() {
+        liberado = true
+        esperaLiberacao?.resume()
+        esperaLiberacao = nil
+    }
+}
+
+@MainActor
+@Test("Cancelar o processamento durante falha adiável da nuvem não regrava o pedido no disco")
+func cancelarDuranteFalhaAdiavelNaoRegravaNaFila() async throws {
+    let cenario = try await cenarioDaNuvem([])
+    defer { try? FileManager.default.removeItem(at: cenario.raiz) }
+    let biblioteca = cenario.biblioteca
+    var notificacoes: [String] = []
+    biblioteca.aoNotificar = { titulo, _, _ in notificacoes.append(titulo) }
+
+    let bloqueio = BloqueioDeCancelamentoDaNuvem()
+    biblioteca.resumirNaNuvem = { _, _ in
+        await withTaskCancellationHandler {
+            await bloqueio.registrarEntrada()
+            await bloqueio.aguardarLiberacao()
+        } onCancel: {
+            Task { await bloqueio.liberar() }
+        }
+        // Simula falha de rede chegando enquanto o processamento foi cancelado.
+        throw ErroDaNuvemPrivada.semConexao
+    }
+
+    biblioteca.enfileirarNovoResumo(cenario.arquivo)
+    await bloqueio.aguardarEntrada()
+
+    // Mover para a lixeira cancela a execução em curso e remove o pedido da fila.
+    let movido = await biblioteca.moverParaLixeira(cenario.arquivo)
+    #expect(movido)
+    #expect(await aguardarFimDoProcessamento(biblioteca))
+
+    #expect(cenario.fila.todas().isEmpty)
+    #expect(biblioteca.resumosAdiados.isEmpty)
+    #expect(notificacoes.isEmpty)
 }

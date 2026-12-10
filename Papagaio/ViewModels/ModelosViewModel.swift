@@ -197,12 +197,14 @@ final class ModelosViewModel {
             erro = "Não foi possível guardar a pasta escolhida: %@".localized(error.localizedDescription)
         }
         verificar()
+        if pronto { aoFicarPronto?() }
     }
 
     func usarOContainer() {
         esquecerPastaEscolhida()
         pastaEscolhida = nil
         verificar()
+        if pronto { aoFicarPronto?() }
     }
 
     var faltando: [PesoDeModelo] {

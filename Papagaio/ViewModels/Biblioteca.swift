@@ -1217,12 +1217,13 @@ final class Biblioteca {
         avisar: Bool,
         execucao: UUID
     ) async {
+        guard !Task.isCancelled, identificadorDaExecucao == execucao else { return }
         filaPersistida.adiarResumo(arquivo.id, espaco: arquivo.espaco, espera: espera)
         reagendarResumosAdiados()
-        guard identificadorDaExecucao == execucao else { return }
         resumosAdiados[arquivo.id.rawValue] = espera.mensagem
         if transcricaoNova {
             await publicarTranscricao(de: arquivo, execucao: execucao)
+            guard !Task.isCancelled, identificadorDaExecucao == execucao else { return }
         }
         // Uma nova tentativa que esbarra no mesmo motivo não avisa de novo.
         if avisar {
