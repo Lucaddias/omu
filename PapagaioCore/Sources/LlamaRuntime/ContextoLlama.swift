@@ -110,7 +110,12 @@ public actor ContextoLlama {
         llama_backend_init()
 
         var paramsModelo = llama_model_default_params()
+#if targetEnvironment(simulator)
+        // O MTLSimDriver tem o mesmo limite descrito no ContextoWhisper.
+        paramsModelo.n_gpu_layers = 0
+#else
         paramsModelo.n_gpu_layers = 999  // tudo na GPU via Metal
+#endif
 
         let modelo = caminhoDoModelo.path.withCString { caminho in
             llama_model_load_from_file(caminho, paramsModelo)

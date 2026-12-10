@@ -133,8 +133,15 @@ public actor ContextoWhisper {
 #endif
 
         var params = whisper_context_default_params()
+#if targetEnvironment(simulator)
+        // O MTLSimDriver pode abortar em _xpc_api_misuse ao alocar buffers
+        // de tensores ggml grandes via memória compartilhada do XPC.
+        params.use_gpu = false
+        params.flash_attn = false
+#else
         params.use_gpu = true
         params.flash_attn = true
+#endif
 
         let ponteiro = caminhoDoModelo.path.withCString { caminho in
             whisper_init_from_file_with_params(caminho, params)
