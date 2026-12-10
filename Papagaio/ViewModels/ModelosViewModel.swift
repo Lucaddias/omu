@@ -24,21 +24,66 @@ final class ModelosViewModel {
     /// por eles (a fila de processamento) pode continuar.
     var aoFicarPronto: (@MainActor () -> Void)?
 
+    /// Onde o resumo é gerado. Decide quais pesos são exigidos — e baixados:
+    /// na nuvem privada da Apple, só o Whisper.
+    private(set) var modo: ModoDeResumo
+    /// Chamado quando a escolha muda: quem processa (a `Biblioteca`) acompanha.
+    var aoMudarModo: (@MainActor (ModoDeResumo) -> Void)?
+
     private let pastaDoContainer: URL
     private let download: DownloadDeModelos
+    private let preferencias: UserDefaults
+    /// Injetável: os testes simulam um Mac que alcança a nuvem privada.
+    private let disponibilidadeDaNuvem: @MainActor () -> DisponibilidadeDaNuvemPrivada
+    private let guardarPastaEscolhida: @MainActor (URL) throws -> URL?
+    private let esquecerPastaEscolhida: @MainActor () -> Void
     private var tarefa: Task<Void, Never>?
 
 #if OMU_PERF
     init(pastaDoContainer: URL, ignorarPastaEscolhidaPersistida: Bool) {
         self.pastaDoContainer = pastaDoContainer
         self.download = DownloadDeModelos(pastaDeModelos: pastaDoContainer)
-        self.pastaEscolhida = ignorarPastaEscolhidaPersistida ? nil : PastaDeModelosDoUsuario.resolver()
+        let pastaEscolhida = ignorarPastaEscolhidaPersistida ? nil : PastaDeModelosDoUsuario.resolver()
+        self.pastaEscolhida = pastaEscolhida
+        self.preferencias = .standard
+        self.disponibilidadeDaNuvem = { NuvemPrivada.disponibilidade }
+        self.guardarPastaEscolhida = { url in
+            try PastaDeModelosDoUsuario.guardar(url)
+            return PastaDeModelosDoUsuario.resolver()
+        }
+        self.esquecerPastaEscolhida = { PastaDeModelosDoUsuario.esquecer() }
+        let pastaInicial = pastaEscolhida ?? pastaDoContainer
+        let qwenPresente = Preflight(pastaDeModelos: pastaInicial).pesoValido(Pesos.qwen35_9B, verificarChecksum: false)
+        // A medição de desempenho é a do pipeline local.
+        self.modo = PerfProbe.ativada ? .local : PreferenciaDeResumo.modoAtivo(qwenBaixado: qwenPresente)
     }
 #else
-    init(pastaDoContainer: URL) {
+    init(
+        pastaDoContainer: URL,
+        ignorarPastaEscolhidaPersistida: Bool = false,
+        preferencias: UserDefaults = .standard,
+        disponibilidadeDaNuvem: @escaping @MainActor () -> DisponibilidadeDaNuvemPrivada = { NuvemPrivada.disponibilidade },
+        guardarPastaEscolhida: @escaping @MainActor (URL) throws -> URL? = { url in
+            try PastaDeModelosDoUsuario.guardar(url)
+            return PastaDeModelosDoUsuario.resolver()
+        },
+        esquecerPastaEscolhida: @escaping @MainActor () -> Void = { PastaDeModelosDoUsuario.esquecer() }
+    ) {
         self.pastaDoContainer = pastaDoContainer
         self.download = DownloadDeModelos(pastaDeModelos: pastaDoContainer)
-        self.pastaEscolhida = PastaDeModelosDoUsuario.resolver()
+        let pastaEscolhida = ignorarPastaEscolhidaPersistida ? nil : PastaDeModelosDoUsuario.resolver()
+        self.pastaEscolhida = pastaEscolhida
+        self.preferencias = preferencias
+        self.disponibilidadeDaNuvem = disponibilidadeDaNuvem
+        self.guardarPastaEscolhida = guardarPastaEscolhida
+        self.esquecerPastaEscolhida = esquecerPastaEscolhida
+        let pastaInicial = pastaEscolhida ?? pastaDoContainer
+        let qwenPresente = Preflight(pastaDeModelos: pastaInicial).pesoValido(Pesos.qwen35_9B, verificarChecksum: false)
+        self.modo = PreferenciaDeResumo.modoAtivo(
+            em: preferencias,
+            qwenBaixado: qwenPresente,
+            disponibilidade: disponibilidadeDaNuvem()
+        )
     }
 #endif
 
@@ -46,20 +91,107 @@ final class ModelosViewModel {
     /// da pasta do usuário mexeria em arquivos que não são do app.
     var pasta: URL { pastaEscolhida ?? pastaDoContainer }
 
+    /// Se o modelo local de resumo (Qwen) está válido na pasta ativa.
+    var qwenBaixado: Bool {
+        Preflight(pastaDeModelos: pasta).pesoValido(Pesos.qwen35_9B, verificarChecksum: false)
+    }
+
     var pronto: Bool { resultado == .pronto || resultado == .termicoCritico }
 
     /// Verificação barata: tamanho em disco, não SHA-256 dos pesos (ver a nota
     /// em `Preflight.pesoValido`).
     func verificar() {
-        resultado = Preflight(pastaDeModelos: pasta).avaliar()
+        let atualizarAutomaticamente: Bool
+#if OMU_PERF
+        atualizarAutomaticamente = !PerfProbe.ativada && PreferenciaDeResumo.escolha(em: preferencias) == nil
+#else
+        atualizarAutomaticamente = PreferenciaDeResumo.escolha(em: preferencias) == nil
+#endif
+        if atualizarAutomaticamente {
+            let modoAtualizado = PreferenciaDeResumo.modoAtivo(
+                em: preferencias,
+                qwenBaixado: qwenBaixado,
+                disponibilidade: disponibilidadeDaNuvem()
+            )
+            if modoAtualizado != modo {
+                modo = modoAtualizado
+                aoMudarModo?(modoAtualizado)
+            }
+        }
+        resultado = Preflight(pastaDeModelos: pasta).avaliar(para: modo)
+    }
+
+    // MARK: - Modo de resumo
+
+    /// A nuvem privada da Apple pode ser oferecida neste Mac, neste build.
+    var nuvemDisponivel: Bool { disponibilidadeDaNuvem() == .disponivel }
+
+    /// Verdadeiro quando a nuvem privada está ativa automaticamente por não
+    /// haver Qwen baixado nem escolha explícita salva.
+    var nuvemAtivadaAutomaticamente: Bool {
+#if OMU_PERF
+        if PerfProbe.ativada { return false }
+#endif
+        return PreferenciaDeResumo.ativadoAutomaticamente(
+            em: preferencias,
+            qwenBaixado: qwenBaixado,
+            disponibilidade: disponibilidadeDaNuvem()
+        )
+    }
+
+    /// Por que a nuvem privada não pode ser oferecida, quando não pode.
+    var motivoDaNuvemIndisponivel: String { disponibilidadeDaNuvem().mensagem }
+
+    /// Guarda a escolha e reavalia o que falta: trocar para a nuvem pode
+    /// deixar tudo pronto na hora, sem baixar o Qwen.
+    func escolherModo(_ novo: ModoDeResumo) {
+        // Um download em curso foi pedido para o modo anterior: seguiria
+        // baixando o Qwen em segundo plano depois de a pessoa dispensá-lo.
+        // O que já desceu fica em disco e é retomado se voltar a ser pedido.
+        if baixando { cancelar() }
+        PreferenciaDeResumo.guardar(novo, em: preferencias)
+        modo = novo
+        verificar()
+        aoMudarModo?(novo)
+        if pronto { aoFicarPronto?() }
+    }
+
+    /// O Qwen que o próprio Ōmu baixou — o único que ele pode apagar.
+    private var modeloLocalDoApp: URL {
+        pastaDoContainer.appendingPathComponent(Pesos.qwen35_9B.nomeArquivo)
+    }
+
+    /// Há o que liberar: o Qwen (ou um download dele pela metade) na pasta
+    /// do app, sem uso enquanto o resumo é feito pela nuvem.
+    var podeRemoverModeloLocal: Bool {
+        guard modo == .nuvemPrivada, !baixando else { return false }
+        let fm = FileManager.default
+        return fm.fileExists(atPath: modeloLocalDoApp.path)
+            || fm.fileExists(atPath: modeloLocalDoApp.appendingPathExtension("parcial").path)
+    }
+
+    /// Apaga o Qwen da pasta do app. Nunca toca na pasta escolhida pela
+    /// pessoa: aqueles arquivos não são do Ōmu.
+    func removerModeloLocal() {
+        guard podeRemoverModeloLocal else { return }
+        let fm = FileManager.default
+        do {
+            for url in [modeloLocalDoApp, modeloLocalDoApp.appendingPathExtension("parcial")]
+            where fm.fileExists(atPath: url.path) {
+                try fm.removeItem(at: url)
+            }
+            erro = nil
+        } catch {
+            erro = "Não foi possível remover o modelo local: %@".localized(error.localizedDescription)
+        }
+        verificar()
     }
 
     /// - Important: `url` precisa vir do `.fileImporter` com o acesso
     ///   security-scoped **já aberto** por quem chama.
     func escolher(_ url: URL) {
         do {
-            try PastaDeModelosDoUsuario.guardar(url)
-            pastaEscolhida = PastaDeModelosDoUsuario.resolver()
+            pastaEscolhida = try guardarPastaEscolhida(url)
             erro = nil
         } catch {
             erro = "Não foi possível guardar a pasta escolhida: %@".localized(error.localizedDescription)
@@ -68,7 +200,7 @@ final class ModelosViewModel {
     }
 
     func usarOContainer() {
-        PastaDeModelosDoUsuario.esquecer()
+        esquecerPastaEscolhida()
         pastaEscolhida = nil
         verificar()
     }
