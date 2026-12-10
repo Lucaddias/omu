@@ -140,6 +140,15 @@ public final class ReprodutorDeArquivo {
 
     public func tocar() {
         guard let primario, !primario.isPlaying else { return }
+        #if os(iOS)
+        do {
+            let sessaoDeAudio = AVAudioSession.sharedInstance()
+            try sessaoDeAudio.setCategory(.playback, mode: .default)
+            try sessaoDeAudio.setActive(true)
+        } catch {
+            return
+        }
+        #endif
         // Sincroniza os dois pelo mesmo deviceCurrentTime — evita que um
         // comece perceptivelmente antes do outro.
         let inicio = primario.deviceCurrentTime + 0.05

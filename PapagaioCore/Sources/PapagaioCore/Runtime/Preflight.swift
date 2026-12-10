@@ -136,7 +136,11 @@ public struct Preflight: Sendable {
     /// `phys_footprint` e 809 MB de RSS (medidos com `/usr/bin/time -l`).
     /// A primeira inicialização do Metal levou 6,86 s em uma execução
     /// anterior. O piso continua sendo o dos Macs com Apple Intelligence.
+    #if os(iOS)
+    public static let ramMinimaNaNuvem: Int64 = 4 * 1_073_741_824
+    #else
     public static let ramMinimaNaNuvem: Int64 = 8 * 1_073_741_824
+    #endif
 
     public static func ramMinima(para modo: ModoDeResumo) -> Int64 {
         switch modo {

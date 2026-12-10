@@ -15,18 +15,12 @@
 # mais `Package.swift` (404 em master, verificado em 2026-07-31), e o binário
 # oficial já vem com o backend Metal. Ver D-3.1.
 #
-# Por que só a fatia de macOS: o release oficial empacota 7 plataformas
-# (macOS, iOS, iOS-simulator, tvOS, tvOS-simulator, xrOS, xrOS-simulator) com
-# dSYM para cada uma — 1,2 GB ao todo. O `Package.swift` deste projeto builda
-# só `platforms: [.macOS("26.0")]`; as outras 6 nunca são usadas. E dSYM é
-# símbolo de debug para SIMBOLICAR CRASH de build distribuído — não faz falta
-# no dia a dia de desenvolvimento local. Cortando as duas coisas, sobra
-# ~o essencial. Se um dia precisar investigar um crash de produção com o
-# endereço de memória cru, rode com DSYMS=1 (ver abaixo) para manter o dSYM
-# de macOS.
+# Mantemos macOS, iOS e iOS Simulator no whisper e no llama. O ONNX Runtime
+# é usado apenas no macOS. Por padrão, removemos os dSYMs para economizar
+# espaço. Use DSYMS=1 para preservar os símbolos dos frameworks baixados.
 #
 # Uso:  Scripts/bootstrap-runtimes.sh
-#       DSYMS=1 Scripts/bootstrap-runtimes.sh   # mantém o dSYM de macOS
+#       DSYMS=1 Scripts/bootstrap-runtimes.sh
 # Os frameworks ficam em PapagaioCore/Frameworks/ e são ignorados pelo git —
 # ver .gitignore. São 100% reproduzíveis a partir das URLs/checksums abaixo,
 # por isso não há motivo para versionar o binário (nem via LFS — foi tentado,
@@ -43,6 +37,8 @@ trap 'rm -rf "$TEMP"' EXIT
 
 MANTER_DSYMS="${DSYMS:-0}"
 FATIA_MACOS="macos-arm64_x86_64"
+FATIA_IOS="ios-arm64"
+FATIA_SIMULADOR="ios-arm64_x86_64-simulator"
 
 # Versões fixadas. Trocar aqui exige trocar o checksum junto.
 # Qwen3.5 usa a arquitetura `qwen35`, suportada a partir deste runtime.
@@ -57,21 +53,27 @@ ONNX_TAG="1.24.2"
 ONNX_SHA="f7100a992d2a8135168c8afd831e6a58b465349101982aa58b3e11d36e600b54"
 SILERO_SHA="1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
 
-# Remove tudo do xcframework que não é a fatia de macOS (e, por padrão, os
-# dSYMs também) — inclusive as referências correspondentes no Info.plist,
-# senão o Xcode reclama de "Missing path ... as defined by DebugSymbolsPath"
-# (a fatia de macOS que sobra ainda tem essa chave apontando pra uma pasta
-# que acabamos de apagar) ou de uma fatia "listada mas ausente".
-podar_para_macos() {
-    local xcf="$1"
-    local caminho="$DESTINO/$xcf"
-    [ -d "$caminho" ] || return
+manter_fatia() {
+    local xcf="$1" fatia="$2"
+    if [ "$xcf" = "onnxruntime.xcframework" ]; then
+        [ "$fatia" = "$FATIA_MACOS" ]
+    else
+        case "$fatia" in
+            tvos*|xros*) return 1 ;;
+        esac
+    fi
+}
 
+podar_fatias() {
+    local xcf="$1" caminho="$2"
     for fatia in "$caminho"/*/; do
         local nome
         nome="$(basename "$fatia")"
-        [ "$nome" = "$FATIA_MACOS" ] && continue
-        rm -rf "$fatia"
+        if ! manter_fatia "$xcf" "$nome"; then
+            rm -rf "$fatia"
+        elif [ "$MANTER_DSYMS" != "1" ]; then
+            rm -rf "${fatia}dSYMs"
+        fi
     done
 
     local plist="$caminho/Info.plist"
@@ -86,7 +88,7 @@ podar_para_macos() {
     while [ "$i" -ge 0 ]; do
         local identificador
         identificador="$(/usr/libexec/PlistBuddy -c "Print :AvailableLibraries:$i:LibraryIdentifier" "$plist" 2>/dev/null || true)"
-        if [ "$identificador" = "$FATIA_MACOS" ]; then
+        if manter_fatia "$xcf" "$identificador"; then
             if [ "$MANTER_DSYMS" != "1" ]; then
                 /usr/libexec/PlistBuddy -c "Delete :AvailableLibraries:$i:DebugSymbolsPath" "$plist" 2>/dev/null || true
             fi
@@ -96,27 +98,38 @@ podar_para_macos() {
         i=$((i - 1))
     done
 
-    if [ "$MANTER_DSYMS" != "1" ]; then
-        rm -rf "$caminho/$FATIA_MACOS/dSYMs"
+}
+
+fatias_completas() {
+    local xcf="$1" caminho="$2"
+    local plist="$caminho/Info.plist" linhas destinos
+    local fatia biblioteca binario
+    linhas="$(/usr/libexec/PlistBuddy -c 'Print :AvailableLibraries' "$plist" 2>/dev/null)" || return 1
+    destinos=("$FATIA_MACOS")
+    if [ "$xcf" != "onnxruntime.xcframework" ]; then
+        destinos+=("$FATIA_IOS" "$FATIA_SIMULADOR")
     fi
+    for fatia in "${destinos[@]}"; do
+        biblioteca="${xcf%.xcframework}"
+        binario="$caminho/$fatia/$biblioteca.framework/$biblioteca"
+        [[ "$linhas" == *"LibraryIdentifier = $fatia"$'\n'* && -s "$binario" ]] || return 1
+        if [ "$xcf" != "onnxruntime.xcframework" ] && [ "$MANTER_DSYMS" = "1" ]; then
+            [ -d "$caminho/$fatia/dSYMs" ] || return 1
+        fi
+    done
 }
 
 baixar() {
     local nome="$1" url="$2" sha="$3" xcf="$4"
 
     if [ -d "$DESTINO/$xcf" ]; then
-        # Sem Git LFS, o checkout deixa ponteiros de texto dentro do
-        # xcframework. A pasta existe, mas não é um framework utilizável e o
-        # Xcode deixa de resolver o produto PapagaioCore. Só pulamos quando
-        # houver o Info.plist real do XCFramework.
-        local info="$DESTINO/$xcf/Info.plist"
-        if [ -f "$info" ] && ! head -n 1 "$info" | grep -q '^version https://git-lfs.github.com/spec/v1$'; then
+        # Instalações antigas têm apenas macOS; ponteiros LFS também podem
+        # deixar uma pasta sem um XCFramework utilizável.
+        if fatias_completas "$xcf" "$DESTINO/$xcf"; then
+            podar_fatias "$xcf" "$DESTINO/$xcf"
             echo "==> $nome já presente em PapagaioCore/Frameworks/$xcf — pulando"
             return
         fi
-
-        echo "==> removendo ponteiro incompleto de $xcf"
-        rm -rf "$DESTINO/$xcf"
     fi
 
     echo "==> baixando $nome ($url)"
@@ -143,10 +156,15 @@ baixar() {
         exit 1
     fi
 
+    podar_fatias "$xcf" "$origem"
+    if ! fatias_completas "$xcf" "$origem"; then
+        echo "ERRO: fatias esperadas ausentes em $xcf" >&2
+        exit 1
+    fi
     mkdir -p "$DESTINO"
+    rm -rf "$DESTINO/$xcf"
     cp -R "$origem" "$DESTINO/$xcf"
-    podar_para_macos "$xcf"
-    echo "==> PapagaioCore/Frameworks/$xcf pronto (só macOS$([ "$MANTER_DSYMS" = "1" ] && echo ", com dSYM" || echo ", sem dSYM"))"
+    echo "==> PapagaioCore/Frameworks/$xcf pronto"
 }
 
 baixar_arquivo() {
@@ -299,13 +317,13 @@ baixar_arquivo "silero_vad.onnx" \
 baixar_diarizacao
 
 echo
-echo "Pronto. Slices de macOS:"
+echo "Pronto. Fatias instaladas:"
 for xcf in llama whisper onnxruntime; do
-    if [ -d "$DESTINO/$xcf.xcframework/macos-arm64_x86_64" ]; then
-        echo "  $xcf.xcframework  ✓ macos-arm64_x86_64"
-    else
-        echo "  $xcf.xcframework  ✗ SEM slice de macOS"
-    fi
+    printf '  %s.xcframework' "$xcf"
+    for fatia in "$DESTINO/$xcf.xcframework"/*/; do
+        printf '  ✓ %s' "$(basename "$fatia")"
+    done
+    printf '\n'
 done
 if [ -d "$DIARIZACAO_DESTINO" ]; then
     echo "  diarização         ✓ $(find "$DIARIZACAO_DESTINO" -type f | wc -l | tr -d ' ') arquivos"
