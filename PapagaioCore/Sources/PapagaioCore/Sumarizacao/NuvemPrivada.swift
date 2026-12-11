@@ -2,6 +2,9 @@ import Foundation
 #if os(macOS)
 import Security
 #endif
+#if targetEnvironment(simulator)
+import MachO
+#endif
 // O modelo de servidor só existe no SDK do macOS 27 (Xcode 27, Swift 6.4). O
 // CI ainda compila com o SDK 26: ali tudo abaixo responde "sistema antigo".
 #if compiler(>=6.4) && canImport(FoundationModels)
@@ -206,7 +209,7 @@ public enum NuvemPrivada {
 
     /// Verificação prévia do entitlement antes de consultar o modelo da Apple.
     static var temEntitlement: Bool {
-#if DEBUG
+#if DEBUG && !targetEnvironment(simulator)
         // Para exercitar a interface com a disponibilidade simulada do Xcode
         // (Scheme › Run › Options), que não depende da concessão da Apple.
         if ProcessInfo.processInfo.environment["OMU_NUVEM_SEM_ENTITLEMENT"] == "1" { return true }
@@ -219,7 +222,21 @@ public enum NuvemPrivada {
         // `false` explícito nega.
         return (valor as? Bool) ?? true
 #elseif targetEnvironment(simulator)
-        return true
+        // Builds assinados no Simulador embutem os entitlements em
+        // `__TEXT,__entitlements`. Sem a chave, o SDK encerra o processo.
+        guard let cabecalho = _dyld_get_image_header(0),
+              cabecalho.pointee.magic == MH_MAGIC_64
+        else { return false }
+        let cabecalho64 = UnsafeRawPointer(cabecalho).assumingMemoryBound(to: mach_header_64.self)
+        var tamanho: UInt = 0
+        guard let secao = getsectiondata(cabecalho64, "__TEXT", "__entitlements", &tamanho),
+              tamanho > 0
+        else { return false }
+        let dados = Data(bytes: secao, count: Int(tamanho))
+        guard let plist = try? PropertyListSerialization.propertyList(from: dados, format: nil) as? [String: Any],
+              let valor = plist[entitlement]
+        else { return false }
+        return (valor as? Bool) ?? true
 #else
         // O perfil CMS embute um plist XML com os entitlements concedidos.
         // Builds da App Store chegam sem esse perfil; o modelo verifica a assinatura.
