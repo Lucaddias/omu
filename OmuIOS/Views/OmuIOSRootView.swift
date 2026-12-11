@@ -10,47 +10,69 @@ struct OmuIOSRootView: View {
     @Bindable var store: OmuIOSStore
     @State private var abaSelecionada: AbaOmuIOS = .conversas
 
+    private var atividadeVisivel: String? {
+        guard !(store.gravando && abaSelecionada == .gravar) else { return nil }
+        return store.resumoDeAtividadeAtiva
+    }
+
     var body: some View {
-        TabView(selection: $abaSelecionada) {
-            BibliotecaIOSView(
-                store: store,
-                irParaGravacao: { abaSelecionada = .gravar }
-            )
-            .tabItem {
-                Label("Conversas", systemImage: "bubble.left.and.text.bubble.right")
-            }
-            .tag(AbaOmuIOS.conversas)
+        ZStack {
+            OmuIOSTema.fundo.ignoresSafeArea()
 
-            GravacaoIOSView(
-                store: store,
-                aoConcluirGravacao: { _ in
-                    abaSelecionada = .conversas
-                }
-            )
-            .tabItem {
-                Label("Gravar", systemImage: "mic.fill")
+            switch abaSelecionada {
+            case .conversas:
+                BibliotecaIOSView(store: store, irParaGravacao: aoTocarBotaoGravar)
+                    .transition(.opacity)
+            case .gravar:
+                GravacaoIOSView(
+                    store: store,
+                    aoDescartarGravacao: { abaSelecionada = .conversas }
+                )
+                .transition(.opacity)
+            case .ajustes:
+                ConfiguracoesIOSView(store: store)
+                    .transition(.opacity)
             }
-            .tag(AbaOmuIOS.gravar)
-
-            ConfiguracoesIOSView(store: store)
-                .tabItem {
-                    Label("Ajustes", systemImage: "gearshape")
-                }
-                .tag(AbaOmuIOS.ajustes)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeInOut(duration: 0.18), value: abaSelecionada)
         .tint(OmuIOSTema.destaqueEscuro)
-        .overlay(alignment: .bottom) {
-            if let atividade = store.resumoDeAtividadeAtiva {
-                barraDeAtividade(texto: atividade)
-                    .padding(.horizontal, OmuIOSTema.Espaco.largo)
-                    .padding(.bottom, 64)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 10) {
+                if let atividade = atividadeVisivel {
+                    barraDeAtividade(texto: atividade)
+                        .padding(.horizontal, OmuIOSTema.Espaco.largo)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+
+                BarraNavegacaoIOSView(
+                    abaSelecionada: $abaSelecionada,
+                    gravando: store.gravando,
+                    pausado: store.pausado,
+                    aoTocarGravar: aoTocarBotaoGravar
+                )
             }
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: atividadeVisivel != nil)
         }
-        .animation(.easeInOut(duration: 0.2), value: store.resumoDeAtividadeAtiva)
         .task {
             await store.inicializar()
         }
+    }
+
+    private func aoTocarBotaoGravar() {
+        if abaSelecionada != .gravar {
+            abaSelecionada = .gravar
+            if store.gravando { return }
+        } else if store.gravando {
+            Task {
+                if await store.pararESalvarGravacao() != nil {
+                    abaSelecionada = .conversas
+                }
+            }
+            return
+        }
+
+        Task { await store.iniciarGravacao() }
     }
 
     private func barraDeAtividade(texto: String) -> some View {
@@ -90,10 +112,11 @@ struct OmuIOSRootView: View {
             .background(.ultraThinMaterial, in: Capsule())
             .overlay {
                 Capsule()
-                    .stroke(OmuIOSTema.borda, lineWidth: 1)
+                    .stroke(OmuIOSTema.borda.opacity(0.6), lineWidth: 1)
             }
             .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(texto)
     }
 }
