@@ -218,11 +218,12 @@ public actor ContextoLlama {
             )
         }
 
-        // Cadeia de amostragem: gramática primeiro (restringe o espaço), greedy
-        // depois. Determinístico — resumo não é lugar para variação aleatória.
+        // Cadeia de fallback: filtra o vocabulário pela gramática e escolhe
+        // o token elegível de maior pontuação.
         let cadeia = llama_sampler_chain_init(llama_sampler_chain_default_params())
         defer { llama_sampler_free(cadeia) }
 
+        var filtroGramatical: UnsafeMutablePointer<llama_sampler>?
         if let gramatica {
             let amostrador = gramatica.withCString { g in
                 "root".withCString { raiz in
@@ -230,9 +231,35 @@ public actor ContextoLlama {
                 }
             }
             guard let amostrador else { throw ErroLlama.gramaticaInvalida }
+            filtroGramatical = amostrador
             llama_sampler_chain_add(cadeia, amostrador)
         }
-        llama_sampler_chain_add(cadeia, llama_sampler_init_greedy())
+        let greedy = llama_sampler_init_greedy()
+        llama_sampler_chain_add(cadeia, greedy)
+
+        func amostrar() -> llama_token {
+            if let filtroGramatical {
+                // Se o máximo global é elegível, também é o máximo depois
+                // do filtro. Verificar só esse token evita varrer a gramática
+                // contra todo o vocabulário na maioria dos passos.
+                let token = llama_sampler_sample(greedy, contexto, -1)
+                var candidato = llama_token_data(id: token, logit: 0, p: 0)
+                let elegivel = withUnsafeMutablePointer(to: &candidato) { dados in
+                    var candidatos = llama_token_data_array(
+                        data: dados, size: 1, selected: -1, sorted: true
+                    )
+                    llama_sampler_apply(filtroGramatical, &candidatos)
+                    return dados.pointee.logit.isFinite
+                }
+                if elegivel {
+                    // A amostra greedy acima não avançou a gramática.
+                    llama_sampler_accept(filtroGramatical, token)
+                    return token
+                }
+            }
+            // Esta chamada amostra e avança a gramática uma vez.
+            return llama_sampler_sample(cadeia, contexto, -1)
+        }
 
         // Prefill em fatias de `tokensPorLote`. As posições avançam sozinhas
         // entre chamadas consecutivas de `llama_decode`.
@@ -251,22 +278,18 @@ public actor ContextoLlama {
         // Decode token a token.
         var saida: [UInt8] = []
         var gerados = 0
-        var proximo = llama_sampler_sample(cadeia, contexto, -1)
+        var proximo = amostrar()
 
         while gerados < maxTokens, !llama_vocab_is_eog(vocab, proximo) {
             try Task.checkCancellation()
             saida.append(contentsOf: Self.pedaco(de: proximo, vocab: vocab))
-            // Nada de `llama_sampler_accept` aqui: `llama_sampler_sample` é
-            // "sample **and accept**" — aceitar de novo avança a pilha da
-            // gramática duas vezes e mata o processo com
-            // "Unexpected empty grammar stack after accepting piece".
             var unico = proximo
             let passo = withUnsafeMutablePointer(to: &unico) {
                 llama_decode(contexto, llama_batch_get_one($0, 1))
             }
             guard passo == 0 else { throw ErroLlama.falhaNoDecode(passo) }
 
-            proximo = llama_sampler_sample(cadeia, contexto, -1)
+            proximo = amostrar()
             gerados += 1
         }
 

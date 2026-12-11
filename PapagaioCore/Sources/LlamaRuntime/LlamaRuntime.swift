@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 // `internal`: impede que o módulo C `llama` — e com ele o ggml — vaze
 // para quem importa este target. Sem isso, `PapagaioCore` carrega os dois
@@ -7,6 +8,23 @@ internal import llama
 /// Fronteira Swift do `llama.cpp`. **Nenhum outro target importa `llama`** —
 /// ver D-3.2 sobre a colisão de ggml entre os dois frameworks.
 public enum LlamaRuntime {
+    /// Contagem de P-cores com fallback para o total ativo menos dois.
+    package static let threadsParaPCores = detectarThreads(
+        chave: "hw.perflevel0.physicalcpu",
+        processadoresAtivos: ProcessInfo.processInfo.activeProcessorCount
+    )
+
+    package static func detectarThreads(chave: String, processadoresAtivos: Int) -> Int32 {
+        var nucleos: Int32 = 0
+        var tamanho = MemoryLayout<Int32>.size
+        if sysctlbyname(chave, &nucleos, &tamanho, nil, 0) == 0,
+           tamanho == MemoryLayout<Int32>.size,
+           nucleos > 0 {
+            return nucleos
+        }
+        return Int32(max(1, processadoresAtivos - 2))
+    }
+
     /// String de capacidades do build (backends, SIMD, Metal).
     public static var systemInfo: String {
         String(cString: llama_print_system_info())
