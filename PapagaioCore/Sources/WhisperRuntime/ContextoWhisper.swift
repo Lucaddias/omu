@@ -83,9 +83,8 @@ public enum ErroWhisper: Error, CustomStringConvertible, LocalizedError {
 /// chamadas concorrentes ao mesmo. É por isso que a carga do modelo e a
 /// transcrição vivem aqui dentro, e não numa struct qualquer.
 ///
-/// O modelo fica **residente** entre transcrições: carregar 3 GB do disco leva
-/// segundos, e recarregar a cada chamada tornaria a transcrição de um trecho
-/// curto mais lenta que o próprio áudio.
+/// O contexto fica **residente** entre transcrições para evitar recarregar
+/// o peso de ~574 MB do disco a cada trecho.
 public actor ContextoWhisper {
 #if OMU_PERF
     public typealias RegistradorDeEventoPerf = @Sendable (String, TimeInterval?) -> Void
@@ -125,7 +124,7 @@ public actor ContextoWhisper {
 
     public var carregado: Bool { contexto != nil }
 
-    /// Carrega o peso GGUF na memória (e na GPU, via Metal).
+    /// Carrega o peso do Whisper na memória (e na GPU, via Metal).
     public func carregar() throws {
         guard contexto == nil else { return }
 #if OMU_PERF
@@ -134,8 +133,15 @@ public actor ContextoWhisper {
 #endif
 
         var params = whisper_context_default_params()
+#if targetEnvironment(simulator)
+        // O MTLSimDriver pode abortar em _xpc_api_misuse ao alocar buffers
+        // de tensores ggml grandes via memória compartilhada do XPC.
+        params.use_gpu = false
+        params.flash_attn = false
+#else
         params.use_gpu = true
         params.flash_attn = true
+#endif
 
         let ponteiro = caminhoDoModelo.path.withCString { caminho in
             whisper_init_from_file_with_params(caminho, params)
@@ -201,7 +207,7 @@ public actor ContextoWhisper {
     ///
     /// - Parameter idioma: código ISO-639-1 opcional. `nil` usa a detecção
     ///   automática do próprio Whisper; nunca deve receber o idioma da
-    ///   interface como se fosse o idioma falado. O peso large-v3 é
+    ///   interface como se fosse o idioma falado. O peso large-v3-turbo-q5_0 é
     ///   multilíngue e não exige asset de locale separado.
     public func transcrever(
         amostras: [Float],
@@ -229,9 +235,8 @@ public actor ContextoWhisper {
         // repetição em cascata durante silêncio ou ruído.
         params.no_context = true
         // Timestamps por token: é o que permite destacar a palavra exata que
-        // está tocando (a UI não cai em divisão do tempo do trecho). O large-v3
-        // foi treinado com timestamps de palavra, então o `t0`/`t1` dos tokens
-        // é medido, não estimado por distribuição.
+        // está tocando. A interface usa o `t0`/`t1` dos tokens para montar os
+        // intervalos de cada palavra.
         params.token_timestamps = true
         let lingua = (idioma != nil && !idioma!.isEmpty) ? idioma! : "auto"
         let codigo = comCStringOpcional(initialPrompt) { prompt in

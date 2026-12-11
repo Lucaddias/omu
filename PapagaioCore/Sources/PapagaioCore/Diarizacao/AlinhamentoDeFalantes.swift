@@ -78,18 +78,61 @@ public enum AlinhamentoDeFalantes {
         palavra: Palavra,
         a segmentos: [SegmentoDeFalante]
     ) -> Palavra {
-        let coberturas = segmentos
-            .map { (segmento: $0, overlap: overlap(palavra, $0)) }
-            .filter { $0.overlap > 0 }
-            .sorted { $0.overlap > $1.overlap }
+        var melhorOverlap: (segmento: SegmentoDeFalante, valor: TimeInterval)?
+        var segundoOverlap: (segmento: SegmentoDeFalante, valor: TimeInterval)?
 
-        if let primeiro = coberturas.first {
+        let ponto = palavra.start
+        var contidoUnico: SegmentoDeFalante?
+        var contagemContidos = 0
+
+        var menorDistancia: (segmento: SegmentoDeFalante, valor: TimeInterval)?
+        var segundaDistancia: (segmento: SegmentoDeFalante, valor: TimeInterval)?
+
+        for segmento in segmentos {
+            let ov = overlap(palavra, segmento)
+            if ov > 0 {
+                if let atual = melhorOverlap {
+                    if ov > atual.valor {
+                        segundoOverlap = atual
+                        melhorOverlap = (segmento, ov)
+                    } else if segundoOverlap == nil || ov > segundoOverlap!.valor {
+                        segundoOverlap = (segmento, ov)
+                    }
+                } else {
+                    melhorOverlap = (segmento, ov)
+                }
+            }
+
+            if melhorOverlap == nil {
+                if segmento.inicio <= ponto && ponto <= segmento.fim {
+                    contagemContidos += 1
+                    if contagemContidos == 1 {
+                        contidoUnico = segmento
+                    }
+                }
+                if contagemContidos == 0 {
+                    let dist = distancia(palavra, segmento)
+                    if let atual = menorDistancia {
+                        if dist < atual.valor {
+                            segundaDistancia = atual
+                            menorDistancia = (segmento, dist)
+                        } else if segundaDistancia == nil || dist < segundaDistancia!.valor {
+                            segundaDistancia = (segmento, dist)
+                        }
+                    } else {
+                        menorDistancia = (segmento, dist)
+                    }
+                }
+            }
+        }
+
+        if let primeiro = melhorOverlap {
             // Empate técnico: o segundo colocado cobre quase tanto quanto o
             // primeiro — a fronteira entre os segmentos cortou a palavra.
             // Dois segmentos do MESMO falante não são ambiguidade: o turno foi
             // só dividido na fronteira, e a costura é segura.
-            if let segundo = coberturas.dropFirst().first,
-               segundo.overlap >= primeiro.overlap * 0.8,
+            if let segundo = segundoOverlap,
+               segundo.valor >= primeiro.valor * 0.8,
                segundo.segmento.falanteId != primeiro.segmento.falanteId {
                 return palavra
             }
@@ -97,7 +140,7 @@ public enum AlinhamentoDeFalantes {
             // a franja é imprecisão de fronteira, não evidência. Fica sem
             // falante para a resolução contextual decidir.
             let duracao = palavra.end - palavra.start
-            if duracao > 0, primeiro.overlap < duracao / 2 {
+            if duracao > 0, primeiro.valor < duracao / 2 {
                 return palavra
             }
             return comFalante(palavra, primeiro.segmento.falanteId)
@@ -105,12 +148,10 @@ public enum AlinhamentoDeFalantes {
 
         // Nenhum segmento toca o intervalo da palavra. O instante da palavra
         // (um ponto, não o intervalo) resolve as de duração zero do Whisper.
-        let ponto = palavra.start
-        let contidos = segmentos.filter { $0.inicio <= ponto && ponto <= $0.fim }
-        if let unico = contidos.only {
+        if contagemContidos == 1, let unico = contidoUnico {
             return comFalante(palavra, unico.falanteId)
         }
-        if contidos.count > 1 {
+        if contagemContidos > 1 {
             // O instante cai na fronteira entre segmentos: vago, sem falante.
             return palavra
         }
@@ -121,19 +162,16 @@ public enum AlinhamentoDeFalantes {
         // falantes diferentes é fronteira de turno: só costura perto
         // (`ponteCrossFalante`), e distâncias parecidas (2º ≤ 125% do 1º) é
         // empate — nada de chute.
-        let distancias = segmentos
-            .map { (segmento: $0, distancia: distancia(palavra, $0)) }
-            .sorted { $0.distancia < $1.distancia }
-        guard let maisProximo = distancias.first,
-              maisProximo.distancia <= ponteMaxima else {
+        guard let maisProximo = menorDistancia,
+              maisProximo.valor <= ponteMaxima else {
             return palavra
         }
-        if let segundo = distancias.dropFirst().first,
+        if let segundo = segundaDistancia,
            segundo.segmento.falanteId != maisProximo.segmento.falanteId {
-            guard maisProximo.distancia <= ponteCrossFalante else {
+            guard maisProximo.valor <= ponteCrossFalante else {
                 return palavra
             }
-            if segundo.distancia <= maisProximo.distancia * 1.25 {
+            if segundo.valor <= maisProximo.valor * 1.25 {
                 return palavra
             }
         }
@@ -150,13 +188,5 @@ public enum AlinhamentoDeFalantes {
             noSpeechProb: palavra.noSpeechProb,
             falanteAcustico: falante
         )
-    }
-}
-
-private extension Collection {
-    /// O único elemento da coleção, ou `nil` se vazia ou com mais de um.
-    var only: Element? {
-        guard count == 1, let primeiro = first else { return nil }
-        return primeiro
     }
 }

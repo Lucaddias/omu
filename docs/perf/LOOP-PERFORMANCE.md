@@ -34,7 +34,7 @@ Tudo roda neste Mac. O trabalho nunca está "terminado" por conta própria: a ú
 - **Repositório:** `/Users/lucadias/Documents/Academy/Challenges/Challenge 3/Projeto principal/Papagaio` (branch `main`). A pasta fica no **iCloud Drive**.
 - **App:** `Loro.xcodeproj`, scheme e target `Loro`, produto `Ōmu.app` (nome com mácron, sempre entre aspas), bundle `com.papagaio.Papagaio`, macOS 26+, Swift 6, SwiftUI + SwiftData, sandbox, CloudKit e Sign in with Apple.
 - **Núcleo:** pacote `PapagaioCore/` (whisper.cpp, llama.cpp/Qwen, ONNX Runtime/Silero VAD, FluidAudio). Os frameworks, o `silero_vad.onnx` e `ModelosDeDiarizacao/` ficam fora do git.
-- **Modelos:** `~/Library/Application Support/Papagaio/Models/`, com `ggml-large-v3.bin` (3,1 GB) e `Qwen_Qwen3.5-9B-Q4_K_M.gguf` (6,2 GB).
+- **Modelos:** `~/Library/Application Support/Papagaio/Models/`, com `ggml-large-v3-turbo-q5_0.bin` (574 MB) e `Qwen_Qwen3.5-9B-Q4_K_M.gguf` (6,2 GB).
 - **Harness existente (sem commit no `main` em 24/09):** `Scripts/bench-papagaio.sh` + `papagaio-eval bench` (`Bench.swift`, `CasosDeMicroBench.swift`, `CasosDeMacroBench.swift`) e `PapagaioCore/Benchmarks/baseline.json`. Grava só mediana, média e mínimo, sem amostras brutas.
 - **Testes:** `./Scripts/testa-papagaio-core.sh` (~216 `@Test`; já contorna o FinderInfo do iCloud no codesign) e os testes do app como na CI (`.github/workflows/ci.yml`: `PAPAGAIO_TEST_MODE=1 xcodebuild test -project Loro.xcodeproj -scheme Loro -destination 'platform=macOS' …`).
 - **Leitura obrigatória antes da 1ª rodada:** `docs/analise-performance-2026-09-22/relatorio.md`, `audit/02-achados/A3-performance.md` e `audit/00-mapa.md`. Eles trazem gargalos já medidos (resumidos na seção 7).

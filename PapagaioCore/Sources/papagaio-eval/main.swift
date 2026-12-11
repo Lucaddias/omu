@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import LlamaRuntime
 import PapagaioCore
@@ -34,9 +36,11 @@ func uso() {
                                 [--dados <dir>] [--modelos <dir>] [--saida <json>]
                                 [--limite N] [--somente transcricao,falantes,resumo]
                                 dados: Scripts/avaliacao/preparar-dados.py
+      papagaio-eval transcrever  <audio> [--modelo <arquivo> | --modelos <dir>]
       papagaio-eval resolver     diagnóstico da atribuição de falantes:
                                 <audio> (ou --fixture <json>), --modelos <dir>,
-                                --pasta <dir de diarização>, --sem-modelo
+                                --pasta <dir de diarização>, --sem-modelo,
+                                --no-dispositivo (modelo da Apple, não o Qwen)
       papagaio-eval granola      fluxo OAuth + MCP reais no Granola
 
     GRANOLA:
@@ -77,7 +81,7 @@ final class ServidorDeLoopback: @unchecked Sendable {
         guard listen(fd, 1) == 0 else { throw ErroOAuth.falhaDeRede("listen falhou") }
         var portaRaw = socklen_t(MemoryLayout<sockaddr_in>.size)
         var enderecoReal = sockaddr_in()
-        withUnsafeMutablePointer(to: &enderecoReal) { ponteiro in
+        _ = withUnsafeMutablePointer(to: &enderecoReal) { ponteiro in
             ponteiro.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
                 getsockname(fd, sa, &portaRaw)
             }
@@ -131,9 +135,11 @@ struct ApresentadorDeTerminal: ApresentadorDeAutorizacaoOAuth {
         print()
         print("  \(url.absoluteString)")
         print()
+#if os(macOS)
         if abrirNavegador {
             NSWorkspace.shared.open(url)
         }
+#endif
         let estado = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first { $0.name == "state" }?.value ?? ""
         if let codigo = servidor.esperarCodigo(estadoEsperado: estado) {
@@ -156,7 +162,7 @@ case "contratos":
     let modelosPadrao = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Documents/InterviewLab/Models")
     let transcricao: any TranscriptionEngine = WhisperEngine(
-        modelo: modelosPadrao.appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo)
+        modelo: modelosPadrao.appendingPathComponent(Pesos.whisper.nomeArquivo)
     )
     let resumo: any SummarizationEngine = QwenEngine(
         modelo: modelosPadrao.appendingPathComponent(Pesos.qwen35_9B.nomeArquivo)
@@ -188,17 +194,20 @@ case "preflight":
 
 case "transcrever":
     guard argumentos.count > 1 else {
-        print("uso: papagaio-eval transcrever <audio> [--modelo <caminho>]")
+        print("uso: papagaio-eval transcrever <audio> [--modelo <arquivo> | --modelos <dir>]")
         exit(2)
     }
     let audio = URL(fileURLWithPath: argumentos[1])
     let modelo: URL
     if let i = argumentos.firstIndex(of: "--modelo"), i + 1 < argumentos.count {
         modelo = URL(fileURLWithPath: argumentos[i + 1])
+    } else if let i = argumentos.firstIndex(of: "--modelos"), i + 1 < argumentos.count {
+        modelo = URL(fileURLWithPath: argumentos[i + 1])
+            .appendingPathComponent(Pesos.whisper.nomeArquivo)
     } else {
         modelo = URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Documents/InterviewLab/Models")
-            .appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo)
+            .appendingPathComponent(Pesos.whisper.nomeArquivo)
     }
 
     let amostras = try await DecodificadorDeAudio.amostras(de: audio)
@@ -208,13 +217,18 @@ case "transcrever":
     print(String(format: "duração: %.1f s (%d amostras a 16 kHz)", duracao, amostras.count))
     print("processos filhos antes: \(ContagemDeProcessos.filhos())")
 
-    let engine = WhisperEngine(modelo: modelo)
+    let contexto = ContextoWhisper(modelo: modelo)
+    let engine = WhisperEngine(contexto: contexto)
     let relogio = ContinuousClock()
     let inicio = relogio.now
+    try await engine.preaquecer()
+    let carga = relogio.now - inicio
     let trechos = try await engine.transcribe(audio, speaker: Speaker.eu)
     let gasto = relogio.now - inicio
 
     print("processos filhos depois: \(ContagemDeProcessos.filhos())")
+    print("carga do modelo: \(carga)")
+    print("idioma Whisper: \(await contexto.idiomaDaUltimaTranscricao ?? "—")")
     print("tempo: \(gasto)")
     if duracao > 0 {
         let segundos = Double(gasto.components.seconds) + Double(gasto.components.attoseconds) / 1e18
@@ -223,14 +237,20 @@ case "transcrever":
     let agrupados = Segmentacao.agrupar(trechos)
     print("segmentos brutos: \(trechos.count)  →  trechos agrupados: \(agrupados.count)")
     let palavras = agrupados.flatMap(\.palavras)
-    let palavrasComConfianca = palavras.compactMap { palavra -> (String, Float)? in
-        guard let confianca = palavra.confianca else { return nil }
-        return (palavra.texto, confianca)
-    }
+    let palavrasComConfianca = palavras.filter { $0.confianca != nil }
     print("palavras: \(palavras.count)  ·  com confiança: \(palavrasComConfianca.count)")
+    let palavrasComDuracao = palavras.filter { $0.end > $0.start }
+    print("palavras com duração positiva: \(palavrasComDuracao.count)")
+    if !palavras.isEmpty {
+        print("amostra de tempos: " + palavras.prefix(6).map {
+            String(format: "%@ [%.2f–%.2f s]", $0.texto, $0.start, $0.end)
+        }.joined(separator: " · "))
+    }
     if !palavrasComConfianca.isEmpty {
         print("amostra de confiança: " + palavrasComConfianca.prefix(12)
-            .map { String(format: "%@=%.0f%%", $0.0, $0.1 * 100) }
+            .compactMap { palavra in
+                palavra.confianca.map { String(format: "%@=%.0f%%", palavra.texto, $0 * 100) }
+            }
             .joined(separator: " · "))
     }
     let duracoes = agrupados.map { $0.end - $0.start }
@@ -252,7 +272,7 @@ case "transcrever":
     print("--- segmentos brutos (amostra) ---")
     for t in trechos.prefix(4) {
         print(String(format: "  [%6.2f → %6.2f · %4.1fs] %@",
-                     t.start, t.end, t.end - t.start, String(t.texto.prefix(70))))
+                     t.start, t.end, t.end - t.start, t.texto))
     }
 
 case "resumir":
@@ -264,7 +284,7 @@ case "resumir":
     let modelos = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Documents/InterviewLab/Models")
 
-    let engineW = WhisperEngine(modelo: modelos.appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo))
+    let engineW = WhisperEngine(modelo: modelos.appendingPathComponent(Pesos.whisper.nomeArquivo))
     let brutos = try await engineW.transcribe(audioR, speaker: Speaker.eu)
     let trechosR = Segmentacao.agrupar(brutos)
     await engineW.descarregar()
@@ -358,7 +378,7 @@ case "resolver":
     var restantes = Array(argumentos.dropFirst())
     if restantes.first == "--fixture" {
         guard restantes.count > 1 else {
-            print("uso: papagaio-eval resolver --fixture <json> [--modelos <dir>] [--sem-modelo]")
+            print("uso: papagaio-eval resolver --fixture <json> [--modelos <dir>] [--sem-modelo] [--no-dispositivo]")
             exit(2)
         }
         opcoes.fixture = URL(fileURLWithPath: restantes[1])
@@ -367,7 +387,7 @@ case "resolver":
         opcoes.audio = URL(fileURLWithPath: primeiro)
         restantes.removeFirst()
     } else {
-        print("uso: papagaio-eval resolver <audio> [--pasta <dir>] [--modelos <dir>] [--sem-modelo]")
+        print("uso: papagaio-eval resolver <audio> [--pasta <dir>] [--modelos <dir>] [--sem-modelo] [--no-dispositivo]")
         exit(2)
     }
     while let flag = restantes.first {
@@ -382,6 +402,9 @@ case "resolver":
             restantes.removeFirst(2)
         case "--sem-modelo":
             opcoes.semModelo = true
+            restantes.removeFirst()
+        case "--no-dispositivo":
+            opcoes.noDispositivo = true
             restantes.removeFirst()
         default:
             exit(2)

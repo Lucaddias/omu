@@ -275,3 +275,127 @@ func trechoDerivaFalanteDominante() {
     )
     #expect(semDiarizacao.falanteAcusticoDominante == nil)
 }
+
+@Test("Busca linear sem alocação preserva todos os casos limítrofes de empate e fronteira")
+func alinhamentoCasosLimitrofesEParidadeComOrdenacao() {
+    // Oráculo de referência com a lógica original via `.map/.filter/.sorted`.
+    func oraculo(_ palavra: Palavra, _ segmentos: [SegmentoDeFalante]) -> String? {
+        let coberturas = segmentos
+            .map { (segmento: $0, overlap: AlinhamentoDeFalantes.overlap(palavra, $0)) }
+            .filter { $0.overlap > 0 }
+            .sorted { $0.overlap > $1.overlap }
+        if let primeiro = coberturas.first {
+            if let segundo = coberturas.dropFirst().first,
+               segundo.overlap >= primeiro.overlap * 0.8,
+               segundo.segmento.falanteId != primeiro.segmento.falanteId {
+                return nil
+            }
+            let duracao = palavra.end - palavra.start
+            if duracao > 0, primeiro.overlap < duracao / 2 {
+                return nil
+            }
+            return primeiro.segmento.falanteId
+        }
+        let ponto = palavra.start
+        let contidos = segmentos.filter { $0.inicio <= ponto && ponto <= $0.fim }
+        if contidos.count == 1 { return contidos[0].falanteId }
+        if contidos.count > 1 { return nil }
+
+        let distancias = segmentos
+            .map { (segmento: $0, distancia: AlinhamentoDeFalantes.distancia(palavra, $0)) }
+            .sorted { $0.distancia < $1.distancia }
+        guard let maisProximo = distancias.first,
+              maisProximo.distancia <= AlinhamentoDeFalantes.ponteMaxima else {
+            return nil
+        }
+        if let segundo = distancias.dropFirst().first,
+           segundo.segmento.falanteId != maisProximo.segmento.falanteId {
+            guard maisProximo.distancia <= AlinhamentoDeFalantes.ponteCrossFalante else {
+                return nil
+            }
+            if segundo.distancia <= maisProximo.distancia * 1.25 {
+                return nil
+            }
+        }
+        return maisProximo.segmento.falanteId
+    }
+
+    // 1) Empate exato em 80% de overlap entre falantes diferentes vs mesmo falante.
+    let segs80Diferentes = [
+        SegmentoDeFalante(falanteId: "S1", inicio: 0.0, fim: 1.0),
+        SegmentoDeFalante(falanteId: "S2", inicio: 1.0, fim: 1.8),
+    ]
+    // Palavra [0.0, 1.8] cobre 1.0 em S1 e 0.8 em S2 → 0.8 == 1.0 * 0.8 → empate técnico.
+    let empate80 = AlinhamentoDeFalantes.atribuir(
+        palavras: [palavra("a", 0.0, 1.8)], a: segs80Diferentes
+    )[0]
+    #expect(empate80.falanteAcustico == nil)
+
+    // Abaixo de 80% (0.79 em S2 vs 1.0 em S1) → atribui S1.
+    let semEmpate79 = AlinhamentoDeFalantes.atribuir(
+        palavras: [palavra("b", 0.0, 1.79)], a: segs80Diferentes
+    )[0]
+    #expect(semEmpate79.falanteAcustico == "S1")
+
+    // Empate exato em 80% com o MESMO falante → costura segura.
+    let segs80Mesmo = [
+        SegmentoDeFalante(falanteId: "S1", inicio: 0.0, fim: 1.0),
+        SegmentoDeFalante(falanteId: "S1", inicio: 1.0, fim: 1.8),
+    ]
+    let mesmoFalante80 = AlinhamentoDeFalantes.atribuir(
+        palavras: [palavra("c", 0.0, 1.8)], a: segs80Mesmo
+    )[0]
+    #expect(mesmoFalante80.falanteAcustico == "S1")
+
+    // 2) Buraco exato em 1,25× (empate) vs > 1,25× (atribui) entre falantes diferentes.
+    let segsBuraco = [
+        SegmentoDeFalante(falanteId: "S1", inicio: 0.0, fim: 1.0),
+        SegmentoDeFalante(falanteId: "S2", inicio: 2.0, fim: 3.0),
+    ]
+    // Palavra [1.25, 1.6875]: dist(S1) = 0.25, dist(S2) = 0.3125 == 0.25 * 1.25 (exato em IEEE-754) → empate.
+    let empate125 = AlinhamentoDeFalantes.atribuir(
+        palavras: [palavra("d", 1.25, 1.6875)], a: segsBuraco
+    )[0]
+    #expect(empate125.falanteAcustico == nil)
+
+    // Palavra [1.3, 1.4]: dist(S1) = 0.3, dist(S2) = 0.6 > 0.3 * 1.25 e 0.3 <= 0.5 → S1.
+    let claro125 = AlinhamentoDeFalantes.atribuir(
+        palavras: [palavra("e", 1.3, 1.4)], a: segsBuraco
+    )[0]
+    #expect(claro125.falanteAcustico == "S1")
+
+    // 3) Três segmentos com empates idênticos e palavra de duração zero em fronteira do mesmo falante.
+    let segsComplexos = [
+        SegmentoDeFalante(falanteId: "S3", inicio: 8.0, fim: 10.0),
+        SegmentoDeFalante(falanteId: "S1", inicio: 0.0, fim: 1.0),
+        SegmentoDeFalante(falanteId: "S1", inicio: 1.0, fim: 2.0),
+        SegmentoDeFalante(falanteId: "S2", inicio: 1.0, fim: 2.0),
+        SegmentoDeFalante(falanteId: "S2", inicio: 4.0, fim: 5.0),
+        SegmentoDeFalante(falanteId: "S1", inicio: 5.5, fim: 6.5),
+    ]
+    let palavrasTeste: [Palavra] = [
+        palavra("p1", 0.5, 1.5),   // empate 0.5/0.5/0.5 (ordem S1, S1, S2)
+        palavra("p2", 1.0, 1.0),   // duração zero na fronteira múltipla
+        palavra("p3", 0.5, 0.5),   // duração zero dentro de 1 segmento
+        palavra("p4", 2.5, 2.5),   // duração zero em buraco entre falantes
+        palavra("p5", 2.3, 2.4),   // buraco curto perto de S1/S2 empatados
+        palavra("p6", 5.1, 5.2),   // buraco 0.1 de S2 vs 0.3 de S1
+        palavra("p7", 5.2, 5.3),   // buraco 0.2 de S2 vs 0.2 de S1
+        palavra("p8", 7.0, 7.2),   // buraco 0.5 de S1 vs 0.8 de S3
+        palavra("p9", 11.5, 11.8), // buraco 1.5 de S3 (mesmo falante único por perto, mas 2o é S1 distante)
+        palavra("p10", 14.0, 14.5),// buraco > ponteMaxima
+        palavra("p11", 9.9, 10.2), // overlap germinal (0.1 / 0.3 < 0.5)
+    ]
+
+    let resultado = AlinhamentoDeFalantes.atribuir(palavras: palavrasTeste, a: segsComplexos)
+    for (p, obtida) in zip(palavrasTeste, resultado) {
+        #expect(obtida.falanteAcustico == oraculo(p, segsComplexos), "divergência em \(p.texto)")
+    }
+
+    // Mesma matriz com segmentos invertidos para validar estabilidade de desempate.
+    let segsInvertidos = Array(segsComplexos.reversed())
+    let resultadoInvertido = AlinhamentoDeFalantes.atribuir(palavras: palavrasTeste, a: segsInvertidos)
+    for (p, obtida) in zip(palavrasTeste, resultadoInvertido) {
+        #expect(obtida.falanteAcustico == oraculo(p, segsInvertidos), "divergência invertida em \(p.texto)")
+    }
+}

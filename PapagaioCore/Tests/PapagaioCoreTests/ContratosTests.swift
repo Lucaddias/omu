@@ -26,7 +26,7 @@ func whisperEngineContrato() {
     let engine: any TranscriptionEngine = WhisperEngine(
         modelo: URL(fileURLWithPath: "/nao/existe/modelo.bin")
     )
-    #expect(engine.identifier == "whisper-large-v3")
+    #expect(engine.identifier == "whisper-large-v3-turbo-q5_0")
 }
 
 @Test("QwenEngine cumpre SummarizationEngine com o identificador do modelo")

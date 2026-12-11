@@ -62,8 +62,8 @@ PY
     MODELS_FIXTURES="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$OMU_PERF_DIR/fixtures")/"
     case "$MODELS" in "$MODELS_DEFAULT"|"$MODELS_FIXTURES"*) ;; *) echo "Modelos C2 precisam estar no diretório local ou em fixtures." >&2; exit 2 ;; esac
     [[ -d "$MODELS" ]] || { echo "Diretório de modelos C2 ausente: $MODELS" >&2; exit 2; }
-    [[ -r "$MODELS/ggml-large-v3.bin" && -r "$MODELS/Qwen_Qwen3.5-9B-Q4_K_M.gguf" ]] || {
-        echo "C2 requer Whisper large-v3 e Qwen3.5-9B já disponíveis no caminho informado." >&2
+    [[ -r "$MODELS/ggml-large-v3-turbo-q5_0.bin" && -r "$MODELS/Qwen_Qwen3.5-9B-Q4_K_M.gguf" ]] || {
+        echo "C2 requer Whisper large-v3-turbo-q5_0 e Qwen3.5-9B já disponíveis no caminho informado." >&2
         exit 2
     }
 fi

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(OnnxApi)
 import OnnxApi
+#endif
 
 /// VAD neural de fala — modelo `silero_vad.onnx` (2,3 MB) rodando no ONNX
 /// Runtime (M.1), no lugar da antiga heurística de energia/achatamento
@@ -39,6 +41,7 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
             ?? URL(fileURLWithPath: "/inexistente/silero_vad.onnx")
     }
 
+#if canImport(OnnxApi)
     private let caminhoDoModelo: URL
     private let sessao: SessaoOnnx
     private var contexto = [Float](repeating: 0, count: SileroVAD.contextoEmAmostras)
@@ -81,15 +84,78 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
     /// Probabilidade de fala de um lote de quadros, na mesma ordem.
     ///
     /// Um salto para o ator por quadro eram dezenas de milhares de idas e
-    /// vindas numa hora de áudio; o lote corta para um salto por arquivo.
-    /// A ordem das saídas é a das entradas.
+    /// vindas numa hora de áudio; o lote corta para um salto por chamada ao
+    /// ONNX Runtime. A ordem das saídas é a das entradas.
     public func probabilidadesDeFala(quadros: [[Float]]) async throws -> [Float] {
+        guard !quadros.isEmpty else { return [] }
+
+        let tamanhoPadrao = SileroVAD.amostrasPorQuadro
+        let todosRegulares = quadros.dropLast().allSatisfy { $0.count == tamanhoPadrao }
+            && (quadros.last.map { !$0.isEmpty && $0.count <= tamanhoPadrao } ?? false)
+        if todosRegulares {
+            var contiguas: [Float] = []
+            contiguas.reserveCapacity(quadros.reduce(0) { $0 + $1.count })
+            for quadro in quadros {
+                contiguas.append(contentsOf: quadro)
+            }
+            return try await probabilidadesDeFala(
+                amostras: contiguas[...],
+                quantidadeDeQuadros: quadros.count,
+                tamanhoDoQuadro: tamanhoPadrao
+            )
+        }
+
         var probabilidades: [Float] = []
         probabilidades.reserveCapacity(quadros.count)
         for quadro in quadros {
             probabilidades.append(try await probabilidadeDeFala(quadro: quadro))
         }
         return probabilidades
+    }
+
+    /// Probabilidade de fala de uma faixa contígua de amostras dividida em
+    /// `quantidadeDeQuadros` quadros de `tamanhoDoQuadro` amostras, executando
+    /// todo o lote em um único salto para a sessão ONNX sem copiar subarrays.
+    public func probabilidadesDeFala(
+        amostras: ArraySlice<Float>,
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        guard quantidadeDeQuadros > 0 else { return [] }
+        if !modeloVerificado {
+            guard FileManager.default.fileExists(atPath: caminhoDoModelo.path) else {
+                throw ErroSilero.modeloAusente
+            }
+            modeloVerificado = true
+        }
+
+        do {
+            let resultado = try await sessao.rodarSileroLote(
+                amostrasContiguas: amostras,
+                quantidadeDeQuadros: quantidadeDeQuadros,
+                tamanhoDoQuadro: tamanhoDoQuadro,
+                contextoInicial: contexto,
+                estadoInicial: estado
+            )
+            contexto = resultado.contextoFinal
+            estado = resultado.estadoFinal
+            return resultado.probabilidades
+        } catch let erro as ErroOnnx {
+            throw ErroSilero.erroOnnx(erro)
+        }
+    }
+
+    /// Sobrecarga contígua sobre `[Float]` completo, evitando fatiamento no chamador.
+    public func probabilidadesDeFala(
+        amostras: [Float],
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        try await probabilidadesDeFala(
+            amostras: amostras[...],
+            quantidadeDeQuadros: quantidadeDeQuadros,
+            tamanhoDoQuadro: tamanhoDoQuadro
+        )
     }
 
     /// Probabilidade de fala de um quadro. Quadros menores que 512 amostras
@@ -157,6 +223,42 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
     public func descarregar() async {
         await sessao.descarregar()
     }
+#else
+#if OMU_PERF
+    public init(modelo: URL, registrarEventoPerf: RegistradorDeEventoPerf? = nil) {}
+#else
+    public init(modelo: URL) {}
+#endif
+
+    public func modeloDisponivel() -> Bool { false }
+    public func novaSequencia() {}
+
+    public func probabilidadesDeFala(quadros: [[Float]]) async throws -> [Float] {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func probabilidadesDeFala(
+        amostras: ArraySlice<Float>,
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func probabilidadesDeFala(
+        amostras: [Float],
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func probabilidadeDeFala(quadro: [Float]) async throws -> Float {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func descarregar() async {}
+#endif
 }
 
 /// Erros do Silero VAD. O `ErroOnnx` embutido carrega a mensagem do runtime.
@@ -167,7 +269,11 @@ public enum ErroSilero: Error, CustomStringConvertible, LocalizedError, Sendable
 
     case modeloAusente
     case saidaInvalida
+#if canImport(OnnxApi)
     case erroOnnx(ErroOnnx)
+#else
+    case plataformaNaoSuportada
+#endif
 
     public var description: String {
         switch self {
@@ -175,8 +281,13 @@ public enum ErroSilero: Error, CustomStringConvertible, LocalizedError, Sendable
             "Silero VAD: silero_vad.onnx não encontrado no bundle"
         case .saidaInvalida:
             "Silero VAD: saída do modelo com forma inesperada"
+#if canImport(OnnxApi)
         case let .erroOnnx(erro):
             "\(erro)"
+#else
+        case .plataformaNaoSuportada:
+            "Silero VAD: o detector neural não está disponível no iPhone ou iPad"
+#endif
         }
     }
 }

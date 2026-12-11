@@ -145,11 +145,11 @@ enum Avaliacao {
         var relatorio = Relatorio(
             data: Date(),
             maquina: HostInfo.descricao,
-            modelos: [Pesos.whisperLargeV3.nomeArquivo, Pesos.qwen35_9B.nomeArquivo, GerenciadorDeModelosDeDiarizacao.identificador],
+            modelos: [Pesos.whisper.nomeArquivo, Pesos.qwen35_9B.nomeArquivo, GerenciadorDeModelosDeDiarizacao.identificador],
             fontes: manifesto.fontes
         )
 
-        let whisper = WhisperEngine(modelo: opcoes.modelos.appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo))
+        let whisper = WhisperEngine(modelo: opcoes.modelos.appendingPathComponent(Pesos.whisper.nomeArquivo))
         let carga = try await cronometrar { try await whisper.preaquecer() }.segundos
 
         if opcoes.suites.contains(.transcricao) {

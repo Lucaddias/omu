@@ -1,3 +1,4 @@
+import PapagaioCore
 import SwiftUI
 
 
@@ -31,7 +32,10 @@ struct CartaoDeModelos: View {
                         .font(.caption.weight(.medium))
                 } currentValueLabel: {
                     HStack {
-                        Text("%@ de %@".localized(gb(progresso.bytesRecebidos), gb(progresso.bytesTotais)))
+                        Text("%@ de %@".localized(
+                            ModelosViewModel.formatarTamanho(progresso.bytesRecebidos),
+                            ModelosViewModel.formatarTamanho(progresso.bytesTotais)
+                        ))
 
                         if let restante = modelos.restanteDoDownload {
                             Spacer()
@@ -51,6 +55,35 @@ struct CartaoDeModelos: View {
                     .foregroundStyle(PapagaioTema.perigo)
             }
 
+            if ofereceNuvem {
+                // Antes de baixar qualquer coisa: o resumo pela nuvem privada
+                // dispensa os 6,2 GB do Qwen, mas manda a conversa para fora
+                // do Mac. As duas opções aparecem juntas, com o custo de cada.
+                // Dois rótulos longos: lado a lado quando cabem, empilhados
+                // numa janela estreita — nunca truncados.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: PapagaioTema.Espaco.curto) { opcoesDeResumo }
+                    VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) { opcoesDeResumo }
+                }
+
+                Text("Na nuvem privada, a transcrição continua neste Mac. Para gerar o resumo, o texto da conversa é enviado ao Private Cloud Compute da Apple, que não o armazena. O uso tem um limite diário por conta iCloud.".localized)
+                    .font(.caption)
+                    .foregroundStyle(PapagaioTema.textoSecundario)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if nuvemAtivaComDownloadPendente {
+                if !modelos.baixando, modelos.pastaEscolhida == nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: PapagaioTema.Espaco.curto) { opcoesNaNuvem }
+                        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) { opcoesNaNuvem }
+                    }
+                }
+
+                Text(explicacaoDaNuvemAtiva)
+                    .font(.caption)
+                    .foregroundStyle(PapagaioTema.textoSecundario)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if modelos.resultado?.bloqueia == false, !modelos.faltando.isEmpty {
                 HStack(spacing: PapagaioTema.Espaco.curto) {
                     if modelos.baixando {
@@ -60,9 +93,12 @@ struct CartaoDeModelos: View {
                             .font(.caption)
                             .foregroundStyle(PapagaioTema.textoSecundario)
                     } else {
-                        if modelos.pastaEscolhida == nil {
-                            Button("Baixar modelos (%@)".localized(gb(totalFaltando)), action: modelos.baixar)
-                                .buttonStyle(BotaoPrincipalPapagaio())
+                        if modelos.pastaEscolhida == nil, !ofereceNuvem, !nuvemAtivaComDownloadPendente {
+                            Button(
+                                "Baixar modelos (%@)".localized(ModelosViewModel.formatarTamanho(totalFaltando)),
+                                action: modelos.baixar
+                            )
+                            .buttonStyle(BotaoPrincipalPapagaio())
                         }
                         Button("Escolher pasta…".localized) { escolhendoPasta = true }
                             .buttonStyle(BotaoDeContornoPapagaio())
@@ -99,6 +135,92 @@ struct CartaoDeModelos: View {
         modelos.faltando.reduce(0) { $0 + $1.bytes }
     }
 
+    // MARK: - Resumo pela nuvem privada
+
+    /// O que ainda falta baixar se o resumo for para a nuvem: o Qwen deixa
+    /// de ser exigido.
+    private var faltandoNaNuvem: [PesoDeModelo] {
+        modelos.faltando.filter { $0 != Pesos.qwen35_9B }
+    }
+
+    /// A nuvem privada resolve o que está impedindo o resumo local: o Qwen
+    /// ainda não foi baixado, ou não cabe na memória deste Mac.
+    private var ofereceNuvem: Bool {
+        guard modelos.modo == .local, modelos.nuvemDisponivel, !modelos.baixando else { return false }
+        switch modelos.resultado {
+        case let .pesosFaltando(pesos):
+            return pesos.contains(Pesos.qwen35_9B)
+        case let .ramInsuficiente(instalada, _):
+            return instalada >= Preflight.ramMinimaNaNuvem
+        default:
+            return false
+        }
+    }
+
+    /// O modo nuvem já está ativo (por ativação automática sem Qwen ou por
+    /// escolha salva), mas ainda falta baixar o Whisper para transcrever.
+    private var nuvemAtivaComDownloadPendente: Bool {
+        modelos.modo == .nuvemPrivada
+            && modelos.resultado?.bloqueia == false
+            && !modelos.faltando.isEmpty
+    }
+
+    private var explicacaoDaNuvemAtiva: String {
+        if modelos.nuvemAtivadaAutomaticamente {
+            return "Sem o modelo local baixado, o resumo usa automaticamente a nuvem privada da Apple. A transcrição continua neste Mac; para gerar o resumo, o texto da conversa é enviado ao Private Cloud Compute da Apple, que não o armazena. O uso tem um limite diário por conta iCloud.".localized
+        }
+        return "Na nuvem privada, a transcrição continua neste Mac. Para gerar o resumo, o texto da conversa é enviado ao Private Cloud Compute da Apple, que não o armazena. O uso tem um limite diário por conta iCloud.".localized
+    }
+
+    @ViewBuilder
+    private var opcoesNaNuvem: some View {
+        Button(
+            "Baixar modelo de transcrição (%@)".localized(ModelosViewModel.formatarTamanho(totalFaltando)),
+            action: modelos.baixar
+        )
+        .buttonStyle(BotaoPrincipalPapagaio())
+        if !modelos.qwenBaixado, Preflight.ramInstalada >= Preflight.ramMinima {
+            let totalLocal = ModelosViewModel.formatarTamanho(totalFaltando + Pesos.qwen35_9B.bytes)
+            Button(
+                "Tudo neste Mac — baixar %@".localized(totalLocal),
+                action: usarEsteMac
+            )
+            .buttonStyle(BotaoDeContornoPapagaio())
+        }
+    }
+
+    @ViewBuilder
+    private var opcoesDeResumo: some View {
+        Button(rotuloDaNuvem, action: usarNuvem)
+            .buttonStyle(BotaoPrincipalPapagaio())
+        if modelos.resultado?.bloqueia == false, modelos.pastaEscolhida == nil {
+            Button(
+                "Tudo neste Mac — baixar %@".localized(ModelosViewModel.formatarTamanho(totalFaltando)),
+                action: usarEsteMac
+            )
+            .buttonStyle(BotaoDeContornoPapagaio())
+        }
+    }
+
+    private var rotuloDaNuvem: String {
+        let bytes = faltandoNaNuvem.reduce(0) { $0 + $1.bytes }
+        guard bytes > 0, modelos.pastaEscolhida == nil else {
+            return "Resumo pela nuvem privada da Apple".localized
+        }
+        return "Resumo pela nuvem privada da Apple — baixar %@".localized(ModelosViewModel.formatarTamanho(bytes))
+    }
+
+    private func usarNuvem() {
+        modelos.escolherModo(.nuvemPrivada)
+        // Na pasta do app, o que ainda faltar (o Whisper) começa a baixar já.
+        if modelos.pastaEscolhida == nil { modelos.baixar() }
+    }
+
+    private func usarEsteMac() {
+        modelos.escolherModo(.local)
+        modelos.baixar()
+    }
+
     private var descricaoDaPasta: String {
         if let escolhida = modelos.pastaEscolhida {
             return "Pasta ativa: %@".localized(escolhida.path)
@@ -114,9 +236,5 @@ struct CartaoDeModelos: View {
         if minutos < 60 { return "cerca de %d min".localized(minutos) }
         let horas = segundos / 3600
         return "cerca de %.1f h".localized(horas)
-    }
-
-    private func gb(_ bytes: Int64) -> String {
-        String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
     }
 }

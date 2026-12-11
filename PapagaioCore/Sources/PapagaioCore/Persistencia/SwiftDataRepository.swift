@@ -200,6 +200,7 @@ public actor SwiftDataRepository: ArquivoRepository {
         for antigo in persistido.trechos ?? [] { modelContext.delete(antigo) }
         persistido.trechos = []
 
+        let encoder = JSONEncoder()
         for trecho in trechos {
             let t = TrechoPersistido(id: trecho.id)
             t.start = trecho.start
@@ -216,7 +217,7 @@ public actor SwiftDataRepository: ArquivoRepository {
                 t.palavrasJSON = nil
             } else {
                 do {
-                    t.palavrasJSON = try JSONEncoder().encode(trecho.palavras)
+                    t.palavrasJSON = try encoder.encode(trecho.palavras)
                 } catch {
                     Self.logger.error(
                         "Palavras do trecho \(trecho.id.uuidString) não codificaram: \(error.localizedDescription, privacy: .public). O trecho segue sem timestamps."

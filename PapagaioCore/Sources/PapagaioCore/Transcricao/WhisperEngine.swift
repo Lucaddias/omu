@@ -1,6 +1,126 @@
 import Foundation
 import WhisperRuntime
 
+/// Fila FIFO limitada entre o produtor (decodificação + VAD) e o consumidor
+/// (inferência Whisper na GPU). O limite de capacidade impõe backpressure para
+/// sobrepor CPU/I/O e GPU sem acumular janelas de áudio sem limite em RAM.
+private actor CanalDeJanelas {
+    private let capacidade: Int
+    private var buffer: [DetectorDeAtividadeDeVoz.JanelaEmFluxo] = []
+    private var finalizado = false
+    private var erroDoProdutor: (any Error)?
+    private var cancelado = false
+    private var canceladoPorErroDoConsumidor = false
+    private var produtorEsperando: CheckedContinuation<Void, any Error>?
+    private var consumidorEsperando: CheckedContinuation<DetectorDeAtividadeDeVoz.JanelaEmFluxo?, any Error>?
+
+    init(capacidade: Int) {
+        self.capacidade = max(1, capacidade)
+        self.buffer.reserveCapacity(self.capacidade)
+    }
+
+    var foiCanceladoPorErroDoConsumidor: Bool { canceladoPorErroDoConsumidor }
+
+    func enviar(_ janela: DetectorDeAtividadeDeVoz.JanelaEmFluxo) async throws {
+        try await withTaskCancellationHandler {
+            try await enviarInterno(janela)
+        } onCancel: {
+            Task { await self.cancelar() }
+        }
+    }
+
+    private func enviarInterno(_ janela: DetectorDeAtividadeDeVoz.JanelaEmFluxo) async throws {
+        while true {
+            if cancelado { throw CancellationError() }
+            try Task.checkCancellation()
+
+            if let consumidor = consumidorEsperando {
+                consumidorEsperando = nil
+                consumidor.resume(returning: janela)
+                return
+            }
+            if buffer.count < capacidade {
+                buffer.append(janela)
+                return
+            }
+
+            try await withCheckedThrowingContinuation { (continuacao: CheckedContinuation<Void, any Error>) in
+                produtorEsperando = continuacao
+            }
+        }
+    }
+
+    func receber() async throws -> DetectorDeAtividadeDeVoz.JanelaEmFluxo? {
+        try await withTaskCancellationHandler {
+            try await receberInterno()
+        } onCancel: {
+            Task { await self.cancelar() }
+        }
+    }
+
+    private func receberInterno() async throws -> DetectorDeAtividadeDeVoz.JanelaEmFluxo? {
+        if let erro = erroDoProdutor {
+            throw erro
+        }
+        if cancelado {
+            throw CancellationError()
+        }
+        try Task.checkCancellation()
+
+        if !buffer.isEmpty {
+            let janela = buffer.removeFirst()
+            if let produtor = produtorEsperando {
+                produtorEsperando = nil
+                produtor.resume()
+            }
+            return janela
+        }
+        if finalizado {
+            return nil
+        }
+
+        return try await withCheckedThrowingContinuation { (continuacao: CheckedContinuation<DetectorDeAtividadeDeVoz.JanelaEmFluxo?, any Error>) in
+            consumidorEsperando = continuacao
+        }
+    }
+
+    func finalizar(erro: (any Error)? = nil) {
+        if let erro, erroDoProdutor == nil {
+            erroDoProdutor = erro
+        }
+        finalizado = true
+        if let consumidor = consumidorEsperando {
+            consumidorEsperando = nil
+            if let erro = erroDoProdutor {
+                consumidor.resume(throwing: erro)
+            } else if cancelado {
+                consumidor.resume(throwing: CancellationError())
+            } else {
+                consumidor.resume(returning: nil)
+            }
+        }
+    }
+
+    func cancelar(porErroDoConsumidor: Bool = false) {
+        cancelado = true
+        if porErroDoConsumidor {
+            canceladoPorErroDoConsumidor = true
+        }
+        if let produtor = produtorEsperando {
+            produtorEsperando = nil
+            produtor.resume(throwing: CancellationError())
+        }
+        if let consumidor = consumidorEsperando {
+            consumidorEsperando = nil
+            if let erro = erroDoProdutor {
+                consumidor.resume(throwing: erro)
+            } else {
+                consumidor.resume(throwing: CancellationError())
+            }
+        }
+    }
+}
+
 private actor AcumuladorDeTrechos {
     private var trechos: [Trecho] = []
 
@@ -80,19 +200,19 @@ public struct WhisperEngine: TranscriptionEngine {
     /// Um só lugar para o identificador: ele vai para `Arquivo.engineTranscricao`
     /// e para o registro no `CicloDeVidaDeModelos`, e os três divergirem seria
     /// um bug silencioso nos metadados.
-    public static let identificador = "whisper-large-v3"
+    public static let identificador = "whisper-large-v3-turbo-q5_0"
 
     public let identifier = WhisperEngine.identificador
 
     private let contexto: ContextoWhisper
 
-    /// - Parameter modelo: caminho do `ggml-large-v3.bin`.
+    /// - Parameter modelo: caminho do `ggml-large-v3-turbo-q5_0.bin`.
     public init(modelo: URL) {
         self.contexto = ContextoWhisper(modelo: modelo)
     }
 
-    /// Reaproveita um contexto já carregado — é o que mantém os 3 GB residentes
-    /// entre transcrições.
+    /// Reaproveita o contexto residente entre transcrições e evita recarregar
+    /// o arquivo de ~574 MB.
     public init(contexto: ContextoWhisper) {
         self.contexto = contexto
     }
@@ -115,62 +235,136 @@ public struct WhisperEngine: TranscriptionEngine {
         idioma: String? = nil,
         initialPrompt: String? = nil
     ) async throws -> [Trecho] {
-        let sessao = DetectorDeAtividadeDeVoz.SessaoEmFluxo()
+        let contexto = self.contexto
+        return try await Self.transcreverEmFluxo(
+            url,
+            speaker: speaker,
+            idioma: idioma
+        ) { janela, idiomaAtual in
+            try await contexto.transcreverInformandoIdioma(
+                amostras: janela.amostras,
+                idioma: idiomaAtual,
+                initialPrompt: initialPrompt
+            )
+        }
+    }
+
+    /// Executa decodificação + VAD em paralelo com a inferência do Whisper,
+    /// conectados por uma fila limitada (`capacidadeDaFila` janelas) que impõe
+    /// backpressure e preserva ordem cronológica e travamento de idioma.
+    static func transcreverEmFluxo(
+        _ url: URL,
+        speaker: String?,
+        idioma: String? = nil,
+        amostrasPorBloco: Int = Int(FormatoAudio.taxaCanonica * 60),
+        limiteDaJanela: TimeInterval = 60,
+        capacidadeDaFila: Int = 2,
+        transcreverJanela: @escaping @Sendable (
+            DetectorDeAtividadeDeVoz.JanelaEmFluxo,
+            String?
+        ) async throws -> (segmentos: [SegmentoWhisper], idioma: String?)
+    ) async throws -> [Trecho] {
+        try Task.checkCancellation()
         let acumulador = AcumuladorDeTrechos()
         await acumulador.definirIdioma(idioma)
+        let canal = CanalDeJanelas(capacidade: capacidadeDaFila)
 
-        func transcrever(_ janelas: [DetectorDeAtividadeDeVoz.JanelaEmFluxo]) async throws {
-            for janela in janelas where !janela.amostras.isEmpty {
-                try Task.checkCancellation()
-                let (segmentosBrutos, idiomaUsado) = try await contexto.transcreverInformandoIdioma(
-                    amostras: janela.amostras,
-                    idioma: await acumulador.idioma,
-                    initialPrompt: initialPrompt
+        try await withThrowingTaskGroup(of: Void.self) { grupo in
+            // Produtor: decodifica blocos e roda o Silero VAD, enviando janelas
+            // de fala para a fila limitada. `SessaoEmFluxo` vive inteiramente
+            // nesta task e sempre chama `cancelar()` em erro/cancelamento para
+            // nunca vazar `filaDoSilero`.
+            grupo.addTask {
+                let sessao = DetectorDeAtividadeDeVoz.SessaoEmFluxo(
+                    limiteDaJanela: limiteDaJanela
                 )
-                await acumulador.observar(
-                    detectado: idiomaUsado,
-                    duracaoDaJanela: Double(janela.amostras.count) / FormatoAudio.taxaCanonica,
-                    palavras: segmentosBrutos.reduce(0) { $0 + $1.palavras.count }
-                )
-                // Remove palavras que são puramente emoji (alucinação do
-                // Whisper em silêncio/ruído) e descarta segmentos que ficaram
-                // vazios depois da limpeza.
-                let segmentos = segmentosBrutos.compactMap { seg -> SegmentoWhisper? in
-                    let palavrasFiltradas = seg.palavras.filter { !$0.texto.ehSomenteEmoji }
-                    guard !palavrasFiltradas.isEmpty else { return nil }
-                    let textoLimpo = seg.texto.removendoEmojis()
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !textoLimpo.isEmpty else { return nil }
-                    return SegmentoWhisper(
-                        start: seg.start,
-                        end: seg.end,
-                        texto: textoLimpo,
-                        palavras: palavrasFiltradas,
-                        confianca: seg.confianca,
-                        noSpeechProb: seg.noSpeechProb
-                    )
+                do {
+                    try Task.checkCancellation()
+                    await sessao.iniciar()
+                    try await DecodificadorDeAudio.processarEmBlocos(
+                        de: url,
+                        amostrasPorBloco: amostrasPorBloco
+                    ) { bloco in
+                        try Task.checkCancellation()
+                        let janelas = try await sessao.receber(bloco)
+                        for janela in janelas where !janela.amostras.isEmpty {
+                            try await canal.enviar(janela)
+                        }
+                    }
+                    try Task.checkCancellation()
+                    let finais = await sessao.finalizar()
+                    for janela in finais where !janela.amostras.isEmpty {
+                        try await canal.enviar(janela)
+                    }
+                    await canal.finalizar()
+                } catch {
+                    await sessao.cancelar()
+                    if await canal.foiCanceladoPorErroDoConsumidor {
+                        return
+                    }
+                    await canal.finalizar(erro: error)
+                    throw error
                 }
-                // O Whisper devolve t0/t1 relativos ao início da janela.
-                await acumulador.incluir(segmentos, na: janela, speaker: speaker)
             }
-        }
 
-        try Task.checkCancellation()
-        await sessao.iniciar()
-        do {
-            try await DecodificadorDeAudio.processarEmBlocos(de: url) { bloco in
-                try Task.checkCancellation()
-                try await transcrever(await sessao.receber(bloco))
+            // Consumidor: consome janelas em ordem cronológica estrita e roda
+            // a inferência GPU, preservando o travamento de idioma na primeira
+            // janela com fala suficiente.
+            grupo.addTask {
+                do {
+                    while let janela = try await canal.receber() {
+                        try Task.checkCancellation()
+                        let (segmentosBrutos, idiomaUsado) = try await transcreverJanela(
+                            janela,
+                            await acumulador.idioma
+                        )
+                        await acumulador.observar(
+                            detectado: idiomaUsado,
+                            duracaoDaJanela: Double(janela.amostras.count) / FormatoAudio.taxaCanonica,
+                            palavras: segmentosBrutos.reduce(0) { $0 + $1.palavras.count }
+                        )
+                        let segmentos = Self.limparSegmentos(segmentosBrutos)
+                        // O Whisper devolve t0/t1 relativos ao início da janela.
+                        await acumulador.incluir(segmentos, na: janela, speaker: speaker)
+                    }
+                } catch {
+                    await canal.cancelar(porErroDoConsumidor: !(error is CancellationError))
+                    throw error
+                }
             }
-            try await transcrever(await sessao.finalizar())
-        } catch {
-            await sessao.cancelar()
-            throw error
+
+            do {
+                try await grupo.waitForAll()
+            } catch {
+                grupo.cancelAll()
+                await canal.cancelar()
+                throw error
+            }
         }
 
         // Em uma reunião de dois canais, um deles pode estar em silêncio.
         // Devolver vazio preserva o outro canal e evita um resumo inventado.
         return await acumulador.todos()
+    }
+
+    /// Remove palavras que são puramente emoji (alucinação do Whisper em
+    /// silêncio/ruído) e descarta segmentos que ficaram vazios depois da limpeza.
+    private static func limparSegmentos(_ segmentosBrutos: [SegmentoWhisper]) -> [SegmentoWhisper] {
+        segmentosBrutos.compactMap { seg -> SegmentoWhisper? in
+            let palavrasFiltradas = seg.palavras.filter { !$0.texto.ehSomenteEmoji }
+            guard !palavrasFiltradas.isEmpty else { return nil }
+            let textoLimpo = seg.texto.removendoEmojis()
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !textoLimpo.isEmpty else { return nil }
+            return SegmentoWhisper(
+                start: seg.start,
+                end: seg.end,
+                texto: textoLimpo,
+                palavras: palavrasFiltradas,
+                confianca: seg.confianca,
+                noSpeechProb: seg.noSpeechProb
+            )
+        }
     }
 
     /// Carrega o modelo antecipadamente, para a primeira transcrição não pagar

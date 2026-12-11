@@ -15,8 +15,13 @@ public enum PastaDeModelosDoUsuario {
     private static let chave = "pastaDeModelosEscolhida"
 
     public static func guardar(_ url: URL) throws {
+        #if os(macOS)
+        let options: URL.BookmarkCreationOptions = .withSecurityScope
+        #else
+        let options: URL.BookmarkCreationOptions = []
+        #endif
         let dados = try url.bookmarkData(
-            options: .withSecurityScope,
+            options: options,
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
@@ -31,9 +36,14 @@ public enum PastaDeModelosDoUsuario {
         guard let dados = UserDefaults.standard.data(forKey: chave) else { return nil }
 
         var obsoleto = false
+        #if os(macOS)
+        let options: URL.BookmarkResolutionOptions = .withSecurityScope
+        #else
+        let options: URL.BookmarkResolutionOptions = []
+        #endif
         guard let url = try? URL(
             resolvingBookmarkData: dados,
-            options: .withSecurityScope,
+            options: options,
             relativeTo: nil,
             bookmarkDataIsStale: &obsoleto
         ) else {

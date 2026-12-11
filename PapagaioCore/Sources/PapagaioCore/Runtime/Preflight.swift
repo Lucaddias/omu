@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Descrição de um peso GGUF que o app precisa ter em disco.
+/// Descrição de um peso de modelo que o app precisa ter em disco.
 public struct PesoDeModelo: Sendable, Hashable {
     public let nomeArquivo: String
     public let bytes: Int64
@@ -16,19 +16,22 @@ public struct PesoDeModelo: Sendable, Hashable {
     }
 }
 
-/// Os dois pesos do Papagaio. A avaliação atual usa Qwen3.5 9B Q4_K_M para
-/// reduzir a memória do resumo sem criar uma segunda engine.
+/// Whisper large-v3-turbo-q5_0 (574 MB) para transcrição e Qwen3.5 9B
+/// Q4_K_M (6,2 GB) para resumo local.
 ///
 /// As URLs apontam para um commit do repositório, não para `main`: o SHA-256
 /// é fixo, e um arquivo trocado no ramo faria toda instalação nova falhar no
 /// checksum.
 public enum Pesos {
-    public static let whisperLargeV3 = PesoDeModelo(
-        nomeArquivo: "ggml-large-v3.bin",
-        bytes: 3_095_033_483,
-        sha256: "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
-        url: URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin")!
+    public static let whisperLargeV3TurboQ5 = PesoDeModelo(
+        nomeArquivo: "ggml-large-v3-turbo-q5_0.bin",
+        bytes: 574_041_195,
+        sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        url: URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin")!
     )
+
+    public static let whisper = whisperLargeV3TurboQ5
+    public static let nomesObsoletosDeWhisper: [String] = ["ggml-large-v3.bin"]
 
     public static let qwen35_9B = PesoDeModelo(
         nomeArquivo: "Qwen_Qwen3.5-9B-Q4_K_M.gguf",
@@ -37,7 +40,16 @@ public enum Pesos {
         url: URL(string: "https://huggingface.co/bartowski/Qwen_Qwen3.5-9B-GGUF/resolve/182be2fd6c7bc44887d88a91cb03ff009cc9f549/Qwen_Qwen3.5-9B-Q4_K_M.gguf")!
     )
 
-    public static var todos: [PesoDeModelo] { [whisperLargeV3, qwen35_9B] }
+    public static var todos: [PesoDeModelo] { [whisper, qwen35_9B] }
+
+    /// O que precisa estar em disco para o modo de resumo escolhido. Na nuvem
+    /// privada o Qwen não é usado: só o Whisper é exigido — e baixado.
+    public static func necessarios(para modo: ModoDeResumo) -> [PesoDeModelo] {
+        switch modo {
+        case .local: todos
+        case .nuvemPrivada: [whisper]
+        }
+    }
 }
 
 /// Resultado do preflight de hardware, na ordem exata do Passo 3.
@@ -67,9 +79,7 @@ public enum ResultadoPreflight: Sendable, Equatable {
         case .pronto:
             "Tudo pronto."
         case let .ramInsuficiente(instalada, minima):
-            "O Ōmu precisa de \(Preflight.gb(minima)) de memória e este Mac tem "
-                + "\(Preflight.gb(instalada)). Não há modo reduzido: a transcrição e o resumo "
-                + "rodam inteiramente no seu Mac, e os modelos não cabem."
+            Self.mensagemDeRAM(instalada: instalada, minima: minima)
         case let .discoInsuficiente(livre, minimo):
             "São necessários \(Preflight.gb(minimo)) livres neste Mac, e há "
                 + "\(Preflight.gb(livre)) disponíveis."
@@ -83,6 +93,30 @@ public enum ResultadoPreflight: Sendable, Equatable {
     }
 }
 
+extension ResultadoPreflight {
+    /// Três situações diferentes cabem em "memória insuficiente": o Mac não
+    /// transcreve nem com o resumo na nuvem; o Mac não carrega o Qwen mas a
+    /// nuvem privada resolve; ou não há alternativa nenhuma.
+    static func mensagemDeRAM(
+        instalada: Int64,
+        minima: Int64,
+        nuvemDisponivel: Bool = NuvemPrivada.disponibilidade == .disponivel
+    ) -> String {
+        if minima < Preflight.ramMinima {
+            return "O Ōmu precisa de \(Preflight.gb(minima)) de memória para transcrever e este Mac tem "
+                + "\(Preflight.gb(instalada)). A transcrição roda inteiramente no seu Mac, e o modelo não cabe."
+        }
+        if nuvemDisponivel, instalada >= Preflight.ramMinimaNaNuvem {
+            return "O resumo neste Mac precisa de \(Preflight.gb(minima)) de memória e este Mac tem "
+                + "\(Preflight.gb(instalada)). Escolha o resumo pela nuvem privada da Apple em "
+                + "Configurações: a transcrição continua no seu Mac e o modelo do resumo não precisa caber aqui."
+        }
+        return "O Ōmu precisa de \(Preflight.gb(minima)) de memória e este Mac tem "
+            + "\(Preflight.gb(instalada)). Não há modo reduzido: a transcrição e o resumo "
+            + "rodam inteiramente no seu Mac, e os modelos não cabem."
+    }
+}
+
 /// Preflight de hardware e de pesos.
 ///
 /// A ordem é a do Passo 3 e importa: não faz sentido oferecer download de modelos
@@ -91,8 +125,31 @@ public struct Preflight: Sendable {
     /// Mantido conservadoramente durante a avaliação do Qwen3.5: só uma
     /// medição real pode autorizar reduzir o mínimo de hardware.
     public static let ramMinima: Int64 = 18 * 1_073_741_824
-    /// Whisper ≈ 3 GB + Qwen ≈ 6,2 GB + folga. É o piso de uma instalação
-    /// **sem nenhum peso**; com os pesos no disco só a folga é exigida.
+    /// Com o resumo na nuvem privada só o Whisper fica residente: o piso
+    /// passa a ser o do menor Mac com Apple Intelligence.
+    ///
+    /// Em 2026-12-10, `papagaio-eval transcrever` num Mac M5 de 24 GiB,
+    /// com whisper.cpp v1.9.1, Metal e Flash Attention, mediu carga de
+    /// 0,19–0,39 s em processos novos com cache do Metal aquecido.
+    /// Em três clipes em português de 4,26–14,33 s, a velocidade com carga
+    /// foi de 3,11–11,74× o tempo real. Os picos foram 802 MB de
+    /// `phys_footprint` e 809 MB de RSS (medidos com `/usr/bin/time -l`).
+    /// A primeira inicialização do Metal levou 6,86 s em uma execução
+    /// anterior. O piso continua sendo o dos Macs com Apple Intelligence.
+    #if os(iOS)
+    public static let ramMinimaNaNuvem: Int64 = 4 * 1_073_741_824
+    #else
+    public static let ramMinimaNaNuvem: Int64 = 8 * 1_073_741_824
+    #endif
+
+    public static func ramMinima(para modo: ModoDeResumo) -> Int64 {
+        switch modo {
+        case .local: ramMinima
+        case .nuvemPrivada: ramMinimaNaNuvem
+        }
+    }
+    /// Referência histórica. O preflight usa os pesos faltantes (574 MB do
+    /// Whisper e 6,2 GB do Qwen no modo local) mais a folga.
     public static let discoMinimo: Int64 = 20 * 1_073_741_824
     /// Espaço para o trabalho em si (áudio decodificado, banco, temporários)
     /// e para o sistema não ficar no limite durante um download.
@@ -113,24 +170,42 @@ public struct Preflight: Sendable {
         faltando.reduce(folgaDeDisco) { $0 + $1.bytes }
     }
 
+    /// O preflight do modo de resumo escolhido: na nuvem privada, só o
+    /// Whisper e o piso de memória dele.
+    public func avaliar(
+        para modo: ModoDeResumo,
+        verificarChecksum: Bool = false
+    ) -> ResultadoPreflight {
+        avaliar(
+            pesos: Pesos.necessarios(para: modo),
+            ramMinima: Self.ramMinima(para: modo),
+            verificarChecksum: verificarChecksum
+        )
+    }
+
     /// Roda os quatro portões na ordem, parando no primeiro que bloqueia.
     public func avaliar(
         pesos: [PesoDeModelo] = Pesos.todos,
         verificarChecksum: Bool = false
     ) -> ResultadoPreflight {
+        avaliar(pesos: pesos, ramMinima: Self.ramMinima, verificarChecksum: verificarChecksum)
+    }
+
+    public func avaliar(
+        pesos: [PesoDeModelo] = Pesos.todos,
+        ramMinima: Int64,
+        verificarChecksum: Bool = false
+    ) -> ResultadoPreflight {
         // 1. RAM física — bloqueia.
         let ram = Self.ramInstalada
-        guard ram >= Self.ramMinima else {
-            return .ramInsuficiente(instalada: ram, minima: Self.ramMinima)
+        guard ram >= ramMinima else {
+            return .ramInsuficiente(instalada: ram, minima: ramMinima)
         }
 
         // 2. Pesos presentes e íntegros.
         let faltando = pesos.filter { !pesoValido($0, verificarChecksum: verificarChecksum) }
 
-        // 3. Disco livre — bloqueia, mas só pelo que ainda falta baixar.
-        //    O piso de 20 GB foi dimensionado para o download; exigi-lo de
-        //    quem já tem os 9 GB de modelos no disco recusava toda
-        //    transcrição e todo ditado num Mac com pouco espaço.
+        // 3. Disco livre — exige espaço para os pesos ausentes e a folga.
         let livre = discoLivre
         let necessario = Self.discoNecessario(paraBaixar: faltando)
         guard livre >= necessario else {

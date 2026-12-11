@@ -5,7 +5,7 @@ import WhisperRuntime
 /// Os dois modelos locais, com a garantia de que **nunca ficam residentes ao
 /// mesmo tempo**.
 ///
-/// Whisper large-v3 ocupa ~3 GB e o Qwen3.5 Q4_K_M ~6,2 GB. Mesmo assim,
+/// O peso do Whisper large-v3-turbo-q5_0 ocupa ~574 MB e o Qwen3.5 Q4_K_M ~6,2 GB. Mesmo assim,
 /// manter os dois carregados durante um
 /// processamento é o caminho mais curto para o jetsam matar o app no meio da
 /// transcrição. Por isso `resumir` descarrega o Whisper antes de carregar o
@@ -46,7 +46,7 @@ public actor MotoresLocais {
 #endif
 
     public var pesoDaTranscricao: URL {
-        pastaDeModelos.appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo)
+        pastaDeModelos.appendingPathComponent(Pesos.whisper.nomeArquivo)
     }
 
     public var pesoDoResumo: URL {

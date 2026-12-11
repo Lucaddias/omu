@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import Foundation
 
@@ -58,6 +59,11 @@ public enum DecodificadorDeAudio {
             )
             return
         }
+        if try await tentarProcessarWAVCanonico(
+            de: url, amostrasPorBloco: amostrasPorBloco, acao: acao
+        ) {
+            return
+        }
         try await processarAudioDecodificado(
             de: url, amostrasPorBloco: amostrasPorBloco, acao: acao
         )
@@ -73,13 +79,245 @@ public enum DecodificadorDeAudio {
 
     private static func amostrasDecodificadas(de url: URL) async throws -> [Float] {
         var resultado: [Float] = []
-        try await processarAudioDecodificado(de: url, amostrasPorBloco: 16_000 * 60) { bloco in
+        let usouAtalho = try await tentarProcessarWAVCanonico(
+            de: url, amostrasPorBloco: 16_000 * 60
+        ) { bloco in
             resultado.append(contentsOf: bloco.amostras)
+        }
+        if !usouAtalho {
+            try await processarAudioDecodificado(de: url, amostrasPorBloco: 16_000 * 60) { bloco in
+                resultado.append(contentsOf: bloco.amostras)
+            }
         }
         guard !resultado.isEmpty else {
             throw ErroCaptura.arquivoInvalido("\(url.lastPathComponent) está vazio")
         }
         return resultado
+    }
+
+    // MARK: - Caminho rápido WAV PCM canônico (16 kHz mono)
+
+    private enum FormatoWAVCanonico {
+        case pcmInt16
+        case pcmFloat32
+
+        var bytesPorAmostra: Int {
+            switch self {
+            case .pcmInt16: 2
+            case .pcmFloat32: 4
+            }
+        }
+    }
+
+    private struct CabecalhoWAVCanonico {
+        let formato: FormatoWAVCanonico
+        let inicioDosDados: UInt64
+        let tamanhoDosDados: UInt64
+    }
+
+    /// Indica se o arquivo é elegível para o caminho rápido WAV PCM 16 kHz mono.
+    static func ehWAVCanonico(_ url: URL) -> Bool {
+        guard url.pathExtension.lowercased() == "wav",
+              let arquivo = try? FileHandle(forReadingFrom: url)
+        else { return false }
+        defer { try? arquivo.close() }
+        return analisarCabecalhoWAVCanonico(arquivo) != nil
+    }
+
+    /// Lê diretamente um WAV RIFF/WAVE PCM 16 kHz mono (Int16 ou Float32 IEEE),
+    /// sem passar por `AVURLAsset`/`AVAssetReader`. Qualquer arquivo fora desse
+    /// formato ou com cabeçalho incoerente devolve `false` para cair no fallback.
+    private static func tentarProcessarWAVCanonico(
+        de url: URL,
+        amostrasPorBloco: Int,
+        acao: (Bloco) async throws -> Void
+    ) async throws -> Bool {
+        guard url.pathExtension.lowercased() == "wav",
+              let arquivo = try? FileHandle(forReadingFrom: url)
+        else { return false }
+        defer { try? arquivo.close() }
+
+        guard let cabecalho = analisarCabecalhoWAVCanonico(arquivo) else { return false }
+
+        let bytesPorAmostra = cabecalho.formato.bytesPorAmostra
+        let (bytesPorBloco, overflow) = amostrasPorBloco.multipliedReportingOverflow(by: bytesPorAmostra)
+        guard !overflow, bytesPorBloco > 0 else { return false }
+
+        try arquivo.seek(toOffset: cabecalho.inicioDosDados)
+        var bytesRestantes = cabecalho.tamanhoDosDados
+        var amostrasEntregues = 0
+
+        while bytesRestantes > 0 {
+            let bytesParaLer = Int(min(bytesRestantes, UInt64(bytesPorBloco)))
+            let dados = try lerExato(arquivo, quantidade: bytesParaLer, nome: url.lastPathComponent)
+            let quantidade = bytesParaLer / bytesPorAmostra
+
+            let amostras: [Float]
+            switch cabecalho.formato {
+            case .pcmInt16:
+                amostras = converterInt16ParaFloat(dados, quantidade: quantidade)
+            case .pcmFloat32:
+                amostras = converterFloat32(dados, quantidade: quantidade)
+            }
+
+            let inicio = TimeInterval(amostrasEntregues) / FormatoAudio.taxaCanonica
+            try await acao(Bloco(inicio: inicio, amostras: amostras))
+            amostrasEntregues += quantidade
+            bytesRestantes -= UInt64(bytesParaLer)
+        }
+        return true
+    }
+
+    private static func analisarCabecalhoWAVCanonico(_ arquivo: FileHandle) -> CabecalhoWAVCanonico? {
+        guard let tamanhoArquivo = try? arquivo.seekToEnd(), tamanhoArquivo >= 12 else { return nil }
+        guard (try? arquivo.seek(toOffset: 0)) != nil,
+              let inicio = try? arquivo.read(upToCount: 12),
+              inicio.count == 12
+        else { return nil }
+
+        let i0 = inicio.startIndex
+        guard inicio[i0..<(i0 + 4)].elementsEqual("RIFF".utf8),
+              inicio[(i0 + 8)..<(i0 + 12)].elementsEqual("WAVE".utf8)
+        else { return nil }
+
+        var formato: FormatoWAVCanonico?
+        var inicioDosDados: UInt64?
+        var tamanhoDosDados: UInt64?
+
+        // Percorre chunks respeitando alinhamento par `(tamanho + 1) & ~1`
+        // (ex.: `AVAudioRecorder` insere `FLLR` antes do `data`).
+        var posicao: UInt64 = 12
+        while posicao + 8 <= tamanhoArquivo {
+            guard (try? arquivo.seek(toOffset: posicao)) != nil,
+                  let cabecalho = try? arquivo.read(upToCount: 8),
+                  cabecalho.count == 8
+            else { return nil }
+
+            let base = cabecalho.startIndex
+            let id = cabecalho[base..<(base + 4)]
+            let tamanhoChunk = lerUInt32LE(cabecalho, offset: 4)
+            let inicioConteudo = posicao + 8
+
+            if id.elementsEqual("fmt ".utf8) {
+                guard tamanhoChunk >= 16,
+                      inicioConteudo + UInt64(tamanhoChunk) <= tamanhoArquivo,
+                      let fmt = try? arquivo.read(upToCount: 16),
+                      fmt.count == 16
+                else { return nil }
+
+                let audioFormat = lerUInt16LE(fmt, offset: 0)
+                let numChannels = lerUInt16LE(fmt, offset: 2)
+                let sampleRate = lerUInt32LE(fmt, offset: 4)
+                let blockAlign = lerUInt16LE(fmt, offset: 12)
+                let bitsPerSample = lerUInt16LE(fmt, offset: 14)
+
+                guard numChannels == 1, sampleRate == UInt32(FormatoAudio.taxaCanonica) else {
+                    return nil
+                }
+                if audioFormat == 1, bitsPerSample == 16, blockAlign == 2 {
+                    formato = .pcmInt16
+                } else if audioFormat == 3, bitsPerSample == 32, blockAlign == 4 {
+                    formato = .pcmFloat32
+                } else {
+                    return nil
+                }
+            } else if id.elementsEqual("data".utf8) {
+                guard tamanhoChunk > 0,
+                      inicioConteudo + UInt64(tamanhoChunk) <= tamanhoArquivo
+                else { return nil }
+                inicioDosDados = inicioConteudo
+                tamanhoDosDados = UInt64(tamanhoChunk)
+            }
+
+            if formato != nil && inicioDosDados != nil {
+                break
+            }
+
+            let tamanhoPadded = (UInt64(tamanhoChunk) + 1) & ~UInt64(1)
+            let (proxima, overflow) = inicioConteudo.addingReportingOverflow(tamanhoPadded)
+            if overflow || proxima > tamanhoArquivo {
+                break
+            }
+            posicao = proxima
+        }
+
+        guard let formato, let inicioDosDados, let tamanhoDosDados else { return nil }
+        guard tamanhoDosDados > 0,
+              tamanhoDosDados.isMultiple(of: UInt64(formato.bytesPorAmostra))
+        else { return nil }
+
+        return CabecalhoWAVCanonico(
+            formato: formato,
+            inicioDosDados: inicioDosDados,
+            tamanhoDosDados: tamanhoDosDados
+        )
+    }
+
+    private static func lerExato(_ arquivo: FileHandle, quantidade: Int, nome: String) throws -> Data {
+        guard let primeiro = try arquivo.read(upToCount: quantidade), !primeiro.isEmpty else {
+            throw ErroCaptura.arquivoInvalido("\(nome) terminou antes do fim dos dados WAV")
+        }
+        if primeiro.count == quantidade {
+            return primeiro
+        }
+        var acumulado = Data()
+        acumulado.reserveCapacity(quantidade)
+        acumulado.append(primeiro)
+        while acumulado.count < quantidade {
+            guard let proximo = try arquivo.read(upToCount: quantidade - acumulado.count),
+                  !proximo.isEmpty
+            else {
+                throw ErroCaptura.arquivoInvalido("\(nome) terminou antes do fim dos dados WAV")
+            }
+            acumulado.append(proximo)
+        }
+        return acumulado
+    }
+
+    private static func converterInt16ParaFloat(_ dados: Data, quantidade: Int) -> [Float] {
+        guard quantidade > 0 else { return [] }
+        var amostras = [Float](repeating: 0, count: quantidade)
+        var escala: Float = 1.0 / 32768.0
+        amostras.withUnsafeMutableBufferPointer { destino in
+            guard let destinoBase = destino.baseAddress else { return }
+            dados.withUnsafeBytes { bruto in
+                guard let origemBase = bruto.baseAddress else { return }
+                if Int(bitPattern: origemBase).isMultiple(of: MemoryLayout<Int16>.alignment) {
+                    let int16Ptr = origemBase.assumingMemoryBound(to: Int16.self)
+                    vDSP_vflt16(int16Ptr, 1, destinoBase, 1, vDSP_Length(quantidade))
+                } else {
+                    var alinhado = [Int16](repeating: 0, count: quantidade)
+                    _ = alinhado.withUnsafeMutableBytes {
+                        memcpy($0.baseAddress!, origemBase, quantidade * MemoryLayout<Int16>.size)
+                    }
+                    vDSP_vflt16(alinhado, 1, destinoBase, 1, vDSP_Length(quantidade))
+                }
+            }
+            vDSP_vsmul(destinoBase, 1, &escala, destinoBase, 1, vDSP_Length(quantidade))
+        }
+        return amostras
+    }
+
+    private static func converterFloat32(_ dados: Data, quantidade: Int) -> [Float] {
+        guard quantidade > 0 else { return [] }
+        var amostras = [Float](repeating: 0, count: quantidade)
+        amostras.withUnsafeMutableBytes { destino in
+            _ = dados.copyBytes(to: destino, count: quantidade * MemoryLayout<Float>.size)
+        }
+        return amostras
+    }
+
+    private static func lerUInt16LE(_ dados: Data, offset: Int) -> UInt16 {
+        let i = dados.startIndex + offset
+        return UInt16(dados[i]) | (UInt16(dados[i + 1]) << 8)
+    }
+
+    private static func lerUInt32LE(_ dados: Data, offset: Int) -> UInt32 {
+        let i = dados.startIndex + offset
+        return UInt32(dados[i])
+            | (UInt32(dados[i + 1]) << 8)
+            | (UInt32(dados[i + 2]) << 16)
+            | (UInt32(dados[i + 3]) << 24)
     }
 
     private static func processarPCMCru(

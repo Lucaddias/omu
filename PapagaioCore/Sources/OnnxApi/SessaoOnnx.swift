@@ -275,6 +275,273 @@ public actor SessaoOnnx {
         return saida
     }
 
+    /// Executa inferência em lote do Silero VAD em um único salto ao ator,
+    /// pré-alocando buffers de entrada/estado e nomes C estáticos uma única vez
+    /// para eliminar alocações por quadro.
+    public func rodarSileroLote(
+        amostrasContiguas: ArraySlice<Float>,
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = 512,
+        contextoInicial: [Float],
+        estadoInicial: [Float]
+    ) throws -> (probabilidades: [Float], contextoFinal: [Float], estadoFinal: [Float]) {
+        let tamanhoContexto = 64
+        let tamanhoJanela = 512
+        let tamanhoEntrada = tamanhoContexto + tamanhoJanela // 576
+        let tamanhoEstado = 2 * 1 * 128 // 256
+
+        guard quantidadeDeQuadros >= 0 else {
+            throw ErroOnnx.falha("quantidade de quadros inválida: \(quantidadeDeQuadros)")
+        }
+        guard tamanhoDoQuadro > 0 else {
+            throw ErroOnnx.falha("tamanho do quadro inválido: \(tamanhoDoQuadro)")
+        }
+        guard contextoInicial.count == tamanhoContexto else {
+            throw ErroOnnx.falha("contexto inicial deve ter \(tamanhoContexto) amostras")
+        }
+        guard estadoInicial.count == tamanhoEstado else {
+            throw ErroOnnx.falha("estado inicial deve ter \(tamanhoEstado) elementos")
+        }
+        guard quantidadeDeQuadros > 0 else {
+            return ([], contextoInicial, estadoInicial)
+        }
+
+        try carregar()
+        guard let sessao = caixa.sessao, let api = caixa.api, let memoria = caixa.memoria else {
+            throw ErroOnnx.falha("sessão não carregada")
+        }
+
+        let inputBuffer = UnsafeMutablePointer<Float>.allocate(capacity: tamanhoEntrada)
+        let stateBuffer = UnsafeMutablePointer<Float>.allocate(capacity: tamanhoEstado)
+        let srBuffer = UnsafeMutablePointer<Int64>.allocate(capacity: 1)
+        let resultadosPtr = UnsafeMutablePointer<OpaquePointer?>.allocate(capacity: 2)
+        inputBuffer.initialize(repeating: 0, count: tamanhoEntrada)
+        stateBuffer.initialize(repeating: 0, count: tamanhoEstado)
+        srBuffer.initialize(to: 16_000)
+        resultadosPtr.initialize(repeating: nil, count: 2)
+        defer {
+            resultadosPtr.deallocate()
+            srBuffer.deallocate()
+            stateBuffer.deallocate()
+            inputBuffer.deallocate()
+        }
+
+        contextoInicial.withUnsafeBufferPointer { src in
+            if let base = src.baseAddress {
+                inputBuffer.update(from: base, count: tamanhoContexto)
+            }
+        }
+        estadoInicial.withUnsafeBufferPointer { src in
+            if let base = src.baseAddress {
+                stateBuffer.update(from: base, count: tamanhoEstado)
+            }
+        }
+
+        let dimEntrada: [Int64] = [1, Int64(tamanhoEntrada)]
+        let dimEstado: [Int64] = [2, 1, 128]
+        let dimSr: [Int64] = [1]
+
+        var tensorEntrada: OpaquePointer?
+        var tensorEstado: OpaquePointer?
+        var tensorSr: OpaquePointer?
+        defer {
+            if let tensorSr { api.ReleaseValue(tensorSr) }
+            if let tensorEstado { api.ReleaseValue(tensorEstado) }
+            if let tensorEntrada { api.ReleaseValue(tensorEntrada) }
+        }
+
+        try Self.verificar(api, api.CreateTensorWithDataAsOrtValue(
+            memoria,
+            inputBuffer,
+            tamanhoEntrada * MemoryLayout<Float>.size,
+            dimEntrada,
+            dimEntrada.count,
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
+            &tensorEntrada
+        ))
+        try Self.verificar(api, api.CreateTensorWithDataAsOrtValue(
+            memoria,
+            stateBuffer,
+            tamanhoEstado * MemoryLayout<Float>.size,
+            dimEstado,
+            dimEstado.count,
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
+            &tensorEstado
+        ))
+        try Self.verificar(api, api.CreateTensorWithDataAsOrtValue(
+            memoria,
+            srBuffer,
+            MemoryLayout<Int64>.size,
+            dimSr,
+            dimSr.count,
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64,
+            &tensorSr
+        ))
+
+        let valoresEntrada: [OpaquePointer?] = [tensorEntrada, tensorEstado, tensorSr]
+        var probabilidades: [Float] = []
+        probabilidades.reserveCapacity(quantidadeDeQuadros)
+
+        try "input".withCString { nomeInput in
+            try "state".withCString { nomeState in
+                try "sr".withCString { nomeSr in
+                    try "output".withCString { nomeOutput in
+                        try "stateN".withCString { nomeStateN in
+                            let nomesEntrada: [UnsafePointer<CChar>?] = [nomeInput, nomeState, nomeSr]
+                            let nomesSaida: [UnsafePointer<CChar>?] = [nomeOutput, nomeStateN]
+
+                            try valoresEntrada.withUnsafeBufferPointer { valoresBuf in
+                                try nomesEntrada.withUnsafeBufferPointer { nomesEBuf in
+                                    try nomesSaida.withUnsafeBufferPointer { nomesSBuf in
+                                        try amostrasContiguas.withUnsafeBufferPointer { amostrasBuf in
+                                            let totalAmostras = amostrasBuf.count
+                                            let origemBase = amostrasBuf.baseAddress
+
+                                            for indiceQuadro in 0..<quantidadeDeQuadros {
+                                                let inicioQuadro = indiceQuadro * tamanhoDoQuadro
+                                                let fimQuadro = min(inicioQuadro + tamanhoDoQuadro, totalAmostras)
+                                                guard inicioQuadro < fimQuadro, let origemBase else {
+                                                    probabilidades.append(0)
+                                                    continue
+                                                }
+
+                                                var maxima: Float = 0
+                                                var inicioSub = inicioQuadro
+                                                while inicioSub < fimQuadro {
+                                                    let fimSub = min(inicioSub + tamanhoJanela, fimQuadro)
+                                                    let quantidadeSub = fimSub - inicioSub
+
+                                                    let destinoJanela = inputBuffer.advanced(by: tamanhoContexto)
+                                                    destinoJanela.update(
+                                                        from: origemBase.advanced(by: inicioSub),
+                                                        count: quantidadeSub
+                                                    )
+                                                    if quantidadeSub < tamanhoJanela {
+                                                        destinoJanela.advanced(by: quantidadeSub)
+                                                            .update(repeating: 0, count: tamanhoJanela - quantidadeSub)
+                                                    }
+
+                                                    resultadosPtr[0] = nil
+                                                    resultadosPtr[1] = nil
+                                                    defer {
+                                                        if let r0 = resultadosPtr[0] {
+                                                            api.ReleaseValue(r0)
+                                                            resultadosPtr[0] = nil
+                                                        }
+                                                        if let r1 = resultadosPtr[1] {
+                                                            api.ReleaseValue(r1)
+                                                            resultadosPtr[1] = nil
+                                                        }
+                                                    }
+
+                                                    let status = api.Run(
+                                                        sessao,
+                                                        nil,
+                                                        nomesEBuf.baseAddress,
+                                                        valoresBuf.baseAddress,
+                                                        valoresBuf.count,
+                                                        nomesSBuf.baseAddress,
+                                                        nomesSBuf.count,
+                                                        resultadosPtr
+                                                    )
+                                                    try Self.verificar(api, status)
+
+                                                    guard let outVal = resultadosPtr[0],
+                                                          let stateNVal = resultadosPtr[1]
+                                                    else {
+                                                        throw ErroOnnx.falha("saída ausente na inferência do Silero VAD")
+                                                    }
+
+                                                    let prob = try Self.extrairEscalarFloat(api, de: outVal)
+                                                    try Self.copiarFloatTensor(
+                                                        api,
+                                                        de: stateNVal,
+                                                        para: stateBuffer,
+                                                        quantidadeEsperada: tamanhoEstado
+                                                    )
+
+                                                    // Próximo contexto: últimas 64 amostras da janela atual (512..<576).
+                                                    inputBuffer.update(
+                                                        from: inputBuffer.advanced(by: tamanhoJanela),
+                                                        count: tamanhoContexto
+                                                    )
+
+                                                    if prob > maxima { maxima = prob }
+                                                    inicioSub = fimSub
+                                                }
+
+                                                probabilidades.append(maxima)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let contextoFinal = Array(UnsafeBufferPointer(start: inputBuffer, count: tamanhoContexto))
+        let estadoFinal = Array(UnsafeBufferPointer(start: stateBuffer, count: tamanhoEstado))
+        return (probabilidades, contextoFinal, estadoFinal)
+    }
+
+    private static func extrairEscalarFloat(_ api: OrtApi, de valor: OpaquePointer) throws -> Float {
+        var info: OpaquePointer?
+        try verificar(api, api.GetTensorTypeAndShape(valor, &info))
+        defer { api.ReleaseTensorTypeAndShapeInfo(info) }
+
+        var tipo: ONNXTensorElementDataType = ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED
+        try verificar(api, api.GetTensorElementType(info, &tipo))
+        guard tipo == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT else {
+            throw ErroOnnx.falha("saída output com tipo inesperado")
+        }
+
+        var quantidade: Int = 0
+        try verificar(api, api.GetTensorShapeElementCount(info, &quantidade))
+        guard quantidade >= 1 else {
+            throw ErroOnnx.falha("saída output vazia")
+        }
+
+        var dados: UnsafeMutableRawPointer?
+        try verificar(api, api.GetTensorMutableData(valor, &dados))
+        guard let ponteiro = dados?.assumingMemoryBound(to: Float.self) else {
+            throw ErroOnnx.falha("ponteiro de dados nulo em output")
+        }
+        return ponteiro[0]
+    }
+
+    private static func copiarFloatTensor(
+        _ api: OrtApi,
+        de valor: OpaquePointer,
+        para destino: UnsafeMutablePointer<Float>,
+        quantidadeEsperada: Int
+    ) throws {
+        var info: OpaquePointer?
+        try verificar(api, api.GetTensorTypeAndShape(valor, &info))
+        defer { api.ReleaseTensorTypeAndShapeInfo(info) }
+
+        var tipo: ONNXTensorElementDataType = ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED
+        try verificar(api, api.GetTensorElementType(info, &tipo))
+        guard tipo == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT else {
+            throw ErroOnnx.falha("saída stateN com tipo inesperado")
+        }
+
+        var quantidade: Int = 0
+        try verificar(api, api.GetTensorShapeElementCount(info, &quantidade))
+        guard quantidade == quantidadeEsperada else {
+            throw ErroOnnx.falha("saída stateN com \(quantidade) elementos (esperado \(quantidadeEsperada))")
+        }
+
+        var dados: UnsafeMutableRawPointer?
+        try verificar(api, api.GetTensorMutableData(valor, &dados))
+        guard let ponteiro = dados?.assumingMemoryBound(to: Float.self) else {
+            throw ErroOnnx.falha("ponteiro de dados nulo em stateN")
+        }
+        destino.update(from: ponteiro, count: quantidadeEsperada)
+    }
+
     private static func verificar(_ api: OrtApi, _ status: OpaquePointer?) throws {
         if let status {
             let mensagem = mensagemDoStatus(api, status)

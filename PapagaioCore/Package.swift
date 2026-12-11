@@ -10,7 +10,7 @@ let swiftSettings = buildForPerformance
 
 let package = Package(
     name: "PapagaioCore",
-    platforms: [.macOS("26.0")],
+    platforms: [.macOS("26.0"), .iOS("26.0")],
     products: [
         .library(name: "PapagaioCore", type: .dynamic, targets: ["PapagaioCore"]),
         .executable(name: "papagaio-eval", targets: ["papagaio-eval"]),
@@ -55,7 +55,9 @@ let package = Package(
         ),
         .target(
             name: "OnnxApi",
-            dependencies: ["onnxruntime"],
+            // O Xcode também precisa filtrar o binário ao montar a biblioteca
+            // dinâmica, mesmo quando o wrapper já é condicional.
+            dependencies: [.target(name: "onnxruntime", condition: .when(platforms: [.macOS]))],
             swiftSettings: swiftSettings,
             // O onnxruntime.framework é C++ (libc++).
             linkerSettings: [.linkedLibrary("c++")]
@@ -75,7 +77,12 @@ let package = Package(
         // wrappers acima.
         .target(
             name: "PapagaioCore",
-            dependencies: ["WhisperRuntime", "LlamaRuntime", "OnnxApi", "DiarizationRuntime"],
+            dependencies: [
+                "WhisperRuntime",
+                "LlamaRuntime",
+                .target(name: "OnnxApi", condition: .when(platforms: [.macOS])),
+                "DiarizationRuntime",
+            ],
             // O modelo do Silero VAD entra no bundle do alvo (2,3 MB). Veja
             // Scripts/bootstrap-runtimes.sh, que o baixa com versão e SHA-256
             // fixados dentro de Sources/PapagaioCore/Resources/.

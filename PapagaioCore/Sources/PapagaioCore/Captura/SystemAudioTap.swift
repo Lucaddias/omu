@@ -1,3 +1,4 @@
+#if os(macOS)
 @preconcurrency import AudioToolbox
 import CoreAudio
 import Foundation
@@ -34,7 +35,6 @@ enum SystemAudioTapError: LocalizedError {
     }
 }
 
-#if os(macOS)
 /// Grava o áudio de saída do sistema (o "interlocutor" de uma reunião
 /// online) num arquivo AAC próprio, separado do canal de microfone.
 /// Se qualquer etapa falhar, a gravação de microfone segue normalmente —

@@ -29,6 +29,9 @@ public enum ErroAudioFile: LocalizedError {
 /// falha no meio com um erro genérico e confuso).
 enum AudioBiblioteca {
     static func pedirPermissaoDeMicrofone() async -> Bool {
+        #if os(iOS)
+        return await AVAudioApplication.requestRecordPermission()
+        #else
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             return true
@@ -45,6 +48,7 @@ enum AudioBiblioteca {
                 continuation.resume(returning: concedido)
             }
         }
+        #endif
     }
 
     /// Espera até ~20 s por um arquivo do iCloud Drive terminar de baixar
