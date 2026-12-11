@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PapagaioCore
 import SwiftData
+import UIKit
 
 /// Estado de processamento de uma conversa no iOS.
 enum FaseDeProcessamentoIOS: Equatable, Sendable {
@@ -133,6 +134,7 @@ final class OmuIOSStore {
     @ObservationIgnored private var sessaoGravacao: SessaoGravacao?
     @ObservationIgnored private var iniciandoGravacao = false
     @ObservationIgnored private var tarefaMedicaoGravacao: Task<Void, Never>?
+    @ObservationIgnored private var observadorDeMemoria: (any NSObjectProtocol)?
 
     // MARK: - Inicialização
 
@@ -155,6 +157,23 @@ final class OmuIOSStore {
         self.espacoPessoal = Self.espacoPessoalPadrao()
 
         atualizarEstadoDoModelo()
+        observadorDeMemoria = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.diarizador.descarregar()
+                await self.motoresLocais.descarregarTudo()
+            }
+        }
+    }
+
+    isolated deinit {
+        if let observadorDeMemoria {
+            NotificationCenter.default.removeObserver(observadorDeMemoria)
+        }
     }
 
     func inicializar() async {
@@ -600,6 +619,7 @@ final class OmuIOSStore {
     }
 
     private func criarPipeline(repositorio: SwiftDataRepository) -> PipelineDeArquivo {
+        // O resumo usa a nuvem privada. O Whisper pode ficar residente para a próxima gravação.
         let motores = motoresLocais
         let diarizador = diarizador
         let diarizarClosure: PipelineDeArquivo.Diarizar? = diarizador.disponivel
@@ -623,9 +643,6 @@ final class OmuIOSStore {
             diarizar: diarizarClosure,
             resolverFalantes: { arquivo in
                 try await ResolvedorDeFalantesNoDispositivo.resolver(arquivo)
-            },
-            liberarTranscricao: {
-                await motores.descarregarTranscricao()
             }
         )
     }

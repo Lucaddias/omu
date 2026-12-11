@@ -19,11 +19,16 @@ private actor RepositorioEspiao: ArquivoRepository {
     func apagar(_ id: ArquivoID) async throws {}
 }
 
-private actor EventosDoPipeline {
-    private var registrados: [String] = []
+private struct SinalDoPipeline: Sendable {
+    private let canal = AsyncStream<Void>.makeStream()
 
-    func registrar(_ evento: String) { registrados.append(evento) }
-    func todos() -> [String] { registrados }
+    func emitir() { canal.continuation.finish() }
+
+    func esperar() async throws {
+        var iterador = canal.stream.makeAsyncIterator()
+        _ = await iterador.next()
+        try Task.checkCancellation()
+    }
 }
 
 private func montarGravacao(
@@ -96,38 +101,176 @@ func pipelineMesclaOsCanais() async throws {
     #expect(final.resumo?.titulo == "Resumo")
 }
 
-@Test("Libera Whisper depois de transcrever os dois canais e antes da diarização")
-func pipelineLiberaWhisperEntreTranscricaoEDiarizacao() async throws {
+@Test("Libera Whisper depois de transcrever os dois canais e antes do resumo")
+func pipelineLiberaWhisperEntreTranscricaoEResumo() async throws {
     let (armazenamento, arquivo) = try montarGravacao(
         microfone: true, sistema: true, mixagem: true
     )
     defer { try? FileManager.default.removeItem(at: armazenamento.raiz) }
 
-    let eventos = EventosDoPipeline()
+    let eventos = Mutex<[String]>([])
     let pipeline = PipelineDeArquivo(
         armazenamento: armazenamento,
         repositorio: RepositorioEspiao(),
         idTranscricao: "whisper-falso",
         idResumo: "qwen-falso",
         transcrever: { _, _ in
-            await eventos.registrar("transcrever")
+            eventos.withLock { $0.append("transcrever") }
             return [Trecho(start: 0, end: 1, texto: "fala")]
         },
-        resumir: { _ in resumoDeMentira },
-        diarizar: { _ in
-            await eventos.registrar("diarizar")
-            return []
+        resumir: { _ in
+            eventos.withLock { $0.append("resumir") }
+            return resumoDeMentira
         },
+        diarizar: { _ in [] },
         liberarTranscricao: {
-            await eventos.registrar("liberar")
+            eventos.withLock { $0.append("liberar") }
         }
     )
 
     _ = try await pipeline.processar(arquivo)
 
-    #expect(await eventos.todos() == [
-        "transcrever", "transcrever", "liberar", "diarizar", "diarizar"
-    ])
+    #expect(eventos.withLock { $0 } == ["transcrever", "transcrever", "liberar", "resumir"])
+}
+
+@Test("Transcrição e diarização se sobrepõem, e o texto é salvo antes do alinhamento", .timeLimit(.minutes(1)))
+func pipelineSobrepoeTranscricaoEDiarizacao() async throws {
+    let (armazenamento, arquivo) = try montarGravacao(microfone: false, sistema: false, mixagem: true)
+    defer { try? FileManager.default.removeItem(at: armazenamento.raiz) }
+
+    let iniciouTranscricao = SinalDoPipeline()
+    let iniciouDiarizacao = SinalDoPipeline()
+    let podeConcluirDiarizacao = SinalDoPipeline()
+    let liberou = Mutex(false)
+    let repositorio = RepositorioEspiao()
+    let pipeline = PipelineDeArquivo(
+        armazenamento: armazenamento,
+        repositorio: repositorio,
+        idTranscricao: "w", idResumo: "q",
+        transcrever: { _, _ in
+            iniciouTranscricao.emitir()
+            try await iniciouDiarizacao.esperar()
+            return [Trecho(start: 0, end: 1, texto: "fala")]
+        },
+        resumir: { _ in resumoDeMentira },
+        diarizar: { _ in
+            try await iniciouTranscricao.esperar()
+            iniciouDiarizacao.emitir()
+            // Só termina depois que o pipeline persistir e anunciar o alinhamento.
+            try await podeConcluirDiarizacao.esperar()
+            #expect(liberou.withLock { $0 })
+            let salvos = await repositorio.salvos
+            #expect(salvos.count == 1)
+            #expect(salvos.first?.trechos.first?.texto == "fala")
+            #expect(salvos.first?.resumo == nil)
+            return []
+        },
+        liberarTranscricao: { liberou.withLock { $0 = true } }
+    )
+
+    let final = try await pipeline.processar(arquivo) { fase in
+        if fase == .diarizando { podeConcluirDiarizacao.emitir() }
+    }
+    #expect(final.resumo != nil)
+}
+
+@Test(
+    "Cancelar durante a transcrição ou a espera da diarização libera Whisper e encerra a tarefa filha",
+    .timeLimit(.minutes(1)),
+    arguments: [true, false]
+)
+func pipelineCancelaProcessamentoParalelo(duranteTranscricao: Bool) async throws {
+    let (armazenamento, arquivo) = try montarGravacao(microfone: false, sistema: false, mixagem: true)
+    defer { try? FileManager.default.removeItem(at: armazenamento.raiz) }
+
+    let iniciouDiarizacao = SinalDoPipeline()
+    let podeCancelar = SinalDoPipeline()
+    let bloqueioDaTranscricao = SinalDoPipeline()
+    let bloqueioDaDiarizacao = SinalDoPipeline()
+    let diarizacaoCancelada = Mutex(false)
+    let liberacoes = Mutex(0)
+    let repositorio = RepositorioEspiao()
+    let pipeline = PipelineDeArquivo(
+        armazenamento: armazenamento,
+        repositorio: repositorio,
+        idTranscricao: "w", idResumo: "q",
+        transcrever: { _, _ in
+            try await iniciouDiarizacao.esperar()
+            if duranteTranscricao {
+                podeCancelar.emitir()
+                try await bloqueioDaTranscricao.esperar()
+            }
+            return [Trecho(start: 0, end: 1, texto: "fala")]
+        },
+        resumir: { _ in
+            Issue.record("O cancelamento deveria impedir o resumo")
+            return resumoDeMentira
+        },
+        diarizar: { _ in
+            defer { diarizacaoCancelada.withLock { $0 = Task.isCancelled } }
+            iniciouDiarizacao.emitir()
+            try await bloqueioDaDiarizacao.esperar()
+            return []
+        },
+        liberarTranscricao: { liberacoes.withLock { $0 += 1 } }
+    )
+
+    let processamento = Task {
+        try await pipeline.processar(arquivo) { fase in
+            if !duranteTranscricao, fase == .diarizando { podeCancelar.emitir() }
+        }
+    }
+    defer { processamento.cancel() }
+    try await podeCancelar.esperar()
+    processamento.cancel()
+
+    await #expect(throws: CancellationError.self) { try await processamento.value }
+    #expect(liberacoes.withLock { $0 } == 1)
+    #expect(diarizacaoCancelada.withLock { $0 })
+    #expect(await repositorio.salvos.count == (duranteTranscricao ? 0 : 1))
+}
+
+@Test("Falha da transcrição cancela a diarização e preserva o erro original", .timeLimit(.minutes(1)))
+func pipelineCancelaDiarizacaoQuandoTranscricaoFalha() async throws {
+    let (armazenamento, arquivo) = try montarGravacao(microfone: false, sistema: false, mixagem: true)
+    defer { try? FileManager.default.removeItem(at: armazenamento.raiz) }
+
+    struct FalhaDaTranscricao: Error {}
+    struct FalhaDaDiarizacao: Error {}
+    let iniciouDiarizacao = SinalDoPipeline()
+    let bloqueio = SinalDoPipeline()
+    let diarizacaoCancelada = Mutex(false)
+    let liberacoes = Mutex(0)
+    let repositorio = RepositorioEspiao()
+    let pipeline = PipelineDeArquivo(
+        armazenamento: armazenamento,
+        repositorio: repositorio,
+        idTranscricao: "w", idResumo: "q",
+        transcrever: { _, _ in
+            try await iniciouDiarizacao.esperar()
+            throw FalhaDaTranscricao()
+        },
+        resumir: { _ in
+            Issue.record("Uma transcrição com erro não deveria chegar ao resumo")
+            return resumoDeMentira
+        },
+        diarizar: { _ in
+            defer { diarizacaoCancelada.withLock { $0 = Task.isCancelled } }
+            iniciouDiarizacao.emitir()
+            do {
+                try await bloqueio.esperar()
+            } catch {
+                throw FalhaDaDiarizacao()
+            }
+            return []
+        },
+        liberarTranscricao: { liberacoes.withLock { $0 += 1 } }
+    )
+
+    await #expect(throws: FalhaDaTranscricao.self) { try await pipeline.processar(arquivo) }
+    #expect(liberacoes.withLock { $0 } == 1)
+    #expect(diarizacaoCancelada.withLock { $0 })
+    #expect(await repositorio.salvos.isEmpty)
 }
 
 @Test("Arquivo importado (só mixagem) transcreve sem inventar falante")
