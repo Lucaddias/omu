@@ -84,15 +84,78 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
     /// Probabilidade de fala de um lote de quadros, na mesma ordem.
     ///
     /// Um salto para o ator por quadro eram dezenas de milhares de idas e
-    /// vindas numa hora de áudio; o lote corta para um salto por arquivo.
-    /// A ordem das saídas é a das entradas.
+    /// vindas numa hora de áudio; o lote corta para um salto por chamada ao
+    /// ONNX Runtime. A ordem das saídas é a das entradas.
     public func probabilidadesDeFala(quadros: [[Float]]) async throws -> [Float] {
+        guard !quadros.isEmpty else { return [] }
+
+        let tamanhoPadrao = SileroVAD.amostrasPorQuadro
+        let todosRegulares = quadros.dropLast().allSatisfy { $0.count == tamanhoPadrao }
+            && (quadros.last.map { !$0.isEmpty && $0.count <= tamanhoPadrao } ?? false)
+        if todosRegulares {
+            var contiguas: [Float] = []
+            contiguas.reserveCapacity(quadros.reduce(0) { $0 + $1.count })
+            for quadro in quadros {
+                contiguas.append(contentsOf: quadro)
+            }
+            return try await probabilidadesDeFala(
+                amostras: contiguas[...],
+                quantidadeDeQuadros: quadros.count,
+                tamanhoDoQuadro: tamanhoPadrao
+            )
+        }
+
         var probabilidades: [Float] = []
         probabilidades.reserveCapacity(quadros.count)
         for quadro in quadros {
             probabilidades.append(try await probabilidadeDeFala(quadro: quadro))
         }
         return probabilidades
+    }
+
+    /// Probabilidade de fala de uma faixa contígua de amostras dividida em
+    /// `quantidadeDeQuadros` quadros de `tamanhoDoQuadro` amostras, executando
+    /// todo o lote em um único salto para a sessão ONNX sem copiar subarrays.
+    public func probabilidadesDeFala(
+        amostras: ArraySlice<Float>,
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        guard quantidadeDeQuadros > 0 else { return [] }
+        if !modeloVerificado {
+            guard FileManager.default.fileExists(atPath: caminhoDoModelo.path) else {
+                throw ErroSilero.modeloAusente
+            }
+            modeloVerificado = true
+        }
+
+        do {
+            let resultado = try await sessao.rodarSileroLote(
+                amostrasContiguas: amostras,
+                quantidadeDeQuadros: quantidadeDeQuadros,
+                tamanhoDoQuadro: tamanhoDoQuadro,
+                contextoInicial: contexto,
+                estadoInicial: estado
+            )
+            contexto = resultado.contextoFinal
+            estado = resultado.estadoFinal
+            return resultado.probabilidades
+        } catch let erro as ErroOnnx {
+            throw ErroSilero.erroOnnx(erro)
+        }
+    }
+
+    /// Sobrecarga contígua sobre `[Float]` completo, evitando fatiamento no chamador.
+    public func probabilidadesDeFala(
+        amostras: [Float],
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        try await probabilidadesDeFala(
+            amostras: amostras[...],
+            quantidadeDeQuadros: quantidadeDeQuadros,
+            tamanhoDoQuadro: tamanhoDoQuadro
+        )
     }
 
     /// Probabilidade de fala de um quadro. Quadros menores que 512 amostras
@@ -171,6 +234,22 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
     public func novaSequencia() {}
 
     public func probabilidadesDeFala(quadros: [[Float]]) async throws -> [Float] {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func probabilidadesDeFala(
+        amostras: ArraySlice<Float>,
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func probabilidadesDeFala(
+        amostras: [Float],
+        quantidadeDeQuadros: Int,
+        tamanhoDoQuadro: Int = SileroVAD.amostrasPorQuadro
+    ) async throws -> [Float] {
         throw ErroSilero.plataformaNaoSuportada
     }
 
