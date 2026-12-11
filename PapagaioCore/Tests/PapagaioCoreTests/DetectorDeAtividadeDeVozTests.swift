@@ -98,6 +98,67 @@ struct DetectorDeAtividadeDeVozTests {
         #expect(!(try await DetectorDeAtividadeDeVoz.contemFala(nas: rosa)))
     }
 
+    @Test("Inferência em lote contínua do Silero equivale exatamente à inferência quadro a quadro")
+    func equivalenciaExataSileroLoteVsQuadroAQuadro() async throws {
+        let fala = try await carregarFixture("fala_ola_mundo.wav")
+        // Silêncio + fala + silêncio com cauda parcial (não múltipla de 512)
+        let amostras = [Float](repeating: 0, count: 8_000)
+            + fala
+            + [Float](repeating: 0, count: 5_600 + 123)
+        let tamanhoQuadro = SileroVAD.amostrasPorQuadro
+        let totalQuadros = (amostras.count + tamanhoQuadro - 1) / tamanhoQuadro
+
+        // 1) Referência quadro a quadro (usa `SessaoOnnx.rodar`)
+        let sileroQuadro = SileroVAD(modelo: SileroVAD.urlDoModeloPadrao)
+        await sileroQuadro.novaSequencia()
+        var refQuadroAQuadro: [Float] = []
+        refQuadroAQuadro.reserveCapacity(totalQuadros)
+        var quadrosSeparados: [[Float]] = []
+        quadrosSeparados.reserveCapacity(totalQuadros)
+        for indice in 0..<totalQuadros {
+            let ini = indice * tamanhoQuadro
+            let fim = min(ini + tamanhoQuadro, amostras.count)
+            let quadro = Array(amostras[ini..<fim])
+            quadrosSeparados.append(quadro)
+            refQuadroAQuadro.append(try await sileroQuadro.probabilidadeDeFala(quadro: quadro))
+        }
+
+        // 2) Lote contínuo em fatias de 128 quadros (caminho usado pelo `DetectorDeAtividadeDeVoz`)
+        let sileroLoteFatiado = SileroVAD(modelo: SileroVAD.urlDoModeloPadrao)
+        await sileroLoteFatiado.novaSequencia()
+        var loteFatiado: [Float] = []
+        loteFatiado.reserveCapacity(totalQuadros)
+        var inicioLote = 0
+        while inicioLote < totalQuadros {
+            let fimLote = min(inicioLote + DetectorDeAtividadeDeVoz.quadrosPorLoteDoSilero, totalQuadros)
+            let iniAmostras = inicioLote * tamanhoQuadro
+            let fimAmostras = min(fimLote * tamanhoQuadro, amostras.count)
+            let probs = try await sileroLoteFatiado.probabilidadesDeFala(
+                amostras: amostras[iniAmostras..<fimAmostras],
+                quantidadeDeQuadros: fimLote - inicioLote,
+                tamanhoDoQuadro: tamanhoQuadro
+            )
+            loteFatiado.append(contentsOf: probs)
+            inicioLote = fimLote
+        }
+
+        // 3) Sobrecarga `probabilidadesDeFala(quadros:)` roteada pelo lote rápido
+        let sileroQuadros = SileroVAD(modelo: SileroVAD.urlDoModeloPadrao)
+        await sileroQuadros.novaSequencia()
+        let loteDeQuadros = try await sileroQuadros.probabilidadesDeFala(quadros: quadrosSeparados)
+
+        // Sanidade: tem tanto silêncio quanto fala forte na sequência
+        #expect(refQuadroAQuadro.contains { $0 > 0.8 })
+        #expect(refQuadroAQuadro.contains { $0 < 0.1 })
+
+        #expect(loteFatiado.count == refQuadroAQuadro.count)
+        #expect(loteDeQuadros.count == refQuadroAQuadro.count)
+        for i in 0..<totalQuadros {
+            #expect(abs(loteFatiado[i] - refQuadroAQuadro[i]) <= 1e-6, "divergência no quadro \(i)")
+            #expect(abs(loteDeQuadros[i] - refQuadroAQuadro[i]) <= 1e-6, "divergência em quadros no índice \(i)")
+        }
+    }
+
 }
 
 /// Isolamento de sessões concorrentes do VAD.

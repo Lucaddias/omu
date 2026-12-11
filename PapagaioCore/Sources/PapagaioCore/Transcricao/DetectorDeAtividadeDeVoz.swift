@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 import os
 
@@ -173,36 +174,34 @@ public enum DetectorDeAtividadeDeVoz {
             // A origem sempre entrega 16 kHz mono. Recalcular a posição a cada
             // bloco elimina deriva de ponto flutuante em gravações longas.
             proximaAmostra = Int((bloco.inicio * taxa).rounded())
-            let quantidadeDeQuadros = (bloco.amostras.count + tamanhoDoQuadro - 1) / tamanhoDoQuadro
-            var falaPorQuadro = Array(repeating: false, count: quantidadeDeQuadros)
             let limiar = DetectorDeAtividadeDeVoz.limiarEfetivoDeEnergia(limiarDeEnergia, usaSilero: usaSilero)
-
-            for indice in 0..<quantidadeDeQuadros {
-                let inicio = indice * tamanhoDoQuadro
-                let fim = min(inicio + tamanhoDoQuadro, bloco.amostras.count)
-                let quadro = bloco.amostras[inicio..<fim]
-                let energia = sqrt(quadro.reduce(Float.zero) { $0 + $1 * $1 } / Float(max(1, quadro.count)))
-                falaPorQuadro[indice] = energia >= limiar
-            }
+            var falaPorQuadro = DetectorDeAtividadeDeVoz.detectarEnergiaPorQuadro(
+                nas: bloco.amostras,
+                tamanhoDoQuadro: tamanhoDoQuadro,
+                limiar: limiar
+            )
+            let quantidadeDeQuadros = falaPorQuadro.count
 
             if usaSilero, quantidadeDeQuadros > 0 {
                 // Silero é recorrente. Até quadros de silêncio têm de avançar
                 // o estado; omiti-los comprime o tempo e faz a probabilidade
                 // oscilar durante fala contínua, cortando sílabas inteiras.
                 // A porta de energia continua vetando silêncio depois da
-                // inferência. Mantemos no máximo 128 quadros temporários.
+                // inferência. Mantemos lotes de no máximo 128 quadros sem copiar subarrays.
                 var inicioDoLote = 0
                 while inicioDoLote < quantidadeDeQuadros {
                     let fimDoLote = min(
                         inicioDoLote + DetectorDeAtividadeDeVoz.quadrosPorLoteDoSilero,
                         quantidadeDeQuadros
                     )
-                    let candidatos = (inicioDoLote..<fimDoLote).map { indice in
-                        let inicio = indice * tamanhoDoQuadro
-                        return Array(bloco.amostras[inicio..<min(inicio + tamanhoDoQuadro, bloco.amostras.count)])
-                    }
+                    let inicioAmostras = inicioDoLote * tamanhoDoQuadro
+                    let fimAmostras = min(fimDoLote * tamanhoDoQuadro, bloco.amostras.count)
                     let probabilidades = try await DetectorDeAtividadeDeVoz.sileroVAD
-                        .probabilidadesDeFala(quadros: candidatos)
+                        .probabilidadesDeFala(
+                            amostras: bloco.amostras[inicioAmostras..<fimAmostras],
+                            quantidadeDeQuadros: fimDoLote - inicioDoLote,
+                            tamanhoDoQuadro: tamanhoDoQuadro
+                        )
                     for (indice, probabilidade) in zip(inicioDoLote..<fimDoLote, probabilidades) {
                         falaPorQuadro[indice] = falaPorQuadro[indice] && probabilidade >= limiarDeFala
                     }
@@ -214,7 +213,7 @@ public enum DetectorDeAtividadeDeVoz {
             for indice in 0..<quantidadeDeQuadros {
                 let inicio = indice * tamanhoDoQuadro
                 let fim = min(inicio + tamanhoDoQuadro, bloco.amostras.count)
-                let quadro = Array(bloco.amostras[inicio..<fim])
+                let quadro = bloco.amostras[inicio..<fim]
                 prontas.append(contentsOf: processar(
                     quadro, temFala: falaPorQuadro[indice], inicioAbsoluto: proximaAmostra
                 ))
@@ -246,7 +245,7 @@ public enum DetectorDeAtividadeDeVoz {
         }
 
         private func processar(
-            _ quadro: [Float], temFala: Bool, inicioAbsoluto: Int
+            _ quadro: ArraySlice<Float>, temFala: Bool, inicioAbsoluto: Int
         ) -> [JanelaEmFluxo] {
             var prontas: [JanelaEmFluxo] = []
             if inicioDaJanela == nil {
@@ -281,7 +280,7 @@ public enum DetectorDeAtividadeDeVoz {
             return prontas
         }
 
-        private func acrescentarAoPreRoll(_ quadro: [Float]) {
+        private func acrescentarAoPreRoll(_ quadro: ArraySlice<Float>) {
             preRoll.append(contentsOf: quadro)
             if preRoll.count > margemEmAmostras {
                 preRoll.removeFirst(preRoll.count - margemEmAmostras)
@@ -375,20 +374,16 @@ public enum DetectorDeAtividadeDeVoz {
         do {
             await sileroVAD.novaSequencia()
 
-            var quadros: [Bool] = []
-            quadros.reserveCapacity(amostras.count / tamanhoDoQuadro + 1)
             let limiar = limiarEfetivoDeEnergia(limiarDeEnergia, usaSilero: usaSilero)
-            // Energia é calculada para todos os quadros. O Silero também recebe
-            // todos em ordem porque seu estado é recorrente; a energia veta
-            // silêncio na decisão final, mas não pode comprimir o tempo do VAD.
-            var inicio = 0
-            while inicio < amostras.count {
-                let fim = min(inicio + tamanhoDoQuadro, amostras.count)
-                let quadro = amostras[inicio..<fim]
-                let energia = sqrt(quadro.reduce(Float.zero) { $0 + $1 * $1 } / Float(max(1, quadro.count)))
-                quadros.append(energia >= limiar)
-                inicio = fim
-            }
+            // Energia é calculada de forma vetorizada para todos os quadros.
+            // O Silero também recebe todos em ordem porque seu estado é
+            // recorrente; a energia veta silêncio na decisão final, mas não
+            // pode comprimir o tempo do VAD.
+            var quadros = detectarEnergiaPorQuadro(
+                nas: amostras,
+                tamanhoDoQuadro: tamanhoDoQuadro,
+                limiar: limiar
+            )
             if usaSilero, !quadros.isEmpty {
                 var inicioDoLote = 0
                 while inicioDoLote < quadros.count {
@@ -396,13 +391,14 @@ public enum DetectorDeAtividadeDeVoz {
                         inicioDoLote + quadrosPorLoteDoSilero,
                         quadros.count
                     )
-                    let indicesDoLote = inicioDoLote..<fimDoLote
-                    let candidatos = indicesDoLote.map {
-                        let ini = $0 * tamanhoDoQuadro
-                        return Array(amostras[ini..<min(ini + tamanhoDoQuadro, amostras.count)])
-                    }
-                    let probabilidades = try await sileroVAD.probabilidadesDeFala(quadros: candidatos)
-                    for (indice, probabilidade) in zip(indicesDoLote, probabilidades) {
+                    let inicioAmostras = inicioDoLote * tamanhoDoQuadro
+                    let fimAmostras = min(fimDoLote * tamanhoDoQuadro, amostras.count)
+                    let probabilidades = try await sileroVAD.probabilidadesDeFala(
+                        amostras: amostras[inicioAmostras..<fimAmostras],
+                        quantidadeDeQuadros: fimDoLote - inicioDoLote,
+                        tamanhoDoQuadro: tamanhoDoQuadro
+                    )
+                    for (indice, probabilidade) in zip(inicioDoLote..<fimDoLote, probabilidades) {
                         quadros[indice] = quadros[indice] && probabilidade >= limiarDeFala
                     }
                     inicioDoLote = fimDoLote
@@ -456,5 +452,27 @@ public enum DetectorDeAtividadeDeVoz {
         let fim = min(amostras.count, Int(janela.fim * taxa))
         guard inicio < fim else { return [] }
         return Array(amostras[inicio..<fim])
+    }
+
+    private static func detectarEnergiaPorQuadro(
+        nas amostras: [Float],
+        tamanhoDoQuadro: Int,
+        limiar: Float
+    ) -> [Bool] {
+        guard !amostras.isEmpty else { return [] }
+        let quantidadeDeQuadros = (amostras.count + tamanhoDoQuadro - 1) / tamanhoDoQuadro
+        var resultado = [Bool](repeating: false, count: quantidadeDeQuadros)
+        amostras.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            for indice in 0..<quantidadeDeQuadros {
+                let inicio = indice * tamanhoDoQuadro
+                let quantidade = min(tamanhoDoQuadro, amostras.count - inicio)
+                var somaDosQuadrados: Float = 0
+                vDSP_svesq(base + inicio, 1, &somaDosQuadrados, vDSP_Length(quantidade))
+                let energia = sqrt(somaDosQuadrados / Float(max(1, quantidade)))
+                resultado[indice] = energia >= limiar
+            }
+        }
+        return resultado
     }
 }
