@@ -1,11 +1,9 @@
-import PapagaioCore
 import SwiftUI
 import UIKit
 
 struct GravacaoIOSView: View {
     @Bindable var store: OmuIOSStore
     let aoDescartarGravacao: () -> Void
-    let aoConcluirGravacao: (Arquivo) -> Void
 
     @State private var confirmandoDescarte = false
 

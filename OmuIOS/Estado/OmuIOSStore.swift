@@ -512,6 +512,7 @@ final class OmuIOSStore {
         tarefaMedicaoGravacao?.cancel()
         #if DEBUG
         let simularVoz = ProcessInfo.processInfo.environment["OMU_SIMULAR_VOZ"] == "1"
+            || UserDefaults.standard.bool(forKey: "OMU_SIMULAR_VOZ")
         #endif
         tarefaMedicaoGravacao = Task { @MainActor [weak self] in
             while !Task.isCancelled {

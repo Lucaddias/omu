@@ -26,8 +26,7 @@ struct OmuIOSRootView: View {
             case .gravar:
                 GravacaoIOSView(
                     store: store,
-                    aoDescartarGravacao: { abaSelecionada = .conversas },
-                    aoConcluirGravacao: { _ in abaSelecionada = .conversas }
+                    aoDescartarGravacao: { abaSelecionada = .conversas }
                 )
                 .transition(.opacity)
             case .ajustes:
