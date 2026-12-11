@@ -223,20 +223,26 @@ public enum NuvemPrivada {
         return (valor as? Bool) ?? true
 #elseif targetEnvironment(simulator)
         // Builds assinados no Simulador embutem os entitlements em
-        // `__TEXT,__entitlements`. Sem a chave, o SDK encerra o processo.
-        guard let cabecalho = _dyld_get_image_header(0),
-              cabecalho.pointee.magic == MH_MAGIC_64
-        else { return false }
-        let cabecalho64 = UnsafeRawPointer(cabecalho).assumingMemoryBound(to: mach_header_64.self)
-        var tamanho: UInt = 0
-        guard let secao = getsectiondata(cabecalho64, "__TEXT", "__entitlements", &tamanho),
-              tamanho > 0
-        else { return false }
-        let dados = Data(bytes: secao, count: Int(tamanho))
-        guard let plist = try? PropertyListSerialization.propertyList(from: dados, format: nil) as? [String: Any],
-              let valor = plist[entitlement]
-        else { return false }
-        return (valor as? Bool) ?? true
+        // `__TEXT,__entitlements` no executável principal (`MH_EXECUTE`).
+        // Não usamos índice 0 porque `DYLD_INSERT_LIBRARIES` (ex.: Main Thread
+        // Checker, Instruments, host do simulador) pode ocupar o índice 0.
+        for indice in 0..<_dyld_image_count() {
+            guard let cabecalho = _dyld_get_image_header(indice),
+                  cabecalho.pointee.magic == MH_MAGIC_64,
+                  cabecalho.pointee.filetype == MH_EXECUTE
+            else { continue }
+            let cabecalho64 = UnsafeRawPointer(cabecalho).assumingMemoryBound(to: mach_header_64.self)
+            var tamanho: UInt = 0
+            guard let secao = getsectiondata(cabecalho64, "__TEXT", "__entitlements", &tamanho),
+                  tamanho > 0
+            else { return false }
+            let dados = Data(bytes: secao, count: Int(tamanho))
+            guard let plist = try? PropertyListSerialization.propertyList(from: dados, format: nil) as? [String: Any],
+                  let valor = plist[entitlement]
+            else { return false }
+            return (valor as? Bool) ?? true
+        }
+        return false
 #else
         // O perfil CMS embute um plist XML com os entitlements concedidos.
         // Builds da App Store chegam sem esse perfil; o modelo verifica a assinatura.
