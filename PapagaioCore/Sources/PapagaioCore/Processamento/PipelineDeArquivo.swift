@@ -126,33 +126,34 @@ public struct PipelineDeArquivo: Sendable {
         try Task.checkCancellation()
 
         aoProgredir(.transcrevendo)
+        let antesDosFalantes: [Trecho]
         do {
-            atualizado.trechos = try await transcrever(arquivo)
-        } catch {
+            // A extração usa apenas o áudio; só o alinhamento depende do Whisper.
+            async let segmentosDiarizados = extrairSegmentosDiarizados(do: arquivo)
+            do {
+                atualizado.trechos = try await transcrever(arquivo)
+            } catch {
+                await liberarTranscricao?()
+                try Task.checkCancellation()
+                // A saída do escopo cancela e aguarda a diarização pendente.
+                throw error
+            }
             await liberarTranscricao?()
-            throw error
+
+            atualizado.engineTranscricao = idTranscricao
+            // Num reprocessamento, o resumo antigo não descreve a transcrição nova.
+            atualizado.resumo = nil
+            atualizado.engineResumo = nil
+            try Task.checkCancellation()
+            try await repositorio.salvarResultadoDoProcessamento(atualizado, partes: .tudo)
+
+            try Task.checkCancellation()
+            aoProgredir(.diarizando)
+            antesDosFalantes = atualizado.trechos
+            let resultados = try await segmentosDiarizados
+            try Task.checkCancellation()
+            atualizado = aplicarDiarizacao(atualizado, resultados: resultados)
         }
-        atualizado.engineTranscricao = idTranscricao
-        // Num reprocessamento, o resumo antigo não descreve a transcrição
-        // nova. Sai junto, para que uma falha adiante não deixe a conversa
-        // com um resumo que não corresponde ao texto.
-        atualizado.resumo = nil
-        atualizado.engineResumo = nil
-        // A closure acima já terminou todos os canais; a diarização não usa Whisper.
-        // Liberar aqui reduz a sobreposição com os modelos acústicos da próxima fase.
-        await liberarTranscricao?()
-
-        try Task.checkCancellation()
-        try await repositorio.salvarResultadoDoProcessamento(atualizado, partes: .tudo)
-
-        // A diarização é decorativa e **nunca** decide o destino da gravação:
-        // falha de modelo, de áudio ou de alinhamento não sobe — o `try?` por
-        // canal vira "sem falante acústico", que é o estado de sempre antes
-        // desta feature. Transcrição e resumo não podem ser jogados fora por
-        // causa da diarização.
-        aoProgredir(.diarizando)
-        let antesDosFalantes = atualizado.trechos
-        atualizado = await aplicarDiarizacao(atualizado)
 
         // Resolução contextual das falas que ficaram sem falante. Carrega o
         // Qwen — o mesmo do resumo; a closure é do app (via MotoresLocais) e
@@ -290,7 +291,8 @@ public struct PipelineDeArquivo: Sendable {
     /// vozes diferentes ganham falante.
     @discardableResult
     public func diarizarExistente(_ arquivo: Arquivo) async -> Arquivo {
-        let diarizado = await aplicarDiarizacao(arquivo)
+        guard let resultados = try? await extrairSegmentosDiarizados(do: arquivo) else { return arquivo }
+        let diarizado = aplicarDiarizacao(arquivo, resultados: resultados)
         guard let resolverFalantes else { return diarizado }
         return (try? await resolverFalantes(diarizado)) ?? diarizado
     }
@@ -347,8 +349,14 @@ public struct PipelineDeArquivo: Sendable {
             // tem o microfone, que é o principal. Deixar o erro subir aqui
             // jogava fora uma gravação inteira por causa do canal secundário.
             var doSistema: [Trecho] = []
-            if temSistema {
-                doSistema = (try? await transcrever(canais.sistema!, Speaker.interlocutor)) ?? []
+            if let urlSistema = canais.sistema {
+                do {
+                    doSistema = try await transcrever(urlSistema, Speaker.interlocutor)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    try Task.checkCancellation()
+                }
             }
             // Repetição em cascata é artefato do Whisper por canal: limpar
             // antes de mesclar evita que a cópia de um canal "separe" as do
@@ -369,39 +377,41 @@ public struct PipelineDeArquivo: Sendable {
         return Segmentacao.agrupar(FiltroDeRepeticao.remover(try await transcrever(mixagem, nil)))
     }
 
-    /// Diariza os canais separados e casa os falantes acústicos com as palavras.
-    ///
-    /// Nunca lança. Com canais separados, cada canal é diarizado no seu próprio
-    /// áudio (a mixagem misturaria as vozes e o rótulo enganaria). **Sem canais
-    /// separados** — importado ou gravação legada, que só têm a mixagem — a
-    /// mixagem é o único insumo: diarizá-la perde o canal de origem (que já
-    /// não existe no arquivo), mas separa as vozes acústicas, que é o que a
-    /// interface de falas mostra. Canais sem conteúdo ou sem fala passam
-    /// direto — palavras sem `falanteAcustico` são o estado normal.
-    private func aplicarDiarizacao(_ arquivo: Arquivo) async -> Arquivo {
-        guard let diarizar else { return arquivo }
+    private typealias SegmentosDiarizados = (
+        microfone: [SegmentoDeFalante], sistema: [SegmentoDeFalante], mixagem: [SegmentoDeFalante]
+    )
+
+    /// Com canais separados, diariza cada áudio na origem. Arquivos importados
+    /// ou legados podem ter apenas a mixagem para distinguir as vozes.
+    private func extrairSegmentosDiarizados(do arquivo: Arquivo) async throws -> SegmentosDiarizados {
+        guard let diarizar else { return ([], [], []) }
         let canais = canaisSeparados(do: arquivo)
 
-        let microfone: [SegmentoDeFalante]
-        if let url = canais.microfone {
-            microfone = (try? await diarizar(url)) ?? []
-        } else {
-            microfone = []
-        }
-        let sistema: [SegmentoDeFalante]
-        if let url = canais.sistema {
-            sistema = (try? await diarizar(url)) ?? []
-        } else {
-            sistema = []
-        }
-        let mixagem: [SegmentoDeFalante]
-        if canais.microfone == nil, canais.sistema == nil {
-            let url = Self.arquivoDeCanalUnico(em: armazenamento.resolver(relativo: arquivo.pastaRelativa))
-            mixagem = (try? await diarizar(url)) ?? []
-        } else {
-            mixagem = []
+        func extrair(_ url: URL?) async throws -> [SegmentoDeFalante] {
+            try Task.checkCancellation()
+            guard let url else { return [] }
+            do {
+                return try await diarizar(url)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try Task.checkCancellation()
+                // Falha acústica é decorativa e fica restrita a este canal.
+                return []
+            }
         }
 
+        if canais.microfone == nil, canais.sistema == nil {
+            let url = Self.arquivoDeCanalUnico(em: armazenamento.resolver(relativo: arquivo.pastaRelativa))
+            return ([], [], try await extrair(url))
+        }
+        let microfone = try await extrair(canais.microfone)
+        let sistema = try await extrair(canais.sistema)
+        return (microfone, sistema, [])
+    }
+
+    private func aplicarDiarizacao(_ arquivo: Arquivo, resultados: SegmentosDiarizados) -> Arquivo {
+        let (microfone, sistema, mixagem) = resultados
         guard !microfone.isEmpty || !sistema.isEmpty || !mixagem.isEmpty else { return arquivo }
 
         let trechos = arquivo.trechos.map { trecho -> Trecho in
