@@ -177,4 +177,164 @@ final class CanceladorDeEcoTests: XCTestCase {
         XCTAssertEqual(saida.count, amostras)
         XCTAssertLessThan(duracao, 5, "10 s de áudio levaram \(duracao) s para filtrar")
     }
+
+    // MARK: - PBFDAF em produção (512/4096) e fallback NLMS
+
+    private func gerarRuidoDeterministico(quantidade: Int, semente: UInt32, amplitude: Float) -> [Float] {
+        var estado = semente
+        return (0..<quantidade).map { _ in
+            estado = estado &* 1_664_525 &+ 1_013_904_223
+            let normalizado = Float(estado >> 8) / Float(0x00FF_FFFF)
+            return (normalizado * 2 - 1) * amplitude
+        }
+    }
+
+    func testPBFDAFConvergeEmEcoPuroComAtraso120ms() throws {
+        let taxa = 16_000
+        let atraso = 120 * taxa / 1_000 // 1920 amostras (partição 3)
+        let total = taxa * 5
+        let sistema = gerarRuidoDeterministico(quantidade: total, semente: 0x51A7_E123, amplitude: 0.25)
+        var microfone = [Float](repeating: 0, count: total)
+        for i in atraso..<total {
+            microfone[i] = sistema[i - atraso] * 0.35
+        }
+
+        let cancelador = CanceladorDeEco(tamanhoBloco: 512, comprimentoFiltro: 4_096)
+        let saida = try cancelador.processar(microfone: microfone, sistema: sistema)
+
+        XCTAssertEqual(saida.count, total)
+        let faixa = (total - 2 * taxa)..<total
+        let energiaEntrada = faixa.reduce(0.0) { $0 + Double(microfone[$1] * microfone[$1]) }
+        let energiaResidual = faixa.reduce(0.0) { $0 + Double(saida[$1] * saida[$1]) }
+        let erleDB = 10.0 * log10(max(energiaEntrada, 1e-20) / max(energiaResidual, 1e-20))
+        XCTAssertGreaterThan(erleDB, 15.0, "ERLE pós-convergência deveria exceder 15 dB (obtido: \(erleDB) dB)")
+    }
+
+    func testPBFDAFEstavelEmDoubleTalkForte() throws {
+        let taxa = 16_000
+        let atraso = 120 * taxa / 1_000
+        let total = taxa * 8
+        let sistema = gerarRuidoDeterministico(quantidade: total, semente: 0x1234_5678, amplitude: 0.25)
+
+        // Voz near-end forte (harmônicos de fala modulados por envelope) + eco simultâneo.
+        var vozNearEnd = [Float](repeating: 0, count: total)
+        var microfone = [Float](repeating: 0, count: total)
+        for n in 0..<total {
+            let t = Float(n) / Float(taxa)
+            let envelope: Float = 0.5 + 0.5 * sin(2 * .pi * 3.2 * t)
+            let voz = envelope * (
+                0.18 * sin(2 * .pi * 240 * t)
+                + 0.12 * sin(2 * .pi * 480 * t)
+                + 0.08 * sin(2 * .pi * 860 * t)
+            )
+            vozNearEnd[n] = voz
+            let eco: Float = n >= atraso ? 0.35 * sistema[n - atraso] : 0
+            microfone[n] = voz + eco
+        }
+
+        let cancelador = CanceladorDeEco(tamanhoBloco: 512, comprimentoFiltro: 4_096)
+        let saida = try cancelador.processar(microfone: microfone, sistema: sistema)
+
+        XCTAssertEqual(saida.count, total)
+        XCTAssertTrue(saida.allSatisfy(\.isFinite), "Todas as amostras de saída devem ser finitas")
+
+        let inicioConv = taxa * 3
+        var energiaEcoInicial = 0.0
+        var energiaErroResidual = 0.0
+        for i in inicioConv..<total {
+            let eco = Double(microfone[i] - vozNearEnd[i])
+            let residual = Double(saida[i] - vozNearEnd[i])
+            energiaEcoInicial += eco * eco
+            energiaErroResidual += residual * residual
+        }
+        let erleDB = 10.0 * log10(max(energiaEcoInicial, 1e-20) / max(energiaErroResidual, 1e-20))
+        XCTAssertGreaterThan(erleDB, 0.0, "Em double-talk forte o filtro não pode divergir (ERLE: \(erleDB) dB)")
+    }
+
+    func testPBFDAFPassthroughExatoEmSilencioEDecaimentoDaCauda() {
+        let bloco = 512
+        let comprimento = 1_024
+        let particoes = comprimento / bloco // P = 2
+        let cancelador = CanceladorDeEco(tamanhoBloco: bloco, comprimentoFiltro: comprimento)
+
+        let micConstante = [Float](repeating: 0.37, count: bloco)
+        let silencio = [Float](repeating: 0, count: bloco)
+
+        // 1. Silêncio contínuo inicial: by-pass exato bit a bit.
+        let saidaInicial = cancelador.processar(blocoMicrofone: micConstante, blocoSistema: silencio)
+        XCTAssertEqual(saidaInicial, micConstante)
+
+        // 2. Treina com eco na partição 1 (atraso 600 > 512) para gerar cauda ativa.
+        let blocosTreino = 24
+        let sistemaAtivo = gerarRuidoDeterministico(quantidade: blocosTreino * bloco, semente: 0xCAFE_BABE, amplitude: 0.3)
+        for b in 0..<blocosTreino {
+            let base = b * bloco
+            let refBloco = Array(sistemaAtivo[base..<(base + bloco)])
+            let micBloco = (0..<bloco).map { i -> Float in
+                let idx = base + i
+                return idx >= 600 ? 0.5 * sistemaAtivo[idx - 600] : 0
+            }
+            _ = cancelador.processar(blocoMicrofone: micBloco, blocoSistema: refBloco)
+        }
+
+        // 3. Ao silenciar a referência, os P blocos seguintes ainda processam a cauda.
+        var diferencaCauda: Float = 0
+        for _ in 0..<particoes {
+            let saidaCauda = cancelador.processar(blocoMicrofone: micConstante, blocoSistema: silencio)
+            let maxDiff = zip(saidaCauda, micConstante).map { abs($0 - $1) }.max() ?? 0
+            diferencaCauda = max(diferencaCauda, maxDiff)
+        }
+        XCTAssertGreaterThan(diferencaCauda, 1e-3, "A cauda do eco deveria continuar ativa durante os \(particoes) blocos de atraso")
+
+        // 4. Após P + 1 blocos silenciosos (no bloco P + 1 em diante), retorna passthrough exato bit a bit.
+        let saidaAposP = cancelador.processar(blocoMicrofone: micConstante, blocoSistema: silencio)
+        XCTAssertEqual(saidaAposP, micConstante)
+        let saidaAposP1 = cancelador.processar(blocoMicrofone: micConstante, blocoSistema: silencio)
+        XCTAssertEqual(saidaAposP1, micConstante)
+    }
+
+    func testPBFDAFResetarProduzSaidaIdenticaAInstanciaNova() throws {
+        let total = 512 * 16
+        let sistema = gerarRuidoDeterministico(quantidade: total, semente: 0x0BAD_F00D, amplitude: 0.3)
+        let microfone = (0..<total).map { i -> Float in
+            let voz = 0.1 * sin(2 * .pi * 310 * Float(i) / 16_000)
+            let eco: Float = i >= 900 ? 0.4 * sistema[i - 900] : 0
+            return voz + eco
+        }
+
+        let reutilizado = CanceladorDeEco(tamanhoBloco: 512, comprimentoFiltro: 4_096)
+        _ = try reutilizado.processar(microfone: microfone, sistema: sistema)
+        reutilizado.resetar()
+
+        let novo = CanceladorDeEco(tamanhoBloco: 512, comprimentoFiltro: 4_096)
+
+        let saidaReutilizado = try reutilizado.processar(microfone: microfone, sistema: sistema)
+        let saidaNovo = try novo.processar(microfone: microfone, sistema: sistema)
+
+        XCTAssertEqual(saidaReutilizado, saidaNovo, "Após resetar(), o PBFDAF deve produzir saída idêntica bit a bit a uma instância nova")
+    }
+
+    func testFallbackEscalarMantemParidadeParaBlocoNaoPotenciaDe2EBlocoPequeno() throws {
+        for (bloco, comprimento, mu) in [(300, 600, Float(0.35)), (64, 128, Float(0.4))] {
+            let total = bloco * 12
+            let sistema = gerarRuidoDeterministico(quantidade: total, semente: UInt32(bloco * 97), amplitude: 0.4)
+            let microfone = (0..<total).map { n -> Float in
+                let voz = 0.15 * sin(2 * .pi * 260 * Float(n) / 16_000)
+                let eco: Float = n >= 11 ? 0.55 * sistema[n - 11] : 0
+                return voz + eco
+            }
+
+            let cancelador = CanceladorDeEco(tamanhoBloco: bloco, comprimentoFiltro: comprimento, mu: mu)
+            let saida = try cancelador.processar(microfone: microfone, sistema: sistema)
+            let referencia = nlmsDeReferencia(microfone: microfone, sistema: sistema, comprimento: comprimento, mu: mu)
+
+            XCTAssertEqual(saida.count, referencia.count)
+            let maiorDiferenca = zip(saida, referencia).map { abs($0 - $1) }.max() ?? 0
+            XCTAssertLessThan(
+                maiorDiferenca,
+                1e-3,
+                "Fallback escalar (\(bloco)/\(comprimento)) divergiu do NLMS de referência: \(maiorDiferenca)"
+            )
+        }
+    }
 }
