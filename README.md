@@ -73,13 +73,15 @@ bundle, não `CFBundleDisplayName`, que o Finder e o Dock exibem no macOS.
 
 - macOS 26 ou posterior, em Apple Silicon.
 - Xcode compatível com o SDK do macOS 26 e Swift 6.
-- Tudo neste Mac: 18 GB de memória e 9,3 GB de modelos (Whisper 3,1 GB +
+- Tudo neste Mac: 18 GB de memória e 6,7 GB de modelos (Whisper 574 MB +
   Qwen 6,2 GB).
 - Resumo pela nuvem privada da Apple: macOS 27, Apple Intelligence ativo,
-  8 GB de memória e 3,1 GB de modelos (só o Whisper). Exige o entitlement
+  8 GB de memória e 574 MB de modelos (só o Whisper). Exige o entitlement
   gerenciado `com.apple.developer.private-cloud-compute`, concedido pela Apple
   e válido só em builds distribuídos pela App Store ou TestFlight.
 - Conta iCloud ativa no Mac para criar, aceitar ou usar equipes.
+
+O arquivo de transcrição ativo nos dois modos é `ggml-large-v3-turbo-q5_0.bin`.
 
 Os frameworks de runtime não ficam versionados no Git. Isso reduz o tamanho do
 repositório e mantém o clone reproduzível: o bootstrap baixa versões fixadas e

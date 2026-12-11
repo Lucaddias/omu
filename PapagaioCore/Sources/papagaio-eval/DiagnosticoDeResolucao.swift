@@ -35,7 +35,7 @@ enum DiagnosticoDeResolucao {
             print("## 1. Transcrição")
             print("áudio: \(audio.lastPathComponent)")
             let engine = WhisperEngine(
-                modelo: modelos.appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo)
+                modelo: modelos.appendingPathComponent(Pesos.whisper.nomeArquivo)
             )
             let brutos: [Trecho]
             do {

@@ -1379,17 +1379,15 @@ final class Biblioteca {
     /// Mesmo Whisper das conversas, e descarrega no fim: uma nota ditada não
     /// justifica deixar modelos pesados residentes.
     func transcreverDitado(_ audio: URL) async throws -> String {
-        // Com uma conversa em processamento, carregar um segundo Whisper
-        // (3 GB) ao lado do Qwen (6 GB) quebra a regra "nunca os dois
-        // residentes" num Mac de 18 GB — e o ditado ainda ficaria minutos
-        // esperando a fila do VAD. Quem chama usa o texto reconhecido ao vivo.
+        // A fila reserva a memória dos modelos para a conversa em andamento.
+        // Quem chama usa o texto reconhecido ao vivo enquanto a fila está ocupada.
         guard arquivoEmProcessamento == nil, operacoesAvulsasComModelos == 0 else {
             throw ErroDeDitado.modelosOcupados
         }
         // O ditado só usa o Whisper, em qualquer modo de resumo: não exige
         // o Qwen em disco nem a memória que ele pede.
         let preflight = Preflight(pastaDeModelos: pastaDeModelos).avaliar(
-            pesos: [Pesos.whisperLargeV3],
+            pesos: [Pesos.whisper],
             ramMinima: Preflight.ramMinimaNaNuvem
         )
         if preflight != .pronto, preflight != .termicoCritico {

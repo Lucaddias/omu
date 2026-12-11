@@ -20,7 +20,7 @@ public struct NotImplemented: Error, CustomStringConvertible {
 
 // MARK: - Transcrição
 
-/// Contrato de transcrição. Uma engine só no projeto inteiro: Whisper large-v3
+/// Contrato de transcrição. Uma engine só no projeto inteiro: Whisper large-v3-turbo-q5_0
 /// via `whisper.cpp` linkado (D-0.5/D-0.6). Ver skill `papagaio-asr`.
 ///
 /// Sem parâmetro de `locale`: o peso do Whisper já traz o idioma e não há

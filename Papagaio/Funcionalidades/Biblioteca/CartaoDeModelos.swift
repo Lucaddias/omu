@@ -32,7 +32,10 @@ struct CartaoDeModelos: View {
                         .font(.caption.weight(.medium))
                 } currentValueLabel: {
                     HStack {
-                        Text("%@ de %@".localized(gb(progresso.bytesRecebidos), gb(progresso.bytesTotais)))
+                        Text("%@ de %@".localized(
+                            ModelosViewModel.formatarTamanho(progresso.bytesRecebidos),
+                            ModelosViewModel.formatarTamanho(progresso.bytesTotais)
+                        ))
 
                         if let restante = modelos.restanteDoDownload {
                             Spacer()
@@ -91,8 +94,11 @@ struct CartaoDeModelos: View {
                             .foregroundStyle(PapagaioTema.textoSecundario)
                     } else {
                         if modelos.pastaEscolhida == nil, !ofereceNuvem, !nuvemAtivaComDownloadPendente {
-                            Button("Baixar modelos (%@)".localized(gb(totalFaltando)), action: modelos.baixar)
-                                .buttonStyle(BotaoPrincipalPapagaio())
+                            Button(
+                                "Baixar modelos (%@)".localized(ModelosViewModel.formatarTamanho(totalFaltando)),
+                                action: modelos.baixar
+                            )
+                            .buttonStyle(BotaoPrincipalPapagaio())
                         }
                         Button("Escolher pasta…".localized) { escolhendoPasta = true }
                             .buttonStyle(BotaoDeContornoPapagaio())
@@ -168,11 +174,15 @@ struct CartaoDeModelos: View {
 
     @ViewBuilder
     private var opcoesNaNuvem: some View {
-        Button("Baixar modelo de transcrição (%@)".localized(gb(totalFaltando)), action: modelos.baixar)
-            .buttonStyle(BotaoPrincipalPapagaio())
+        Button(
+            "Baixar modelo de transcrição (%@)".localized(ModelosViewModel.formatarTamanho(totalFaltando)),
+            action: modelos.baixar
+        )
+        .buttonStyle(BotaoPrincipalPapagaio())
         if !modelos.qwenBaixado, Preflight.ramInstalada >= Preflight.ramMinima {
+            let totalLocal = ModelosViewModel.formatarTamanho(totalFaltando + Pesos.qwen35_9B.bytes)
             Button(
-                "Tudo neste Mac — baixar %@".localized(gb(totalFaltando + Pesos.qwen35_9B.bytes)),
+                "Tudo neste Mac — baixar %@".localized(totalLocal),
                 action: usarEsteMac
             )
             .buttonStyle(BotaoDeContornoPapagaio())
@@ -184,8 +194,11 @@ struct CartaoDeModelos: View {
         Button(rotuloDaNuvem, action: usarNuvem)
             .buttonStyle(BotaoPrincipalPapagaio())
         if modelos.resultado?.bloqueia == false, modelos.pastaEscolhida == nil {
-            Button("Tudo neste Mac — baixar %@".localized(gb(totalFaltando)), action: usarEsteMac)
-                .buttonStyle(BotaoDeContornoPapagaio())
+            Button(
+                "Tudo neste Mac — baixar %@".localized(ModelosViewModel.formatarTamanho(totalFaltando)),
+                action: usarEsteMac
+            )
+            .buttonStyle(BotaoDeContornoPapagaio())
         }
     }
 
@@ -194,7 +207,7 @@ struct CartaoDeModelos: View {
         guard bytes > 0, modelos.pastaEscolhida == nil else {
             return "Resumo pela nuvem privada da Apple".localized
         }
-        return "Resumo pela nuvem privada da Apple — baixar %@".localized(gb(bytes))
+        return "Resumo pela nuvem privada da Apple — baixar %@".localized(ModelosViewModel.formatarTamanho(bytes))
     }
 
     private func usarNuvem() {
@@ -223,11 +236,5 @@ struct CartaoDeModelos: View {
         if minutos < 60 { return "cerca de %d min".localized(minutos) }
         let horas = segundos / 3600
         return "cerca de %.1f h".localized(horas)
-    }
-
-    /// Gigabytes decimais, como o Finder mostra — e como as Configurações
-    /// e a página do app descrevem os modelos (3,1 GB e 6,2 GB).
-    private func gb(_ bytes: Int64) -> String {
-        String(format: "%.1f GB", locale: LocalizacaoDoApp.localeAtual, Double(bytes) / 1_000_000_000)
     }
 }

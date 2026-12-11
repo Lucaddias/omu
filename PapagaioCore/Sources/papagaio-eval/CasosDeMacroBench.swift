@@ -33,7 +33,7 @@ enum CasosDeMacroBench {
     }
 
     static func modeloWhisper(_ pasta: URL) -> URL {
-        pasta.appendingPathComponent(Pesos.whisperLargeV3.nomeArquivo)
+        pasta.appendingPathComponent(Pesos.whisper.nomeArquivo)
     }
 
     static func modeloQwen(_ pasta: URL) -> URL {
@@ -150,7 +150,7 @@ enum CasosDeMacroBench {
             let r = try await Medidor.medirAsync(
                 nome: "macro.whisper.cicloCargaDescarga",
                 iteracoes: 2,
-                unidade: "carga+unload do large-v3"
+                unidade: "carga+unload do large-v3-turbo-q5_0"
             ) {
                 let engine = WhisperEngine(modelo: modeloWhisper(pasta))
                 try await engine.preaquecer()

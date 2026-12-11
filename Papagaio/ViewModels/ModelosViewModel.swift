@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import PapagaioCore
 
-/// Estado dos pesos GGUF para a interface: o que falta, quanto já baixou, o que
+/// Estado dos pesos dos modelos para a interface: o que falta, quanto já baixou, o que
 /// impede.
 ///
 /// O `DownloadDeModelos` e o `Preflight` são do Passo 3 e já existiam — o que
@@ -98,6 +98,15 @@ final class ModelosViewModel {
 
     var pronto: Bool { resultado == .pronto || resultado == .termicoCritico }
 
+    nonisolated static func formatarTamanho(
+        _ bytes: Int64, locale: Locale = LocalizacaoDoApp.localeAtual
+    ) -> String {
+        if bytes < 1_000_000_000 {
+            return String(format: "%.0f MB", locale: locale, Double(bytes) / 1_000_000)
+        }
+        return String(format: "%.1f GB", locale: locale, Double(bytes) / 1_000_000_000)
+    }
+
     /// Verificação barata: tamanho em disco, não SHA-256 dos pesos (ver a nota
     /// em `Preflight.pesoValido`).
     func verificar() {
@@ -119,6 +128,24 @@ final class ModelosViewModel {
             }
         }
         resultado = Preflight(pastaDeModelos: pasta).avaliar(para: modo)
+        if pastaEscolhida == nil,
+           Preflight(pastaDeModelos: pastaDoContainer).pesoValido(Pesos.whisper, verificarChecksum: false) {
+            limparPesosObsoletosDoContainer()
+        }
+    }
+
+    /// Libera o espaço da versão anterior quando o container volta a ter o Whisper ativo.
+    func limparPesosObsoletosDoContainer() {
+        guard pastaEscolhida == nil else { return }
+        let fm = FileManager.default
+        for nome in Pesos.nomesObsoletosDeWhisper {
+            let peso = pastaDoContainer.appendingPathComponent(nome)
+            for url in [peso, peso.appendingPathExtension("parcial")] {
+                guard let atributos = try? fm.attributesOfItem(atPath: url.path),
+                      atributos[.type] as? FileAttributeType == .typeRegular else { continue }
+                try? fm.removeItem(at: url)
+            }
+        }
     }
 
     // MARK: - Modo de resumo
@@ -237,6 +264,9 @@ final class ModelosViewModel {
                             self.registrarVelocidade(de: andamento)
                             self.progresso = andamento
                         }
+                    }
+                    if peso == Pesos.whisper {
+                        limparPesosObsoletosDoContainer()
                     }
                 } catch is CancellationError {
                     break
