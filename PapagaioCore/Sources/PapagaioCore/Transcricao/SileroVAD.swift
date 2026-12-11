@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(OnnxApi)
 import OnnxApi
+#endif
 
 /// VAD neural de fala — modelo `silero_vad.onnx` (2,3 MB) rodando no ONNX
 /// Runtime (M.1), no lugar da antiga heurística de energia/achatamento
@@ -39,6 +41,7 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
             ?? URL(fileURLWithPath: "/inexistente/silero_vad.onnx")
     }
 
+#if canImport(OnnxApi)
     private let caminhoDoModelo: URL
     private let sessao: SessaoOnnx
     private var contexto = [Float](repeating: 0, count: SileroVAD.contextoEmAmostras)
@@ -157,6 +160,26 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
     public func descarregar() async {
         await sessao.descarregar()
     }
+#else
+#if OMU_PERF
+    public init(modelo: URL, registrarEventoPerf: RegistradorDeEventoPerf? = nil) {}
+#else
+    public init(modelo: URL) {}
+#endif
+
+    public func modeloDisponivel() -> Bool { false }
+    public func novaSequencia() {}
+
+    public func probabilidadesDeFala(quadros: [[Float]]) async throws -> [Float] {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func probabilidadeDeFala(quadro: [Float]) async throws -> Float {
+        throw ErroSilero.plataformaNaoSuportada
+    }
+
+    public func descarregar() async {}
+#endif
 }
 
 /// Erros do Silero VAD. O `ErroOnnx` embutido carrega a mensagem do runtime.
@@ -167,7 +190,11 @@ public enum ErroSilero: Error, CustomStringConvertible, LocalizedError, Sendable
 
     case modeloAusente
     case saidaInvalida
+#if canImport(OnnxApi)
     case erroOnnx(ErroOnnx)
+#else
+    case plataformaNaoSuportada
+#endif
 
     public var description: String {
         switch self {
@@ -175,8 +202,13 @@ public enum ErroSilero: Error, CustomStringConvertible, LocalizedError, Sendable
             "Silero VAD: silero_vad.onnx não encontrado no bundle"
         case .saidaInvalida:
             "Silero VAD: saída do modelo com forma inesperada"
+#if canImport(OnnxApi)
         case let .erroOnnx(erro):
             "\(erro)"
+#else
+        case .plataformaNaoSuportada:
+            "Silero VAD: o detector neural não está disponível no iPhone ou iPad"
+#endif
         }
     }
 }

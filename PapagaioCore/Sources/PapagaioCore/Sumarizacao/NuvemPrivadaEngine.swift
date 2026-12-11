@@ -261,7 +261,7 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
 
     private static func geradorDoSistema() throws -> any GeradorDaNuvemPrivada {
 #if compiler(>=6.4) && canImport(FoundationModels)
-        guard #available(macOS 27.0, *) else {
+        guard #available(iOS 27.0, macOS 27.0, *) else {
             throw ErroDaNuvemPrivada.indisponivel(.sistemaAntigo)
         }
         let disponibilidade = NuvemPrivada.disponibilidade
@@ -282,7 +282,7 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
 /// O `Resumo` como a geração guiada da Apple o produz. As regras de conteúdo
 /// de cada campo estão em `GramaticaDoResumo.descricaoDoFormato`, que vai no
 /// prompt; aqui fica só a forma.
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 @Generable
 struct ResumoGerado {
     @Guide(description: "Nome claro e direto do encontro, sem prefixos como \"Ata:\"")
@@ -311,7 +311,7 @@ struct ResumoGerado {
     }
 }
 
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 @Generable
 struct TemaGerado {
     @Guide(description: "Assunto objetivo e curto")
@@ -320,7 +320,7 @@ struct TemaGerado {
     var detalhe: String
 }
 
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 @Generable
 struct CitacaoGerada {
     @Guide(description: "A fala, palavra por palavra")
@@ -331,7 +331,7 @@ struct CitacaoGerada {
     var start: Double?
 }
 
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 @Generable
 struct PassoGerado {
     var descricao: String
@@ -353,7 +353,7 @@ private extension Optional where Wrapped == String {
 
 // MARK: - Modelo de servidor
 
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 struct GeradorPCC: GeradorDaNuvemPrivada {
     private static let logger = Logger(subsystem: "PapagaioCore", category: "NuvemPrivada")
 
@@ -412,7 +412,7 @@ struct GeradorPCC: GeradorDaNuvemPrivada {
 }
 
 /// Converte os erros da Apple nos casos que o Ōmu sabe tratar.
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 enum TradutorDeErrosDaNuvem {
     static func executando<T>(_ operacao: () async throws -> T) async throws -> T {
         do {

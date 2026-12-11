@@ -1,5 +1,7 @@
 import AVFoundation
+#if os(macOS)
 import CoreAudio
+#endif
 import Foundation
 
 /// Uma sessão de gravação — backend portado do Eko (`RecordingController`).
@@ -68,8 +70,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     private var systemTap: SystemAudioTap?
     private var sistemaURL: URL?
     private var capturouSistema = false
-    private var estavamFonesNoInicio = false
     #endif
+    private var estavamFonesNoInicio = false
 
     /// Tempo de áudio gravado até agora, em segundos (o `currentTime` do
     /// `AVAudioRecorder` — sem relógio de parede, para notas e reprodução
@@ -115,6 +117,24 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             id: id,
             nome: Armazenamento.Nome.microfone
         )
+        #if os(iOS)
+        let sessaoDeAudio = AVAudioSession.sharedInstance()
+        var sessaoAtivada = false
+        defer {
+            if recorder == nil {
+                if sessaoAtivada {
+                    try? sessaoDeAudio.setActive(false, options: .notifyOthersOnDeactivation)
+                }
+                try? FileManager.default.removeItem(at: pasta)
+                self.pasta = nil
+            }
+        }
+        try sessaoDeAudio.setCategory(
+            .playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP]
+        )
+        try sessaoDeAudio.setActive(true)
+        sessaoAtivada = true
+        #endif
         let rec = try AVAudioRecorder(url: urlMicrofone, settings: FormatoAudio.microfoneWAV)
         rec.delegate = self
         rec.isMeteringEnabled = true
@@ -131,10 +151,10 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             throw ErroCaptura.arquivoInvalido("AVAudioRecorder recusou começar a gravar")
         }
         recorder = rec
+        estavamFonesNoInicio = Self.detectarFonesDeOuvido()
 
         // 2. Áudio do sistema — desejável, não obrigatório. Sem crash, com aviso.
         #if os(macOS)
-        estavamFonesNoInicio = Self.detectarFonesDeOuvido()
         iniciarSistemaSePossivel()
         #endif
 
@@ -219,7 +239,11 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     }
 
     public func descartar() async {
+        #if os(macOS)
         _ = encerrarCaptura()
+        #else
+        encerrarCaptura()
+        #endif
         if let pasta {
             try? FileManager.default.removeItem(at: pasta)
         }
@@ -232,9 +256,13 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         // `currentTime` volta a 0 quando o gravador já parou sozinho; por isso
         // ele só pode aumentar o maior tempo já observado, nunca substituí-lo.
         registrarTempoDoGravador()
-        let urlDoSistema = sistemaURL
         let urlDoMicrofone = pasta?.appendingPathComponent(Armazenamento.Nome.microfone)
+        #if os(macOS)
+        let urlDoSistema = sistemaURL
         let estatisticasDoSistema = encerrarCaptura()
+        #else
+        encerrarCaptura()
+        #endif
         pausada = false
         // Com o gravador fechado, o cabeçalho do WAV está completo: o arquivo
         // é a medida real do que foi gravado — inclusive quando o sistema
@@ -245,9 +273,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         )
         tempoDecorrido = duracao
 
-        var sistemaOk = false
         #if os(macOS)
-        sistemaOk = capturouSistema
+        var sistemaOk = capturouSistema
         if let estatisticasDoSistema, estatisticasDoSistema.callbacks == 0 {
             sistemaOk = false
             capturouSistema = false
@@ -269,6 +296,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         if sistemaOk, estatisticasDoSistema?.saidaMudou == true {
             avisos.append(Self.avisoDeTrocaDeSaida)
         }
+        #else
+        let sistemaOk = false
         #endif
 
         let bytes = pasta
@@ -325,8 +354,9 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     #endif
 
     /// Detecta se o dispositivo de saída padrão é um fone de ouvido ou
-    /// Bluetooth, consultando o CoreAudio.
+    /// Bluetooth.
     private static func detectarFonesDeOuvido() -> Bool {
+        #if os(macOS)
         var propertyAddress = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultOutputDevice,
             mScope: kAudioObjectPropertyScopeGlobal,
@@ -366,6 +396,14 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         default:
             return false
         }
+        #else
+        AVAudioSession.sharedInstance().currentRoute.outputs.contains { saida in
+            switch saida.portType {
+            case .headphones, .bluetoothHFP, .bluetoothA2DP, .bluetoothLE: true
+            default: false
+            }
+        }
+        #endif
     }
 
     /// Duração que a gravação declara ao terminar: o maior valor entre o que
@@ -406,21 +444,31 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         tempoDecorrido = max(tempoDecorrido, recorder.currentTime)
     }
 
-    private func encerrarCaptura() -> SystemAudioTap.Statistics? {
+    private func encerrarGravador() {
         timer?.invalidate()
         timer = nil
         encerrandoPorPedido = true
         recorder?.stop()
         recorder = nil
-        #if os(macOS)
+    }
+
+    #if os(macOS)
+    private func encerrarCaptura() -> SystemAudioTap.Statistics? {
+        encerrarGravador()
         let estatisticas = systemTap?.stop()
         systemTap = nil
         sistemaURL = nil
         return estatisticas
-        #else
-        return nil
-        #endif
     }
+    #else
+    private func encerrarCaptura() {
+        let tinhaGravador = recorder != nil
+        encerrarGravador()
+        if tinhaGravador {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+    #endif
 
     // MARK: - Medição
 

@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import LlamaRuntime
 import PapagaioCore
@@ -130,9 +132,11 @@ struct ApresentadorDeTerminal: ApresentadorDeAutorizacaoOAuth {
         print()
         print("  \(url.absoluteString)")
         print()
+#if os(macOS)
         if abrirNavegador {
             NSWorkspace.shared.open(url)
         }
+#endif
         let estado = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first { $0.name == "state" }?.value ?? ""
         if let codigo = servidor.esperarCodigo(estadoEsperado: estado) {

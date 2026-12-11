@@ -1,5 +1,10 @@
 import Foundation
+#if os(macOS)
 import Security
+#endif
+#if targetEnvironment(simulator)
+import MachO
+#endif
 // O modelo de servidor só existe no SDK do macOS 27 (Xcode 27, Swift 6.4). O
 // CI ainda compila com o SDK 26: ali tudo abaixo responde "sistema antigo".
 #if compiler(>=6.4) && canImport(FoundationModels)
@@ -37,13 +42,25 @@ public enum DisponibilidadeDaNuvemPrivada: Sendable, Equatable {
         case .disponivel:
             "A nuvem privada da Apple está disponível."
         case .sistemaAntigo:
+            #if os(macOS)
             "O resumo pela nuvem privada da Apple exige o macOS 27 ou posterior."
+            #else
+            "O resumo pela nuvem privada da Apple exige o iOS 27 ou iPadOS 27, ou posterior."
+            #endif
         case .semEntitlement:
             "Esta versão do Ōmu não tem acesso à nuvem privada da Apple."
         case .dispositivoNaoElegivel:
+            #if os(macOS)
             "Este Mac ou esta região não tem o Apple Intelligence."
+            #else
+            "Este iPhone ou iPad, ou esta região, não tem o Apple Intelligence."
+            #endif
         case .sistemaNaoPronto:
+            #if os(macOS)
             "Ative o Apple Intelligence em Ajustes do Sistema para usar a nuvem privada da Apple."
+            #else
+            "Ative o Apple Intelligence em Ajustes para usar a nuvem privada da Apple."
+            #endif
         case .indisponivel:
             "A nuvem privada da Apple não está disponível agora."
         }
@@ -113,9 +130,17 @@ public enum ErroDaNuvemPrivada: Error, Equatable, CustomStringConvertible, Local
         case .servicoIndisponivel:
             "a nuvem privada da Apple está indisponível no momento; o resumo será tentado de novo"
         case .conteudoRecusado:
+            #if os(macOS)
             "a Apple recusou o conteúdo desta conversa; para resumi-la, use o modelo neste Mac"
+            #else
+            "a Apple recusou o conteúdo desta conversa; para resumi-la, use o modelo neste dispositivo"
+            #endif
         case .idiomaNaoSuportado:
+            #if os(macOS)
             "a nuvem privada da Apple não atende o idioma desta conversa; use o modelo neste Mac"
+            #else
+            "a nuvem privada da Apple não atende o idioma desta conversa; use o modelo neste dispositivo"
+            #endif
         case let .contextoExcedido(tokens, limite):
             "a conversa tem \(tokens) tokens e a nuvem privada da Apple aceita \(limite)"
         case let .falha(detalhe):
@@ -139,7 +164,7 @@ public enum NuvemPrivada {
     /// deve descobrir isso no meio de um resumo.
     public static var disponibilidade: DisponibilidadeDaNuvemPrivada {
 #if compiler(>=6.4) && canImport(FoundationModels)
-        guard #available(macOS 27.0, *) else { return .sistemaAntigo }
+        guard #available(iOS 27.0, macOS 27.0, *) else { return .sistemaAntigo }
         guard temEntitlement else { return .semEntitlement }
         switch ModeloDeServidor.compartilhado.availability {
         case .available: return .disponivel
@@ -158,7 +183,7 @@ public enum NuvemPrivada {
     /// redesenha quando a cota muda.
     public static var cota: CotaDaNuvemPrivada {
 #if compiler(>=6.4) && canImport(FoundationModels)
-        guard #available(macOS 27.0, *), disponibilidade == .disponivel else { return .livre }
+        guard #available(iOS 27.0, macOS 27.0, *), disponibilidade == .disponivel else { return .livre }
         let uso = ModeloDeServidor.compartilhado.quotaUsage
         var proxima = false
         if case let .belowLimit(detalhe) = uso.status { proxima = detalhe.isApproachingLimit }
@@ -177,31 +202,70 @@ public enum NuvemPrivada {
     @MainActor
     public static func mostrarOpcoesDeLimite() {
 #if compiler(>=6.4) && canImport(FoundationModels)
-        guard #available(macOS 27.0, *), disponibilidade == .disponivel else { return }
+        guard #available(iOS 27.0, macOS 27.0, *), disponibilidade == .disponivel else { return }
         ModeloDeServidor.compartilhado.quotaUsage.limitIncreaseSuggestion?.show()
 #endif
     }
 
-    /// `true` quando a assinatura deste processo carrega o entitlement.
+    /// Verificação prévia do entitlement antes de consultar o modelo da Apple.
     static var temEntitlement: Bool {
-#if DEBUG
+#if DEBUG && !targetEnvironment(simulator)
         // Para exercitar a interface com a disponibilidade simulada do Xcode
         // (Scheme › Run › Options), que não depende da concessão da Apple.
         if ProcessInfo.processInfo.environment["OMU_NUVEM_SEM_ENTITLEMENT"] == "1" { return true }
 #endif
+#if os(macOS)
         guard let tarefa = SecTaskCreateFromSelf(nil),
               let valor = SecTaskCopyValueForEntitlement(tarefa, entitlement as CFString, nil)
         else { return false }
         // A chave presente basta, qualquer que seja o tipo do valor; só um
         // `false` explícito nega.
         return (valor as? Bool) ?? true
+#elseif targetEnvironment(simulator)
+        // Builds assinados no Simulador embutem os entitlements em
+        // `__TEXT,__entitlements` no executável principal (`MH_EXECUTE`).
+        // Não usamos índice 0 porque `DYLD_INSERT_LIBRARIES` (ex.: Main Thread
+        // Checker, Instruments, host do simulador) pode ocupar o índice 0.
+        for indice in 0..<_dyld_image_count() {
+            guard let cabecalho = _dyld_get_image_header(indice),
+                  cabecalho.pointee.magic == MH_MAGIC_64,
+                  cabecalho.pointee.filetype == MH_EXECUTE
+            else { continue }
+            let cabecalho64 = UnsafeRawPointer(cabecalho).assumingMemoryBound(to: mach_header_64.self)
+            var tamanho: UInt = 0
+            guard let secao = getsectiondata(cabecalho64, "__TEXT", "__entitlements", &tamanho),
+                  tamanho > 0
+            else { return false }
+            let dados = Data(bytes: secao, count: Int(tamanho))
+            guard let plist = try? PropertyListSerialization.propertyList(from: dados, format: nil) as? [String: Any],
+                  let valor = plist[entitlement]
+            else { return false }
+            return (valor as? Bool) ?? true
+        }
+        return false
+#else
+        // O perfil CMS embute um plist XML com os entitlements concedidos.
+        // Builds da App Store chegam sem esse perfil; o modelo verifica a assinatura.
+        guard let perfil = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
+        else { return true }
+        guard let dados = try? Data(contentsOf: perfil),
+              let inicio = dados.range(of: Data("<?xml".utf8)),
+              let fim = dados.range(of: Data("</plist>".utf8), in: inicio.upperBound..<dados.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: dados[inicio.lowerBound..<fim.upperBound], format: nil
+              ) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let valor = entitlements[entitlement]
+        else { return false }
+        return (valor as? Bool) ?? true
+#endif
     }
 }
 
 #if compiler(>=6.4) && canImport(FoundationModels)
 /// Uma instância só do modelo: é ela que a Apple mantém atualizada com a
 /// cota, e é observando ela que a interface redesenha.
-@available(macOS 27.0, *)
+@available(iOS 27.0, macOS 27.0, *)
 enum ModeloDeServidor {
     static let compartilhado = PrivateCloudComputeLanguageModel()
 }
