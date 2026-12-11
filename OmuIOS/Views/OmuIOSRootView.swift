@@ -11,46 +11,56 @@ struct OmuIOSRootView: View {
     @State private var abaSelecionada: AbaOmuIOS = .conversas
 
     var body: some View {
-        TabView(selection: $abaSelecionada) {
-            BibliotecaIOSView(
-                store: store,
-                irParaGravacao: { abaSelecionada = .gravar }
-            )
-            .tabItem {
-                Label("Conversas", systemImage: "bubble.left.and.text.bubble.right")
+        ZStack {
+            switch abaSelecionada {
+            case .conversas:
+                BibliotecaIOSView(store: store, irParaGravacao: aoTocarBotaoGravar)
+            case .gravar:
+                GravacaoIOSView(
+                    store: store,
+                    aoDescartarGravacao: { abaSelecionada = .conversas },
+                    aoConcluirGravacao: { _ in abaSelecionada = .conversas }
+                )
+            case .ajustes:
+                ConfiguracoesIOSView(store: store)
             }
-            .tag(AbaOmuIOS.conversas)
-
-            GravacaoIOSView(
-                store: store,
-                aoConcluirGravacao: { _ in
-                    abaSelecionada = .conversas
-                }
-            )
-            .tabItem {
-                Label("Gravar", systemImage: "mic.fill")
-            }
-            .tag(AbaOmuIOS.gravar)
-
-            ConfiguracoesIOSView(store: store)
-                .tabItem {
-                    Label("Ajustes", systemImage: "gearshape")
-                }
-                .tag(AbaOmuIOS.ajustes)
         }
         .tint(OmuIOSTema.destaqueEscuro)
-        .overlay(alignment: .bottom) {
-            if let atividade = store.resumoDeAtividadeAtiva {
-                barraDeAtividade(texto: atividade)
-                    .padding(.horizontal, OmuIOSTema.Espaco.largo)
-                    .padding(.bottom, 64)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8) {
+                if let atividade = store.resumoDeAtividadeAtiva,
+                   !(store.gravando && abaSelecionada == .gravar) {
+                    barraDeAtividade(texto: atividade)
+                        .padding(.horizontal, OmuIOSTema.Espaco.largo)
+                }
+
+                BarraNavegacaoIOSView(
+                    abaSelecionada: $abaSelecionada,
+                    gravando: store.gravando,
+                    pausado: store.pausado,
+                    aoTocarGravar: aoTocarBotaoGravar
+                )
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: store.resumoDeAtividadeAtiva)
         .task {
             await store.inicializar()
         }
+    }
+
+    private func aoTocarBotaoGravar() {
+        if abaSelecionada != .gravar {
+            abaSelecionada = .gravar
+            if store.gravando { return }
+        } else if store.gravando {
+            Task {
+                if await store.pararESalvarGravacao() != nil {
+                    abaSelecionada = .conversas
+                }
+            }
+            return
+        }
+
+        Task { await store.iniciarGravacao() }
     }
 
     private func barraDeAtividade(texto: String) -> some View {

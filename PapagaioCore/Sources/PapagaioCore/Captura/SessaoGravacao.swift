@@ -167,7 +167,12 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         // destino retém a sessão, e um caminho de erro que nunca chegasse a
         // `parar()`/`descartar()` a manteria viva para sempre junto com o
         // recorder e o tap — o `ReprodutorDeArquivo` já usa o padrão fraco.
-        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        #if os(iOS)
+        let intervaloDeMedicao: TimeInterval = 0.05
+        #else
+        let intervaloDeMedicao: TimeInterval = 0.25
+        #endif
+        let timer = Timer(timeInterval: intervaloDeMedicao, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.atualizarMedicao()
             }
@@ -476,9 +481,18 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         guard let recorder, !pausada, !interrompida else { return }
         tempoDecorrido = max(tempoDecorrido, recorder.currentTime)
         recorder.updateMeters()
+        #if os(iOS)
+        let mediaDecibeis = recorder.averagePower(forChannel: 0)
+        let picoDecibeis = recorder.peakPower(forChannel: 0)
+        let media = max(0, min(1, (mediaDecibeis + 50) / 50))
+        let pico = max(0, min(1, (picoDecibeis + 50) / 50))
+        let nivel = min(1, media * 0.65 + pico * 0.35)
+        nivelMicrofone.definirNormalizado(nivel)
+        #else
         let decibeis = recorder.averagePower(forChannel: 0)
         let nivel = max(0, min(1, (decibeis + 50) / 50))
         nivelMicrofone.definirNormalizado(nivel)
+        #endif
     }
 
     /// `nonisolated` é obrigatório: o protocolo é tão nonisolated, e a classe é

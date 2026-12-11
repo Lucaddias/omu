@@ -30,6 +30,8 @@
 		E10500000000000000000043 /* OmuIOSTema.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000023 /* OmuIOSTema.swift */; };
 		E10500000000000000000044 /* OmuIOSRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000024 /* OmuIOSRootView.swift */; };
 		E10500000000000000000045 /* BibliotecaIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000025 /* BibliotecaIOSView.swift */; };
+		E1050000000000000000004B /* BarraNavegacaoIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1050000000000000000002D /* BarraNavegacaoIOSView.swift */; };
+		E1050000000000000000004C /* OrbeDeVozIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1050000000000000000002E /* OrbeDeVozIOSView.swift */; };
 		E10500000000000000000046 /* GravacaoIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000026 /* GravacaoIOSView.swift */; };
 		E10500000000000000000047 /* DetalheDaConversaIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000027 /* DetalheDaConversaIOSView.swift */; };
 		E10500000000000000000048 /* ConfiguracoesIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000028 /* ConfiguracoesIOSView.swift */; };
@@ -112,6 +114,8 @@
 		E10500000000000000000023 /* OmuIOSTema.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OmuIOSTema.swift; sourceTree = "<group>"; };
 		E10500000000000000000024 /* OmuIOSRootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OmuIOSRootView.swift; sourceTree = "<group>"; };
 		E10500000000000000000025 /* BibliotecaIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibliotecaIOSView.swift; sourceTree = "<group>"; };
+		E1050000000000000000002D /* BarraNavegacaoIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BarraNavegacaoIOSView.swift; sourceTree = "<group>"; };
+		E1050000000000000000002E /* OrbeDeVozIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbeDeVozIOSView.swift; sourceTree = "<group>"; };
 		E10500000000000000000026 /* GravacaoIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GravacaoIOSView.swift; sourceTree = "<group>"; };
 		E10500000000000000000027 /* DetalheDaConversaIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DetalheDaConversaIOSView.swift; sourceTree = "<group>"; };
 		E10500000000000000000028 /* ConfiguracoesIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConfiguracoesIOSView.swift; sourceTree = "<group>"; };
@@ -265,6 +269,8 @@
 			children = (
 				E10500000000000000000024 /* OmuIOSRootView.swift */,
 				E10500000000000000000025 /* BibliotecaIOSView.swift */,
+				E1050000000000000000002D /* BarraNavegacaoIOSView.swift */,
+				E1050000000000000000002E /* OrbeDeVozIOSView.swift */,
 				E10500000000000000000026 /* GravacaoIOSView.swift */,
 				E10500000000000000000027 /* DetalheDaConversaIOSView.swift */,
 				E10500000000000000000028 /* ConfiguracoesIOSView.swift */,
@@ -496,6 +502,8 @@
 				E10500000000000000000043 /* OmuIOSTema.swift in Sources */,
 				E10500000000000000000044 /* OmuIOSRootView.swift in Sources */,
 				E10500000000000000000045 /* BibliotecaIOSView.swift in Sources */,
+				E1050000000000000000004B /* BarraNavegacaoIOSView.swift in Sources */,
+				E1050000000000000000004C /* OrbeDeVozIOSView.swift in Sources */,
 				E10500000000000000000046 /* GravacaoIOSView.swift in Sources */,
 				E10500000000000000000047 /* DetalheDaConversaIOSView.swift in Sources */,
 				E10500000000000000000048 /* ConfiguracoesIOSView.swift in Sources */,

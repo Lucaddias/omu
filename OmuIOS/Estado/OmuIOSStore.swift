@@ -118,7 +118,8 @@ final class OmuIOSStore {
     private(set) var gravando = false
     private(set) var pausado = false
     private(set) var tempoDecorrido: TimeInterval = 0
-    private(set) var niveisWaveform: [Float] = Array(repeating: 0.08, count: 40)
+    private(set) var nivelAtualMicrofone: Float = 0
+    private(set) var niveisWaveform: [Float] = Array(repeating: 0, count: 48)
     var erroGravacao: String?
     var avisoGravacao: String?
 
@@ -130,6 +131,7 @@ final class OmuIOSStore {
     @ObservationIgnored private var tarefasProcessamento: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var tokensProcessamento: [UUID: UUID] = [:]
     @ObservationIgnored private var sessaoGravacao: SessaoGravacao?
+    @ObservationIgnored private var iniciandoGravacao = false
     @ObservationIgnored private var tarefaMedicaoGravacao: Task<Void, Never>?
 
     // MARK: - Inicialização
@@ -412,9 +414,12 @@ final class OmuIOSStore {
     // MARK: - Gravação
 
     func iniciarGravacao() async {
-        guard !gravando else { return }
+        guard !gravando, !iniciandoGravacao else { return }
+        iniciandoGravacao = true
+        defer { iniciandoGravacao = false }
         erroGravacao = nil
         avisoGravacao = nil
+        zerarMedicaoDeGravacao()
 
         let sessao = SessaoGravacao(armazenamento: armazenamento)
         do {
@@ -423,7 +428,6 @@ final class OmuIOSStore {
             gravando = true
             pausado = false
             tempoDecorrido = 0
-            niveisWaveform = Array(repeating: 0.08, count: 40)
             iniciarMedicaoDeGravacao(sessao)
         } catch {
             erroGravacao = error.localizedDescription
@@ -434,6 +438,7 @@ final class OmuIOSStore {
         guard gravando, !pausado, let sessao = sessaoGravacao else { return }
         await sessao.pausar()
         pausado = true
+        zerarMedicaoDeGravacao()
     }
 
     func retomarGravacao() async {
@@ -445,13 +450,13 @@ final class OmuIOSStore {
     @discardableResult
     func pararESalvarGravacao() async -> Arquivo? {
         guard gravando, let sessao = sessaoGravacao else { return nil }
-        encerrarMedicaoDeGravacao()
-        let resultado = await sessao.parar()
         sessaoGravacao = nil
+        encerrarMedicaoDeGravacao()
+        zerarMedicaoDeGravacao()
+        let resultado = await sessao.parar()
         gravando = false
         pausado = false
         tempoDecorrido = 0
-        niveisWaveform = Array(repeating: 0.08, count: 40)
 
         guard resultado.duracao >= SessaoGravacao.duracaoMinima else {
             avisoGravacao = resultado.avisos.first ?? "Gravação curta demais — descartada."
@@ -492,29 +497,56 @@ final class OmuIOSStore {
 
     func descartarGravacao() async {
         guard gravando, let sessao = sessaoGravacao else { return }
-        encerrarMedicaoDeGravacao()
-        await sessao.descartar()
         sessaoGravacao = nil
+        encerrarMedicaoDeGravacao()
+        zerarMedicaoDeGravacao()
+        erroGravacao = nil
+        avisoGravacao = nil
+        await sessao.descartar()
         gravando = false
         pausado = false
         tempoDecorrido = 0
-        niveisWaveform = Array(repeating: 0.08, count: 40)
     }
 
     private func iniciarMedicaoDeGravacao(_ sessao: SessaoGravacao) {
         tarefaMedicaoGravacao?.cancel()
+        #if DEBUG
+        let simularVoz = ProcessInfo.processInfo.environment["OMU_SIMULAR_VOZ"] == "1"
+        #endif
         tarefaMedicaoGravacao = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self, self.gravando else { break }
                 self.tempoDecorrido = sessao.tempoDecorrido
-                let nivel = self.pausado ? Float(0.05) : max(0.08, sessao.nivelMicrofone.normalizado)
-                self.niveisWaveform.append(nivel)
-                if self.niveisWaveform.count > 40 {
-                    self.niveisWaveform.removeFirst(self.niveisWaveform.count - 40)
+                let bruto = self.pausado ? Float(0) : sessao.nivelMicrofone.normalizado
+                #if DEBUG
+                var alvo = bruto
+                if !self.pausado, simularVoz, bruto < 0.04 {
+                    let tempo = sessao.tempoDecorrido
+                    let trecho = tempo.truncatingRemainder(dividingBy: 2.8)
+                    if trecho < 2.3 {
+                        let fase = (tempo * 3.8).truncatingRemainder(dividingBy: 1)
+                        let silaba = pow(sin(.pi * fase), 1.35)
+                        let acento = 0.55 + 0.45 * pow(sin(tempo * 4.2), 2)
+                        alvo = Float(0.15 + 0.77 * acento * silaba)
+                    }
                 }
-                try? await Task.sleep(for: .milliseconds(120))
+                #else
+                let alvo = bruto
+                #endif
+                let anterior = self.nivelAtualMicrofone
+                let fator: Float = alvo >= anterior ? 0.62 : 0.24
+                let nivel = anterior + (alvo - anterior) * fator
+                self.nivelAtualMicrofone = nivel
+                self.niveisWaveform.removeFirst()
+                self.niveisWaveform.append(nivel)
+                try? await Task.sleep(for: .milliseconds(50))
             }
         }
+    }
+
+    private func zerarMedicaoDeGravacao() {
+        nivelAtualMicrofone = 0
+        niveisWaveform = Array(repeating: 0, count: 48)
     }
 
     private func encerrarMedicaoDeGravacao() {

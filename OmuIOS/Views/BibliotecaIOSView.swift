@@ -95,7 +95,11 @@ struct BibliotecaIOSView: View {
             .scrollContentBackground(.hidden)
             .background(OmuIOSTema.fundo.ignoresSafeArea())
             .navigationTitle("Ōmu")
-            .searchable(text: $busca, prompt: "Buscar conversas, trechos ou resumos")
+            .searchable(
+                text: $busca,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Buscar conversas, trechos ou resumos"
+            )
             .refreshable {
                 store.atualizarEstadoDoModelo()
                 await store.carregar()
