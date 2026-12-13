@@ -1,5 +1,6 @@
 import Foundation
 import os
+import PapagaioCore
 
 /// Erros do transporte MCP (JSON-RPC sobre Streamable HTTP).
 enum ErroMCP: LocalizedError {
@@ -141,7 +142,7 @@ final class ClienteMCP: @unchecked Sendable {
 
         let dados: Data
         do {
-            let (corpo, resposta) = try await sessao.data(for: pedido)
+            let (corpo, resposta) = try await sessao.dadosMedidos(for: pedido, canal: .mcp)
             let status = (resposta as? HTTPURLResponse)?.statusCode
             if let http = resposta as? HTTPURLResponse {
                 if let sessao = http.value(forHTTPHeaderField: "Mcp-Session-Id") {

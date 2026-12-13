@@ -20,7 +20,7 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
         obterToken: @escaping @Sendable (Bool) async throws -> String
     ) {
         self.transportar = transportar ?? { pedido in
-            try await sessao.data(for: pedido)
+            try await sessao.dadosMedidos(for: pedido, canal: .calendar)
         }
         self.baseURL = baseURL
         self.agora = agora

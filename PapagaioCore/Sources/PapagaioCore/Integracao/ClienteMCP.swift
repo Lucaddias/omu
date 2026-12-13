@@ -153,7 +153,7 @@ public actor ClienteMCP {
         pedido.httpMethod = "GET"
         pedido.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         pedido.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (dados, resposta) = try await sessao.data(for: pedido)
+        let (dados, resposta) = try await sessao.dadosMedidos(for: pedido, canal: .mcp)
         if let http = resposta as? HTTPURLResponse,
            let sessao = http.value(forHTTPHeaderField: "Mcp-Session-Id") {
             sessaoMCP = sessao
@@ -253,7 +253,7 @@ public actor ClienteMCP {
 
         let (dados, resposta): (Data, URLResponse)
         do {
-            (dados, resposta) = try await sessao.data(for: pedido)
+            (dados, resposta) = try await sessao.dadosMedidos(for: pedido, canal: .mcp)
         } catch {
             throw ErroMCP.transporte(error.localizedDescription)
         }

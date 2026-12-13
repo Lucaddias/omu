@@ -33,6 +33,23 @@ O comando comparar retorna a fração observada em reducao, informa atingiu_80 e
 
 O coletor usa contadores cumulativos de nettop por PID. Ele rejeita PID ausente, contadores decrescentes e séries incompatíveis. Para a validação global, cruzar com captura de rede isolada e Instruments no Mac e no iPhone. Incluir tráfego delegado a serviços do sistema como CloudKit, sem somar novamente os bytes já medidos. Se não for possível atribuir o tráfego, declarar a cobertura parcial. Não substituir uma captura ausente por zero.
 
+### HTTP do próprio app
+
+Para inspecionar uma compilação Debug, definir `OMU_ABR_HTTP=1` no ambiente do processo e abrir o fluxo de logs antes do cenário. Os contadores de Calendar, OAuth Google, OAuth Granola, MCP e modelos começam em zero a cada abertura do app. Não gravam URLs, tokens, texto de conversas, nomes de arquivos nem corpos HTTP.
+
+```sh
+log stream --info --predicate 'subsystem == "PapagaioCore" AND category == "ABR-HTTP"'
+python3 Scripts/avaliacao/trafego-http.py
+```
+
+Cada linha informa um total acumulado por processo e canal. Subtrair o último valor anterior ao cenário do último valor posterior no mesmo PID. Não somar linhas cumulativas. Uma transação de rede inclui os bytes de cabeçalhos e corpos informados por URLSessionTaskMetrics, inclusive respostas de redirecionamento. Leituras do cache local aparecem em cache, sem somar tráfego. Valores negativos ou origens desconhecidas incrementam incompletas. Ausência de linha ou perda de eventos não é evidência suficiente de consumo zero.
+
+A medição HTTP complementa a captura por processo. Não somar as duas fontes. TLS, pacotes IP, serviços externos ao processo, navegador de autenticação, CloudKit e Private Cloud Compute exigem validação adicional. O app não ativa o medidor em Release.
+
+#### Teste de transferência
+
+Em três execuções no Mac, a origem HTTP local retornou 65.536 bytes de conteúdo sintético. A resposta compactada com redirecionamento registrou 416 bytes recebidos e 510 enviados. Um arquivo de modelo sintético sem compressão registrou 65.675 recebidos e 251 enviados. Reutilizá-lo após validar o hash não gerou outra transação. Partindo de um arquivo parcial de 32.768 bytes, a retomada registrou 32.960 recebidos e 272 enviados. O teste verificou o conteúdo final e a identidade do arquivo por SHA-256. Os valores dependem da versão do sistema e dos cabeçalhos. Não são resultados de serviços reais.
+
 ### Validação global
 
 Executar `python3 Scripts/abr.py global base.json proposta.json` para validar a matriz agregada. O formato tem duas chaves de primeiro nível, `macOS` e `iOS`. Cada uma contém os cenários `primeiro_uso`, `biblioteca`, `gravacao`, `resumo` e `modelos`. O macOS também exige `calendar`, `equipes` e `mcp`. Usar o mesmo modelo opcional nas versões comparadas. Medir os demais tamanhos à parte, pois o catálogo da referência é diferente.

@@ -344,6 +344,12 @@ private final class ReceptorDeBlocos: NSObject, URLSessionDataDelegate, @uncheck
         continuacao.yield(.dados(data))
     }
 
+#if DEBUG
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        MedidorHTTP.registrar(metrics, canal: .modelos)
+    }
+#endif
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         if let error {
             continuacao.finish(throwing: error)
