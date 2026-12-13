@@ -1,4 +1,7 @@
 import AVFoundation
+#if DEBUG
+import OSLog
+#endif
 #if os(macOS)
 import CoreAudio
 #endif
@@ -61,6 +64,15 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     /// microfone para que a interface revele imediatamente se o interlocutor
     /// está chegando ao app.
     public let nivelSistema = NivelAudio()
+
+    /// Defina antes de iniciar para habilitar legendas locais do microfone.
+    public var aoTranscreverAoVivo: (@MainActor @Sendable (String) -> Void)?
+    public var idiomaDaPrevia: Locale = .current
+    private var previa: Task<Void, Never>?
+#if DEBUG
+    private static let metricas = Logger(subsystem: "PapagaioCore", category: "TranscricaoAoVivo")
+    private var ultimoFimMedido: TimeInterval = 0
+#endif
 
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
@@ -151,6 +163,31 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             throw ErroCaptura.arquivoInvalido("AVAudioRecorder recusou começar a gravar")
         }
         recorder = rec
+#if DEBUG
+        ultimoFimMedido = 0
+#endif
+        if let aoTranscreverAoVivo {
+            previa = Task { [weak self, idiomaDaPrevia] in
+                do {
+                    try await TranscricaoApple.acompanhar(urlMicrofone, locale: idiomaDaPrevia) { [weak self] texto, fim in
+                        guard let self, self.previa != nil, !self.pausada else { return }
+                        aoTranscreverAoVivo(texto)
+#if DEBUG
+                        // Atraso estimado até a publicação na UI. Jamais registra o conteúdo.
+                        if let fim, fim > self.ultimoFimMedido,
+                           let agora = self.recorder?.currentTime, agora >= fim {
+                            self.ultimoFimMedido = fim
+                            let atrasoMS = Int(((agora - fim) * 1_000).rounded())
+                            Self.metricas.info("atraso_ms=\(atrasoMS, privacy: .public)")
+                        }
+#endif
+                    }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self?.avisos.append("Prévia do microfone indisponível. " + error.localizedDescription)
+                }
+            }
+        }
         estavamFonesNoInicio = Self.detectarFonesDeOuvido()
 
         // 2. Áudio do sistema — desejável, não obrigatório. Sem crash, com aviso.
@@ -450,6 +487,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     }
 
     private func encerrarGravador() {
+        previa?.cancel()
+        previa = nil
         timer?.invalidate()
         timer = nil
         encerrandoPorPedido = true
@@ -525,6 +564,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     private func marcarInterrupcao(_ aviso: String) {
         guard !interrompida else { return }
         interrompida = true
+        previa?.cancel()
+        previa = nil
         nivelMicrofone.definirNormalizado(0)
         avisos.append(aviso)
     }

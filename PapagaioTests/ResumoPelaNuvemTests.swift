@@ -28,23 +28,13 @@ private func criarPesoValido(_ peso: PesoDeModelo, em pasta: URL) throws -> URL 
     return destino
 }
 
-@Test("Sem escolha e sem Qwen baixado, a nuvem privada ativa automaticamente quando disponível")
-func semEscolhaSemQwenAtivaNuvemAutomaticamente() {
+@Test("Nuvem disponível exige escolha explícita para enviar o texto")
+func semEscolhaNaoAtivaNuvem() {
     let (preferencias, nome) = preferenciasDeTeste()
     defer { preferencias.removePersistentDomain(forName: nome) }
 
     #expect(PreferenciaDeResumo.escolha(em: preferencias) == nil)
-    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, qwenBaixado: false, disponibilidade: .disponivel) == .nuvemPrivada)
-    #expect(PreferenciaDeResumo.ativadoAutomaticamente(em: preferencias, qwenBaixado: false, disponibilidade: .disponivel))
-}
-
-@Test("Sem escolha e com Qwen válido em disco, o resumo permanece local")
-func semEscolhaComQwenFicaNoLocal() {
-    let (preferencias, nome) = preferenciasDeTeste()
-    defer { preferencias.removePersistentDomain(forName: nome) }
-
-    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, qwenBaixado: true, disponibilidade: .disponivel) == .local)
-    #expect(!PreferenciaDeResumo.ativadoAutomaticamente(em: preferencias, qwenBaixado: true, disponibilidade: .disponivel))
+    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, disponibilidade: .disponivel) == .local)
 }
 
 @Test(
@@ -61,8 +51,7 @@ func semEscolhaComNuvemIndisponivelFicaNoLocal(disponibilidade: DisponibilidadeD
     let (preferencias, nome) = preferenciasDeTeste()
     defer { preferencias.removePersistentDomain(forName: nome) }
 
-    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, qwenBaixado: false, disponibilidade: disponibilidade) == .local)
-    #expect(!PreferenciaDeResumo.ativadoAutomaticamente(em: preferencias, qwenBaixado: false, disponibilidade: disponibilidade))
+    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, disponibilidade: disponibilidade) == .local)
 }
 
 @Test("Escolha explícita pelo modo local é respeitada mesmo sem Qwen em disco")
@@ -71,8 +60,7 @@ func escolhaExplicitaLocalRespeitadaSemQwen() {
     defer { preferencias.removePersistentDomain(forName: nome) }
 
     PreferenciaDeResumo.guardar(.local, em: preferencias)
-    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, qwenBaixado: false, disponibilidade: .disponivel) == .local)
-    #expect(!PreferenciaDeResumo.ativadoAutomaticamente(em: preferencias, qwenBaixado: false, disponibilidade: .disponivel))
+    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, disponibilidade: .disponivel) == .local)
 }
 
 @Test("A escolha pela nuvem sobrevive a reabrir o app")
@@ -84,11 +72,10 @@ func escolhaPelaNuvemPersiste() {
 
     let reaberta = UserDefaults(suiteName: nome)!
     #expect(PreferenciaDeResumo.escolha(em: reaberta) == .nuvemPrivada)
-    #expect(PreferenciaDeResumo.modoAtivo(em: reaberta, qwenBaixado: false, disponibilidade: .disponivel) == .nuvemPrivada)
-    #expect(!PreferenciaDeResumo.ativadoAutomaticamente(em: reaberta, qwenBaixado: false, disponibilidade: .disponivel))
+    #expect(PreferenciaDeResumo.modoAtivo(em: reaberta, disponibilidade: .disponivel) == .nuvemPrivada)
 
     PreferenciaDeResumo.guardar(.local, em: reaberta)
-    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, qwenBaixado: false, disponibilidade: .disponivel) == .local)
+    #expect(PreferenciaDeResumo.modoAtivo(em: preferencias, disponibilidade: .disponivel) == .local)
 }
 
 @Test(
@@ -113,9 +100,10 @@ func nuvemInalcancavelVoltaParaOLocal(
 }
 
 @MainActor
-@Test("Trocar o modo muda o que o app exige em disco")
+@Test("Trocar o modo do resumo preserva os pesos da transcrição")
 func modoDecideOsPesosExigidos() throws {
     let (preferencias, nome) = preferenciasDeTeste()
+    MotorDeTranscricao.whisper.guardar(em: preferencias)
     defer { preferencias.removePersistentDomain(forName: nome) }
     let pasta = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
@@ -128,7 +116,6 @@ func modoDecideOsPesosExigidos() throws {
         disponibilidadeDaNuvem: { .semEntitlement }
     )
     #expect(modelos.modo == .local)
-    #expect(!modelos.nuvemAtivadaAutomaticamente)
 
     var avisados: [ModoDeResumo] = []
     modelos.aoMudarModo = { avisados.append($0) }
@@ -136,7 +123,6 @@ func modoDecideOsPesosExigidos() throws {
 
     #expect(avisados == [.nuvemPrivada])
     #expect(PreferenciaDeResumo.escolha(em: preferencias) == .nuvemPrivada)
-    #expect(!modelos.nuvemAtivadaAutomaticamente)
     // Na nuvem o Qwen deixa de ser exigido. (Abaixo do piso de memória o
     // preflight para antes de olhar os pesos.)
     #expect(!modelos.faltando.contains(Pesos.qwen35_9B))
@@ -151,7 +137,6 @@ func modoDecideOsPesosExigidos() throws {
     )
     #expect(reaberto.modo == .nuvemPrivada)
     #expect(reaberto.nuvemDisponivel)
-    #expect(!reaberto.nuvemAtivadaAutomaticamente)
     // Num build sem acesso à nuvem a mesma escolha volta para o local.
     let semAcesso = ModelosViewModel(
         pastaDoContainer: pasta, ignorarPastaEscolhidaPersistida: true,
@@ -162,73 +147,45 @@ func modoDecideOsPesosExigidos() throws {
 }
 
 @MainActor
-@Test("Escolher pasta, voltar ao container e verificar alternam automaticamente entre nuvem e local")
-func trocarPastaEVerificarAlternaAutomaticamente() throws {
+@Test("Inicia com Apple e troca de Whisper sem exigir Qwen ou baixar automaticamente")
+func transcricaoSemDownloadImplicito() throws {
     let (preferencias, nome) = preferenciasDeTeste()
     defer { preferencias.removePersistentDomain(forName: nome) }
-    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    let pastaDoContainer = raiz.appendingPathComponent("Container", isDirectory: true)
-    let pastaComQwen = raiz.appendingPathComponent("ComQwen", isDirectory: true)
-    try FileManager.default.createDirectory(at: pastaDoContainer, withIntermediateDirectories: true)
-    try FileManager.default.createDirectory(at: pastaComQwen, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: raiz) }
-    _ = try criarPesoValido(Pesos.qwen35_9B, em: pastaComQwen)
+    let pasta = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: pasta) }
 
     let modelos = ModelosViewModel(
-        pastaDoContainer: pastaDoContainer,
-        ignorarPastaEscolhidaPersistida: true,
-        preferencias: preferencias,
-        disponibilidadeDaNuvem: { .disponivel },
-        guardarPastaEscolhida: { $0 },
-        esquecerPastaEscolhida: {}
+        pastaDoContainer: pasta, ignorarPastaEscolhidaPersistida: true,
+        preferencias: preferencias, disponibilidadeDaNuvem: { .disponivel }
     )
     modelos.verificar()
-    #expect(modelos.modo == .nuvemPrivada)
-    #expect(!modelos.qwenBaixado)
-    #expect(modelos.nuvemAtivadaAutomaticamente)
-    if Preflight.ramInstalada >= Preflight.ramMinimaNaNuvem {
-        #expect(modelos.faltando == [Pesos.whisper])
-    }
-
-    var mudancas: [ModoDeResumo] = []
-    modelos.aoMudarModo = { mudancas.append($0) }
-
-    // Apontar para uma pasta com Qwen válido volta automaticamente para local.
-    modelos.escolher(pastaComQwen)
+    #expect(modelos.motor == .apple)
     #expect(modelos.modo == .local)
-    #expect(modelos.qwenBaixado)
-    #expect(!modelos.nuvemAtivadaAutomaticamente)
-    #expect(mudancas == [.local])
+    #expect(modelos.pronto)
+    #expect(modelos.faltando.isEmpty)
+    modelos.baixar()
+    #expect(!modelos.baixando)
 
-    // Voltar para o container vazio reativa a nuvem privada automaticamente.
-    modelos.usarOContainer()
-    #expect(modelos.modo == .nuvemPrivada)
+    modelos.escolherMotor(.whisper)
+    modelos.escolherModelo(.tiny)
+    #expect(!modelos.baixando)
+    #expect(ModeloWhisper.escolhido(em: preferencias) == .tiny)
+    #expect(MotorDeTranscricao.escolhido(em: preferencias) == .whisper)
+    guard Preflight.ramInstalada >= Preflight.ramMinimaNaNuvem else { return }
+    #expect(modelos.faltando == [ModeloWhisper.tiny.peso])
+    _ = try criarPesoValido(ModeloWhisper.tiny.peso, em: pasta)
+    modelos.verificar()
+    #expect(modelos.pronto)
     #expect(!modelos.qwenBaixado)
-    #expect(modelos.nuvemAtivadaAutomaticamente)
-    #expect(mudancas == [.local, .nuvemPrivada])
-
-    // Se o Qwen aparecer no container, `verificar()` alterna para local.
-    let qwenNoContainer = try criarPesoValido(Pesos.qwen35_9B, em: pastaDoContainer)
-    modelos.verificar()
+    modelos.escolherModelo(.small)
+    #expect(modelos.faltando == [ModeloWhisper.small.peso])
+    modelos.escolherModelo(.tiny)
+    #expect(modelos.pronto)
+    #expect(!modelos.baixando)
+    modelos.escolherMotor(.apple)
+    #expect(modelos.pronto)
     #expect(modelos.modo == .local)
-    #expect(modelos.qwenBaixado)
-    #expect(!modelos.nuvemAtivadaAutomaticamente)
-    #expect(mudancas == [.local, .nuvemPrivada, .local])
-
-    // Se o Qwen sair do disco sem escolha explícita, `verificar()` volta para a nuvem.
-    try FileManager.default.removeItem(at: qwenNoContainer)
-    modelos.verificar()
-    #expect(modelos.modo == .nuvemPrivada)
-    #expect(!modelos.qwenBaixado)
-    #expect(modelos.nuvemAtivadaAutomaticamente)
-    #expect(mudancas == [.local, .nuvemPrivada, .local, .nuvemPrivada])
-
-    // Escolha explícita local trava o modo mesmo sem Qwen em disco.
-    modelos.escolherModo(.local)
-    modelos.verificar()
-    #expect(modelos.modo == .local)
-    #expect(!modelos.nuvemAtivadaAutomaticamente)
-    #expect(mudancas == [.local, .nuvemPrivada, .local, .nuvemPrivada, .local])
 }
 
 @MainActor
@@ -238,6 +195,8 @@ func trocarPastaEVerificarAlternaAutomaticamente() throws {
 )
 func trocarPastaOuVoltarAoContainerDisparaAoFicarPronto() throws {
     let (preferencias, nome) = preferenciasDeTeste()
+    MotorDeTranscricao.whisper.guardar(em: preferencias)
+    PreferenciaDeResumo.guardar(.nuvemPrivada, em: preferencias)
     defer { preferencias.removePersistentDomain(forName: nome) }
     let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let pastaDoContainer = raiz.appendingPathComponent("Container", isDirectory: true)
@@ -266,7 +225,7 @@ func trocarPastaOuVoltarAoContainerDisparaAoFicarPronto() throws {
     #expect(!modelos.pronto)
     #expect(disparosDePronto == 0)
 
-    // Pasta com Whisper (e sem Qwen, usando a nuvem privada automática): fica pronto e dispara.
+    // Pasta com Whisper (e sem Qwen, usando a nuvem privada escolhida): fica pronto e dispara.
     modelos.escolher(pastaComWhisper)
     #expect(modelos.modo == .nuvemPrivada)
     #expect(modelos.pronto)

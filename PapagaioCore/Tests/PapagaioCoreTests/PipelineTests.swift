@@ -1194,3 +1194,25 @@ func pipelineAplicaOFiltroDeRepeticao() async throws {
     #expect(doMicrofone == "Obrigado por assistir.")
     #expect(final.trechos.contains { $0.speaker == Speaker.interlocutor && $0.texto == "Combinado então." })
 }
+
+@Test("A transcrição persiste sem modelo de resumo e sem chamar a nuvem")
+func pipelineSemResumoAutomatico() async throws {
+    let (armazenamento, arquivo) = try montarGravacao(microfone: true, sistema: false, mixagem: false)
+    defer { try? FileManager.default.removeItem(at: armazenamento.raiz) }
+    let repositorio = RepositorioEspiao()
+    let pipeline = PipelineDeArquivo(
+        armazenamento: armazenamento, repositorio: repositorio,
+        idTranscricao: TranscricaoApple.identificador, idResumo: "indisponível",
+        transcrever: { _, canal in [Trecho(start: 0, end: 1, texto: "Olá", speaker: canal)] },
+        resumir: { _ in
+            Issue.record("Não deveria chamar o motor de resumo")
+            return resumoDeMentira
+        }
+    )
+    let resultado = try await pipeline.processar(arquivo, gerarResumoAutomatico: false)
+    #expect(resultado.trechos.first?.texto == "Olá")
+    #expect(resultado.engineTranscricao == TranscricaoApple.identificador)
+    #expect(resultado.resumo == nil)
+    #expect(resultado.engineResumo == nil)
+    #expect(await repositorio.salvos.last?.trechos == resultado.trechos)
+}

@@ -35,7 +35,9 @@ func uso() {
       papagaio-eval run          qualidade do pipeline: WER, DER e resumo
                                 [--dados <dir>] [--modelos <dir>] [--saida <json>]
                                 [--limite N] [--somente transcricao,falantes,resumo]
+                                [--whisper tiny|base|small|turbo] [--apple pt_BR --somente transcricao]
                                 dados: Scripts/avaliacao/preparar-dados.py
+      papagaio-eval previa-apple <pasta gerada por Scripts/avaliacao/previa-apple.py>
       papagaio-eval transcrever  <audio> [--modelo <arquivo> | --modelos <dir>]
       papagaio-eval resolver     diagnóstico da atribuição de falantes:
                                 <audio> (ou --fixture <json>), --modelos <dir>,
@@ -158,6 +160,15 @@ struct ApresentadorDeTerminal: ApresentadorDeAutorizacaoOAuth {
 let argumentos = Array(CommandLine.arguments.dropFirst())
 
 switch argumentos.first {
+case "previa-apple":
+    guard argumentos.count == 2 else { uso(); exit(2) }
+    do {
+        let passou = try await PreviaApple.executar(pasta: URL(fileURLWithPath: argumentos[1]))
+        exit(passou ? 0 : 1)
+    } catch {
+        print("Falha ao medir prévia: \(error.localizedDescription)")
+        exit(2)
+    }
 case "contratos":
     let modelosPadrao = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Documents/InterviewLab/Models")
@@ -775,8 +786,23 @@ case "run":
             opcoesDeAvaliacao.modelos = URL(fileURLWithPath: argumentos[i + 1]); i += 2
         case "--saida" where i + 1 < argumentos.count:
             opcoesDeAvaliacao.saida = URL(fileURLWithPath: argumentos[i + 1]); i += 2
+        case "--apple" where i + 1 < argumentos.count:
+            opcoesDeAvaliacao.idiomaApple = Locale(identifier: argumentos[i + 1])
+            i += 2
+        case "--whisper" where i + 1 < argumentos.count:
+            guard let modelo = ModeloWhisper(rawValue: argumentos[i + 1]) else {
+                FileHandle.standardError.write(Data("Modelo inválido. Use tiny, base, small ou turbo.\n".utf8))
+                exit(2)
+            }
+            opcoesDeAvaliacao.modeloWhisper = modelo
+            i += 2
         case "--limite" where i + 1 < argumentos.count:
-            opcoesDeAvaliacao.limite = Int(argumentos[i + 1]); i += 2
+            guard let limite = Int(argumentos[i + 1]), limite > 0 else {
+                print("O limite precisa ser um inteiro positivo.")
+                exit(2)
+            }
+            opcoesDeAvaliacao.limite = limite
+            i += 2
         case "--somente" where i + 1 < argumentos.count:
             let nomes = argumentos[i + 1].split(separator: ",").map(String.init)
             let suites = nomes.compactMap(Avaliacao.Suite.init(rawValue:))
@@ -791,7 +817,17 @@ case "run":
             exit(2)
         }
     }
-    let relatorio = try await Avaliacao.rodar(opcoesDeAvaliacao)
+    if argumentos.contains("--whisper") && opcoesDeAvaliacao.idiomaApple != nil {
+        print("Escolha um motor por avaliação.")
+        exit(2)
+    }
+    let relatorio: Avaliacao.Relatorio
+    do {
+        relatorio = try await Avaliacao.rodar(opcoesDeAvaliacao)
+    } catch {
+        FileHandle.standardError.write(Data("Avaliação interrompida: \(error.localizedDescription)\n".utf8))
+        exit(2)
+    }
     Avaliacao.imprimir(relatorio)
     try Avaliacao.gravar(relatorio, em: opcoesDeAvaliacao.saida)
     print("relatório: \(opcoesDeAvaliacao.saida.path)")

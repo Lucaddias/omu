@@ -13,6 +13,7 @@ struct DetalheDaConversaIOSView: View {
     @Bindable var store: OmuIOSStore
     let arquivoID: ArquivoID
 
+    @State private var leitura = LeituraEmVozAlta()
     @State private var abaSelecionada: AbaDetalheIOS = .resumo
     @State private var arquivoCompleto: Arquivo?
     @State private var reprodutor: ReprodutorDeArquivo?
@@ -47,6 +48,18 @@ struct DetalheDaConversaIOSView: View {
         }
         .navigationTitle(arquivoAtual.map { store.tituloExibido(de: $0) } ?? "Conversa")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let arquivo = arquivoAtual, !arquivo.trechos.isEmpty {
+                Button(leitura.lendo ? "Parar leitura" : "Ler transcrição", systemImage: leitura.lendo ? "stop.fill" : "speaker.wave.2") {
+                    if leitura.lendo {
+                        leitura.parar()
+                    } else {
+                        reprodutor?.pausar()
+                        leitura.ler(arquivo.trechos)
+                    }
+                }
+            }
+        }
         .task(id: arquivoID) {
             await carregarEPromoverPlayer()
         }
@@ -64,7 +77,11 @@ struct DetalheDaConversaIOSView: View {
                 }
             }
         }
+        .onChange(of: reprodutor?.tocando) { _, tocando in
+            if tocando == true { leitura.parar() }
+        }
         .onDisappear {
+            leitura.parar()
             reprodutor?.encerrar()
             reprodutor = nil
             if notasAlteradas {
@@ -362,7 +379,7 @@ struct DetalheDaConversaIOSView: View {
             Text(
                 detalhe
                     ?? (arquivo.trechos.isEmpty
-                        ? "Esta conversa ainda não foi transcrita. Quando a transcrição terminar, o resumo será gerado automaticamente via Apple Private Cloud Compute."
+                        ? "Esta conversa ainda não foi transcrita. Após transcrever, você poderá pedir um resumo na nuvem privada."
                         : store.disponibilidadeNuvem.mensagem)
             )
             .font(.subheadline)
@@ -376,7 +393,7 @@ struct DetalheDaConversaIOSView: View {
                 Button {
                     store.tentarResumirNovamente(arquivo)
                 } label: {
-                    Label("Tentar resumir agora", systemImage: "sparkles")
+                    Label("Resumir agora", systemImage: "sparkles")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(OmuIOSTema.textoSobrePrimario)
                         .frame(maxWidth: .infinity)
@@ -430,7 +447,7 @@ struct DetalheDaConversaIOSView: View {
                             Button {
                                 store.iniciarProcessamento(arquivo)
                             } label: {
-                                Label("Transcrever com Whisper", systemImage: "waveform")
+                                Label("Transcrever agora", systemImage: "waveform")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(OmuIOSTema.textoSobrePrimario)
                                     .padding(.horizontal, 18)

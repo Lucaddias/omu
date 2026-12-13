@@ -55,6 +55,7 @@ final class GravadorViewModel {
 
     /// Amostras de nível para a waveform ao vivo, ~20 Hz, janela de ~6 s.
     private(set) var waveform: [Float] = []
+    private(set) var previaDoMicrofone = ""
     /// A waveform da saída do sistema é independente: não confunda uma linha
     /// plana do microfone com ausência de áudio do interlocutor.
     private(set) var waveformSistema: [Float] = []
@@ -187,6 +188,7 @@ final class GravadorViewModel {
         }
         await sessao.descartar()
         self.sessao = nil
+        previaDoMicrofone = ""
         identificadorDaGravacao = nil
         avisos = ["Gravação cancelada — nenhum arquivo foi criado.".localized]
         tempoDeGravacao = 0
@@ -236,13 +238,19 @@ final class GravadorViewModel {
         rascunhoDaNota = ""
         proximaNotaSeraCritica = false
 
+        previaDoMicrofone = ""
         let sessao = SessaoGravacao(armazenamento: armazenamento)
+        sessao.idiomaDaPrevia = LocalizacaoDoApp.localeAtual
+        sessao.aoTranscreverAoVivo = { [weak self] texto in
+            self?.previaDoMicrofone = String(texto.suffix(220))
+        }
         do {
             try await sessao.iniciar()
         } catch {
             // Sem isto a sessão que falhou continuava sendo a `self.sessao` de
             // uma tentativa anterior, e nada a soltava.
             self.sessao = nil
+            previaDoMicrofone = ""
             estado = .falhou(error.localizedDescription)
             return
         }
@@ -272,6 +280,7 @@ final class GravadorViewModel {
         estado = .processando
         let resultado = await sessao.parar()
         self.sessao = nil
+        previaDoMicrofone = ""
         identificadorDaGravacao = nil
 
         avisos = resultado.avisos

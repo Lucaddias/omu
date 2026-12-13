@@ -2,12 +2,7 @@ import Foundation
 import Network
 import PapagaioCore
 
-/// Onde o resumo é gerado, por escolha de quem usa ou de forma automática.
-///
-/// Quando não há escolha explícita e o modelo Qwen local não está baixado, a
-/// nuvem privada da Apple é ativada automaticamente se estiver disponível neste
-/// Mac. Quem já tem o Qwen baixado — ou escolhe explicitamente o modo local —
-/// continua resumindo no Mac.
+/// Só envia o texto ao Private Cloud Compute após uma escolha explícita.
 enum PreferenciaDeResumo {
     static let chave = "modoDeResumo"
 
@@ -26,37 +21,19 @@ enum PreferenciaDeResumo {
     /// de deixar todo resumo falhar. Indisponibilidade passageira — Apple
     /// Intelligence ainda se preparando — não desfaz a escolha.
     ///
-    /// Sem escolha explícita, a nuvem privada é ativada automaticamente quando
-    /// o Qwen não está baixado e a nuvem está disponível.
     static func modoAtivo(
         em defaults: UserDefaults = .standard,
-        qwenBaixado: Bool = false,
         disponibilidade: DisponibilidadeDaNuvemPrivada = NuvemPrivada.disponibilidade
     ) -> ModoDeResumo {
         switch escolha(em: defaults) {
-        case .local:
+        case .local, nil:
             return .local
         case .nuvemPrivada:
             switch disponibilidade {
             case .disponivel, .sistemaNaoPronto, .indisponivel: return .nuvemPrivada
             case .sistemaAntigo, .semEntitlement, .dispositivoNaoElegivel: return .local
             }
-        case nil:
-            if !qwenBaixado, disponibilidade == .disponivel {
-                return .nuvemPrivada
-            }
-            return .local
         }
-    }
-
-    /// Indica que o resumo pela nuvem privada está ativo automaticamente por
-    /// ausência do modelo local (Qwen), sem escolha explícita salva.
-    static func ativadoAutomaticamente(
-        em defaults: UserDefaults = .standard,
-        qwenBaixado: Bool,
-        disponibilidade: DisponibilidadeDaNuvemPrivada = NuvemPrivada.disponibilidade
-    ) -> Bool {
-        escolha(em: defaults) == nil && !qwenBaixado && disponibilidade == .disponivel
     }
 }
 

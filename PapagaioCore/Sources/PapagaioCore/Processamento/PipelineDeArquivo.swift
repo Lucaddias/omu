@@ -113,6 +113,7 @@ public struct PipelineDeArquivo: Sendable {
     @discardableResult
     public func processar(
         _ arquivo: Arquivo,
+        gerarResumoAutomatico: Bool = true,
         aoProgredir: @Sendable (Fase) -> Void = { _ in }
     ) async throws -> Arquivo {
         var atualizado = arquivo
@@ -207,7 +208,7 @@ public struct PipelineDeArquivo: Sendable {
 
         // Sem fala reconhecida não há o que resumir — e mandar transcrição
         // vazia para o Qwen produz um resumo inventado.
-        guard !atualizado.trechos.isEmpty else { return atualizado }
+        guard gerarResumoAutomatico, !atualizado.trechos.isEmpty else { return atualizado }
 
         try Task.checkCancellation()
 

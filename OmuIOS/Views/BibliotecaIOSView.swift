@@ -162,17 +162,19 @@ struct BibliotecaIOSView: View {
                     .foregroundStyle(OmuIOSTema.destaqueEscuro)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Whisper large-v3-turbo-q5_0")
+                    Text(store.motor == .apple ? "Apple" : "Whisper \(store.modelo.nome)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(OmuIOSTema.texto)
-                    Text("Transcrição local (\(store.tamanhoWhisperTexto))")
+                    Text(store.motor == .apple ? "Reconhecimento local do sistema" : "Transcrição local (\(store.tamanhoWhisperTexto))")
                         .font(.caption)
                         .foregroundStyle(OmuIOSTema.textoSecundario)
                 }
 
                 Spacer()
 
-                if store.whisperBaixado {
+                if store.motor == .apple {
+                    Text("No dispositivo").font(.caption)
+                } else if store.whisperBaixado {
                     SeloDeStatusIOS(texto: "Pronto", simbolo: "checkmark.circle.fill", estilo: .sucesso)
                 } else if store.baixandoModelo {
                     let pct = Int((store.progressoDownload * 100).rounded())
@@ -200,7 +202,7 @@ struct BibliotecaIOSView: View {
                         .font(.caption.weight(.semibold))
                     }
                 }
-            } else if !store.whisperBaixado {
+            } else if store.motor == .whisper && !store.whisperBaixado {
                 Button {
                     store.baixarWhisper()
                 } label: {

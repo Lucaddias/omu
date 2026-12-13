@@ -74,17 +74,19 @@ public actor MotoresLocais {
         initialPrompt: String? = nil
     ) async throws -> [Trecho] {
         await descarregarResumoSemFila()
+        let modelo = pesoDaTranscricao
+        if contextoWhisper?.caminhoDoModelo != modelo { await descarregarTranscricaoSemFila() }
         let contexto: ContextoWhisper
         if let existente = contextoWhisper {
             contexto = existente
         } else {
 #if OMU_PERF
             contexto = ContextoWhisper(
-                modelo: pesoDaTranscricao,
+                modelo: modelo,
                 registrarEventoPerf: callbackPerfWhisper()
             )
 #else
-            contexto = ContextoWhisper(modelo: pesoDaTranscricao)
+            contexto = ContextoWhisper(modelo: modelo)
 #endif
         }
         contextoWhisper = contexto
