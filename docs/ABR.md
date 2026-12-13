@@ -243,6 +243,60 @@ Com a identidade pela etiqueta, as linhas de produção ficaram iguais às anter
 
 O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. No padrão de produção, ele passa de 80% apenas com 10 edições agrupadas e não chega a 90%. Com 1 edição, a conversa recebida e o único envio somam 28.661 bytes de JSON que clientes anteriores precisam ler. Mesmo com Calendar e Granola em zero, a redução ficaria em 59,4%. O laboratório mostra o efeito da compressão, que depende de uma negociação de formato inexistente e não conta como resultado do app.
 
+### Snapshot e deltas no laboratório
+
+Esta seção é só simulação local. O app, o formato gravado, o esquema do CloudKit, os serviços e as contas não mudaram.
+
+`ClienteIncrementalABR`, em `PapagaioTests/EquipesCloudKitTests.swift`, ocupa o lugar do transporte. A biblioteca, a fila e o sincronizador continuam os reais e entregam o mesmo JSON de produção. O cliente transmite outra coisa:
+
+| Peça | Conteúdo | Bytes contados |
+|---|---|---|
+| Snapshot | `OMS1`, versão (UInt32), resumo SHA-256 de 16 bytes do JSON canônico e o `OMZ1` do app | 24 + `OMZ1` |
+| Delta | `OMD1`, versão base, versão nova, resumo do resultado, indicador e operações JSON por campo, em LZFSE quando diminui | 29 + operações |
+| Listagem | Nome do registro, versão, versão do snapshot, versão do JSON e exclusão | 49 por registro, mais 4 do marcador |
+| Pedidos e respostas | Nome do registro em cada pedido, confirmações e versão atual no conflito | Todos |
+
+O servidor simulado só aceita um delta sobre a versão atual. Outro dispositivo que envia sobre uma versão antiga recebe conflito, baixa os deltas que faltam e mescla em três vias. Num campo alterado dos dois lados vence a revisão mais nova. Cada delta traz o resumo do resultado. Um resumo divergente descarta a cópia local e recomeça do snapshot. Quando os deltas passam de um quarto do snapshot, quem envia grava um snapshot novo e os anteriores são descartados. O protocolo conta nomes de registro, versões, pedidos e confirmações que a referência e a produção não contam. A comparação favorece a referência.
+
+Mesma conversa, mesma sequência e mesma referência do teste `simularTrafegoDeEdicoesABR`. Na leitura inicial fria o cliente não tem cache e baixa o snapshot. A consulta periódica devolve só a própria versão, reconhecida sem conteúdo. Um terceiro cliente sem cache reconstitui o JSON do último envio byte a byte. Medianas de três execuções completas dos testes do app com Xcode 27.2 no M5, em bytes:
+
+| Recorrente | Referência | Produção | Laboratório `OMZ1` | Laboratório incremental | Redução incremental |
+|---:|---:|---:|---:|---:|---:|
+| 1 edição | 70.591 | 36.667 | 17.256 | 12.971 | 81,6% |
+| 3 edições | 127.969 | 36.667 | 17.254 | 12.971 | 89,9% |
+| 10 edições | 328.801 | 36.668 | 17.254 | 12.972 | 96,0% |
+
+A equipe contribui com 4.965 bytes na mediana. São 4.633 do snapshot, 106 das duas listagens, 174 do delta com o nome do registro e 52 de pedidos e confirmações. O snapshot varia algumas dezenas de bytes entre execuções, como o `OMZ1`. Calendar e Granola mantêm 2.090 e 5.916 bytes. A produção reproduz os valores do #69 e do #70. A referência com 10 edições variou 4 bytes em relação ao lote do #70, pelas datas no JSON, e a redução arredondada não mudou.
+
+| Caso, `protocoloIncrementalABRCasos` | RX + TX | Verificação |
+|---|---:|---|
+| Leitura inicial quente, cache da sessão anterior | 296 | Só listagens e o delta, sem snapshot |
+| Conflito em campos diferentes | 508 | Os dois clientes chegam ao mesmo JSON |
+| Mesmo campo, envio mais antigo | Sem envio | Fica a revisão mais nova |
+| Delta recebido de outro cliente | 214 | JSON igual ao do remetente |
+| Eco do próprio envio | 57 | Sem conteúdo |
+| Cache corrompido | 5.327 | Resumo diverge, volta ao snapshot e reconstitui |
+| Perda de cache | 5.181 | Snapshot e deltas, mesmo JSON |
+| 40 envios separados | 20.539 | Compactação; a leitura fria seguinte custa 5.253 |
+| Cliente antigo grava JSON | 28.709 | O cliente novo baixa o JSON inteiro e passa a gravar JSON |
+| Exclusão | 57 | Chega como remoção e limpa o cache |
+
+```sh
+python3 Scripts/avaliacao/simulacao-local.py --markdown /tmp/abr-sim-{1,2,3}.log
+```
+
+O script aceita logs sem a versão incremental e mantém os resultados anteriores. As linhas incrementais ficam fora de `padrao_de_producao`.
+
+#### Limites observados
+
+- 80% foi alcançado nas três intensidades. 90% só com 10 edições.
+- Com 1 edição, 90% exigiria no máximo 7.059 bytes. Só Calendar e Granola já somam 8.006.
+- Com 3 edições, 90% exigiria no máximo 12.796 bytes. Faltam 175. O snapshot frio é 93% dos bytes da equipe e já é o `OMZ1` do app.
+- A leitura quente daria 88,2%, 93,5% e 97,5%, mas a referência foi medida a frio. Não entra na conta.
+- Um cliente antigo na equipe obriga a voltar ao JSON. Nesse caso o custo é o da produção. Sem um registro de capacidades por participante no esquema, o protocolo não pode ser ativado.
+- Operações por campo substituem uma lista inteira quando o tamanho muda. Inserir ou remover um trecho reenvia todos os trechos.
+- No CloudKit real, a versão condicional exigiria registros novos e `savePolicy` com `recordChangeTag`. Isso não foi modelado nem medido, assim como metadados de registro, TLS e cabeçalhos.
+
 ### Primeiro uso e downloads opcionais
 
 Na referência o Whisper Turbo, com 574.041.195 bytes, era obrigatório para transcrever, mesmo no modo de resumo pela nuvem privada. Com o resumo local o Qwen somava mais 6.169.341.984 bytes. A proposta usa por padrão o reconhecimento da Apple e não baixa pesos quando o pt_BR já está instalado no sistema. Pela contagem do catálogo, o download do app no primeiro uso cai de 574.041.195 para 0 bytes. Essa redução vem de tamanhos declarados, não de captura. Ela não inclui cabeçalhos, chamadas de autenticação, recursos de idioma baixados pelo sistema, nem o tráfego da nuvem privada.
@@ -262,8 +316,9 @@ Na referência o Whisper Turbo, com 574.041.195 bytes, era obrigatório para tra
 | Meta global | 80% de RX+TX, objetivo de 90%, por plataforma, com a matriz completa medida em tráfego real | Sem comprovação. Não há captura |
 | Primeiro uso com Apple já presente | Bytes de pesos do catálogo que o app baixa para transcrever, com o pt_BR já instalado no sistema | 574.041.195 para 0 pela contagem do catálogo. Não é captura e exclui o que o sistema baixa |
 | Recorrente com 1, 3 e 10 edições | Conteúdo JSON e anexos no transporte simulado, mais Calendar e Granola | 48,1%, 71,4% e 88,8% no padrão de produção |
+| Recorrente no laboratório incremental | Snapshot `OMZ1` frio e deltas versionados, mesma base | 81,6%, 89,9% e 96,0%. Simulado, fora do app |
 
-O primeiro uso não compensa o recorrente nem prova a meta global. No recorrente com uma edição restam a conversa recebida e um envio em JSON, que clientes anteriores precisam ler. Reduzir esses bytes exigiria outro formato no anexo, que depende de negociação de capacidades e de esquema novo, ou de enviar só a diferença, que também muda o esquema. Nenhum dos dois foi feito.
+O primeiro uso não compensa o recorrente nem prova a meta global. No recorrente com uma edição restam a conversa recebida e um envio em JSON, que clientes anteriores precisam ler. Reduzir esses bytes exigiria outro formato no anexo, que depende de negociação de capacidades e de esquema novo, ou de enviar só a diferença, que também muda o esquema. Os dois foram simulados juntos em "Snapshot e deltas no laboratório". Nenhum foi implementado no app.
 
 ### Lacunas
 
