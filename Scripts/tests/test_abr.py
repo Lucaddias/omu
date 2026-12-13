@@ -118,6 +118,24 @@ ABR equipe versao=laboratorio edicoes=10 rxAntes=200 txAntes=1000 rxDepois=20 tx
         self.assertEqual(resultado["primeiro_uso"]["proposta"], 0)
         self.assertIn("whisper_small", resultado["downloads_opcionais"])
 
+    def test_incremental_opcional_e_casos_separados(self):
+        sim = self.modulo()
+        extra = ("ABR equipe versao=incremental edicoes=1 rxAntes=200 txAntes=100 rxDepois=4750 txDepois=218\n"
+                 "ABR incremental caso=eco rx=53 tx=4\n")
+        log = self.LOG.replace("** TEST SUCCEEDED **", extra + "** TEST SUCCEEDED **")
+        resultado = sim.consolidar([sim.ler(log)] * 3)
+        anterior = sim.consolidar([sim.ler(self.LOG)] * 3)
+        for chave in ("cenarios", "recorrente"):
+            for nome, valor in anterior[chave].items():
+                self.assertEqual(resultado[chave][nome], valor)
+        um = resultado["recorrente"]["incremental_1_edicoes"]
+        self.assertEqual(um["proposta"], 2090 + 5916 + 4750 + 218)
+        self.assertEqual(resultado["casos_incrementais"], {"eco": dict(rx=53, tx=4)})
+        self.assertNotIn("caso_eco", resultado["cenarios"])
+        self.assertEqual(resultado["padrao_de_producao"], "producao")
+        with self.assertRaises(ValueError):
+            sim.ler(log.replace("** TEST SUCCEEDED **", "ABR incremental caso=eco rx=1 tx=1\n** TEST SUCCEEDED **"))
+
     def test_rejeita_log_incompleto_ou_falho(self):
         sim = self.modulo()
         for texto in (self.LOG.replace("** TEST SUCCEEDED **", "** TEST FAILED **"),
