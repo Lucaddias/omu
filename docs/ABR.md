@@ -74,3 +74,11 @@ log stream --info --predicate 'subsystem == "PapagaioCore" AND category == "Tran
 ```
 
 A WER da Apple e o limite de dois segundos ainda dependem de um teste autorizado de reconhecimento e captura. A leitura em voz alta usa o sintetizador da Apple sob demanda.
+
+## Edições rápidas no CloudKit
+
+O teste `agruparEdicoesDaMesmaConversa` cria uma conversa sem mídia, faz dez renomeações em sequência, aguarda a fila e salva título, trechos e metadados novamente sem alterações. O banco é SwiftData em memória e o transporte é um simulador local. A fila persiste as revisões e aguarda 350 ms antes de iniciar o envio, sem prolongar a janela a cada tecla. A última revisão deve estar no banco e no conteúdo transmitido.
+
+Em três execuções do código de f565e45, a soma do tamanho dos JSONs entregues ao transporte foi 4.303, 4.301 e 4.276 bytes, com 13 envios em cada execução. Com agrupamento, a sequência foi 331, 331 e 331 bytes, com um envio por execução. A redução das medianas foi 92,3% neste cenário. Para reproduzir a comparação, registrar a soma de `transporte.tamanhosEnviados` no fim do teste em ambas as versões, mantendo o mesmo teste e substituindo as asserções de quantidade por registros na versão antiga.
+
+Essa medida cobre apenas o corpo enviado ao transporte simulado. Não mede os bytes recebidos, o protocolo CloudKit nem o tráfego global. As metas globais de 80% e 90% continuam sem comprovação.

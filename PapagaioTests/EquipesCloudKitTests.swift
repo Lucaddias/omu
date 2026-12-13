@@ -365,6 +365,7 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     private var falharAoSalvar: Bool
     private var indiceDaPagina = 0
     private var arquivoSalvo: Data?
+    private(set) var tamanhosEnviados: [Int] = []
     private(set) var marcadoresRecebidos: [Data?] = []
 
     init(
@@ -388,6 +389,7 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
 
     func salvar(_ dados: Data, id: String, equipe: EquipeDisponivel) throws {
         if falharAoSalvar { throw FalhaCloudKitFake() }
+        tamanhosEnviados.append(dados.count)
         arquivoSalvo = dados
     }
 
@@ -843,4 +845,50 @@ func ecoDoProprioEnvioNaoSobrescreveLocal() async throws {
     await biblioteca.atualizarEquipeEmSegundoPlano()
 
     #expect(try await repositorio.buscarCompleto(id: original.id)?.titulo == "Avanço local")
+}
+
+@MainActor
+@Test("Edições rápidas enviam apenas a revisão final e salvar sem mudanças não envia")
+func agruparEdicoesDaMesmaConversa() async throws {
+    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    let espaco = EspacoID()
+    let equipe = equipeCloudKitDeTeste(espaco: espaco)
+    let original = Arquivo(titulo: "Original", pastaRelativa: "", espaco: espaco)
+    let transporte = TransporteDeConversasFake(paginas: [[try JSONEncoder().encode(original)]])
+    let repositorio = SwiftDataRepository(
+        modelContainer: try SwiftDataRepository.containerLocal(
+            nome: UUID().uuidString,
+            emMemoria: true
+        )
+    )
+    let biblioteca = Biblioteca(
+        armazenamento: Armazenamento(raiz: raiz),
+        repositorio: repositorio,
+        espaco: espaco,
+        sincronizadorCloudKit: SincronizadorDaBibliotecaCloudKit(transporte: transporte),
+        filaCloudKit: FilaPersistenteCloudKit(url: raiz.appendingPathComponent("fila.json"))
+    )
+    biblioteca.intervaloDeAtualizacaoDaEquipe = .seconds(3_600)
+    await biblioteca.usarEspaco(espaco, equipeCloudKit: equipe)
+    let local = try #require(biblioteca.arquivos.first)
+
+    for indice in 0..<10 {
+        await biblioteca.renomear(local, para: "Revisão \(indice)")
+    }
+    await biblioteca.aguardarEnvioCloudKit()
+    let dados = try #require(await transporte.ultimoArquivoSalvo())
+    let recebido = try JSONDecoder().decode(PayloadDeConversaCloudKit.self, from: dados)
+    #expect(recebido.arquivo.titulo == "Revisão 9")
+    #expect(try await repositorio.buscarCompleto(id: local.id)?.titulo == "Revisão 9")
+    #expect(await transporte.tamanhosEnviados == [dados.count])
+
+    await biblioteca.renomear(local, para: "Revisão 9")
+    await biblioteca.atualizarTrechos(recebido.arquivo.trechos, de: local)
+    await biblioteca.atualizarMetadados(
+        local, titulo: "Revisão 9", criadoEm: recebido.arquivo.criadoEm, duracao: recebido.arquivo.duracao
+    )
+    await biblioteca.aguardarEnvioCloudKit()
+    #expect(await transporte.tamanhosEnviados == [dados.count])
 }

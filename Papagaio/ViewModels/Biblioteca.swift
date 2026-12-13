@@ -937,6 +937,8 @@ final class Biblioteca {
 
         do {
             var editado = try await exigirArquivoCompleto(arquivo.id)
+            guard editado.tituloManual != true || editado.titulo != tituloLimpo
+                || (editado.resumo?.titulo ?? tituloLimpo) != tituloLimpo else { return }
             editado.titulo = tituloLimpo
             editado.tituloManual = true
             if let resumo = editado.resumo {
@@ -971,12 +973,15 @@ final class Biblioteca {
             // Só vira "título da pessoa" quando ela de fato o trocou: salvar
             // a ficha sem mexer no título não congela o provisório.
             let tituloExibido = editado.resumo?.titulo ?? editado.titulo
+            let duracaoValida = duracao.isFinite ? max(0, duracao) : 0
+            guard tituloLimpo != tituloExibido || criadoEm != editado.criadoEm
+                || duracaoValida != editado.duracao else { return }
             if tituloLimpo != tituloExibido {
                 editado.tituloManual = true
             }
             editado.titulo = tituloLimpo
             editado.criadoEm = criadoEm
-            editado.duracao = duracao.isFinite ? max(0, duracao) : 0
+            editado.duracao = duracaoValida
             if let resumo = editado.resumo {
                 editado.resumo = Resumo(
                     titulo: tituloLimpo,
@@ -1020,6 +1025,7 @@ final class Biblioteca {
 
         do {
             var editado = try await exigirArquivoCompleto(arquivo.id)
+            guard editado.trechos != trechos else { return }
             editado.trechos = trechos
             try await repositorio.salvar(editado)
             await publicar(editado)
@@ -1839,7 +1845,7 @@ final class Biblioteca {
         estadoDaSincronizacaoCloudKit = .enviando
         do {
             try await filaCloudKit.agendarEnvio(arquivo, para: equipeCloudKit)
-            dispararEnvioCloudKit()
+            dispararEnvioCloudKit(agruparEdicoes: true)
         } catch {
             let mensagem = "Não foi possível guardar a sincronização pendente de %@: %@".localized(arquivo.titulo, error.localizedDescription)
             estadoDaSincronizacaoCloudKit = .falhou(mensagem)
@@ -1855,12 +1861,18 @@ final class Biblioteca {
     /// "Salvando…" no ritmo do iCloud. A operação já está gravada na fila
     /// durável; o envio é uma tarefa única que se repete se algo novo chegar
     /// enquanto ela roda.
-    private func dispararEnvioCloudKit() {
+    private func dispararEnvioCloudKit(agruparEdicoes: Bool = false) {
         guard tarefaDeEnvioCloudKit == nil else {
             haEnvioCloudKitAguardando = true
             return
         }
         tarefaDeEnvioCloudKit = Task { @MainActor [weak self] in
+            // A fila já persistiu a edição. Espere uma janela fixa antes da
+            // primeira leitura para enviar só a última revisão de cada conversa.
+            // Novas edições não estendem a janela nem adiam indefinidamente o envio.
+            if agruparEdicoes {
+                try? await Task.sleep(for: .milliseconds(350))
+            }
             repeat {
                 self?.haEnvioCloudKitAguardando = false
                 await self?.retomarSincronizacaoCloudKit()
