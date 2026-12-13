@@ -35,6 +35,9 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
         func pedido(_ token: String) -> URLRequest {
             var pedido = URLRequest(url: url)
             pedido.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            // O Google exige "gzip" também no User-Agent para comprimir a resposta.
+            pedido.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
+            pedido.setValue("Omu (gzip)", forHTTPHeaderField: "User-Agent")
             pedido.timeoutInterval = 15
             return pedido
         }
@@ -73,9 +76,7 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
     }
 
     func obterReuniao(id: String, incluirTranscricao: Bool) async throws -> ReuniaoExterna {
-        let (dados, resposta) = try await enviar(
-            baseURL.appendingPathComponent("calendars/primary/events/\(id)")
-        )
+        let (dados, resposta) = try await enviar(urlDeEvento(id: id))
         guard let http = resposta as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             if (resposta as? HTTPURLResponse)?.statusCode == 404 {
                 throw FonteGoogleCalendarErro.reuniaoNaoEncontrada(id)
@@ -106,6 +107,16 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
         let descricao: String?
     }
 
+    // As notas e os dados dos participantes também são usados na importação offline.
+    private static let camposDoEvento = "id,summary,description,start(date,dateTime),attendees(email,displayName,self,organizer,responseStatus)"
+
+    private func urlDeEvento(id: String) -> URL {
+        baseURL.appendingPathComponent("calendars/primary/events/\(id)").appending(queryItems: [
+            URLQueryItem(name: "fields", value: Self.camposDoEvento),
+            URLQueryItem(name: "prettyPrint", value: "false"),
+        ])
+    }
+
     func listarEventos() async throws -> [EventoCalendarSimples] {
         let agora = agora()
         let fim = agora.addingTimeInterval(24 * 3600)
@@ -127,8 +138,9 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
                 URLQueryItem(name: "timeMax", value: timeMax),
                 URLQueryItem(name: "singleEvents", value: "true"),
                 URLQueryItem(name: "orderBy", value: "startTime"),
-                URLQueryItem(name: "maxResults", value: "250"),
-                URLQueryItem(name: "showDeleted", value: "false"),
+                URLQueryItem(name: "eventTypes", value: "default"),
+                URLQueryItem(name: "fields", value: "nextPageToken,items(eventType,\(Self.camposDoEvento))"),
+                URLQueryItem(name: "prettyPrint", value: "false"),
             ]
             if let proximaPagina {
                 componentes.queryItems?.append(
@@ -165,9 +177,7 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
 
     // Internal method for detailed event fetch
     func obterEventoDetalhado(id: String) async throws -> EventoCalendarSimples? {
-        let (dados, resposta) = try await enviar(
-            baseURL.appendingPathComponent("calendars/primary/events/\(id)")
-        )
+        let (dados, resposta) = try await enviar(urlDeEvento(id: id))
         guard let http = resposta as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             if (resposta as? HTTPURLResponse)?.statusCode == 404 {
                 return nil

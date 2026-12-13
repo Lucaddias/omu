@@ -1,0 +1,42 @@
+# ABR (Astra byte reduction)
+
+## Critérios de aceite
+
+A referência é o commit a5bd6b2. Fixar dispositivo, SO, idioma, conta de teste, versão do corpus, conectividade, estado inicial e duração de cada cenário. Alternar a ordem das versões a cada repetição. Executar no mínimo três pares por cenário em cada plataforma. Registrar erros e repetir o par se houver falha ou divergência funcional.
+
+Somar bytes recebidos e enviados em cada execução. Comparar a soma das medianas por cenário entre versões. A meta é uma redução de pelo menos 40% em cada plataforma. Publicar em separado uso recorrente, primeira utilização e downloads opcionais. Não incluir bootstrap do CI, downloads do laboratório ou tráfego de terceiros no total do app. A economia de um modelo opcional não demonstra a redução global.
+
+## Roteiro
+
+| Cenário | Procedimento por versão | Verificação |
+|---|---|---|
+| Primeira utilização | Perfil novo, abrir e transcrever o mesmo minuto em português. Contar todos os downloads necessários | Transcrição salva e reaberta, sem resumo obrigatório |
+| Recorrente | Biblioteca com 100 conversas, 5 minutos ociosa, pesquisar, abrir dez itens e editar notas | Mesma biblioteca, sem reenvio indevido |
+| Gravação | 10 minutos, pausa e retomada, bloquear rede durante a fala, ouvir o texto depois | Nenhum áudio enviado para reconhecimento, texto final persistido |
+| Calendar e OAuth | Conta de teste com 8 eventos, repetir com duas páginas e token expirado | Mesmos IDs, participantes, notas e paginação. Uma renovação |
+| Equipes | Criar, editar e excluir 10 conversas, repetir sem alterações, expirar marcador e provocar conflito | Comparar textos e exclusões em dois clientes, inclusive registros legados |
+| MCP e resumo | Importar a mesma reunião e solicitar o mesmo resumo em ambas as versões | Mesmas operações concluídas, sem misturar com modo offline |
+| Modelos opcionais | Instalar cada variante, interromper a 50%, retomar, reabrir e remover | SHA-256 correto, sem download em cache válido, recuperação de arquivo corrompido |
+
+## Coleta
+
+No macOS, executar para cada par com o PID do processo em execução. Iniciar as ações após o aviso do coletor. Para início a frio, usar uma captura que inclua o lançamento. Manter apenas dados agregados, sem conteúdo, URLs ou credenciais.
+
+```sh
+python3 Scripts/abr.py medir base.json biblioteca "$PID_BASE" 300
+python3 Scripts/abr.py medir proposta.json biblioteca "$PID_PROPOSTA" 300
+python3 Scripts/abr.py comparar base.json proposta.json
+python3 -m unittest Scripts.tests.test_abr
+```
+
+O coletor usa contadores cumulativos de nettop por PID. Ele rejeita PID ausente, contadores decrescentes e séries incompatíveis. Para a validação global, cruzar com captura de rede isolada e Instruments no Mac e no iPhone. Incluir tráfego delegado a serviços do sistema como CloudKit, sem somar novamente os bytes já medidos. Se não for possível atribuir o tráfego, declarar a cobertura parcial. Não substituir uma captura ausente por zero.
+
+## Fala
+
+Medir WER microagregada com a mesma normalização do papagaio-eval, somando inserções, remoções e substituições e dividindo pelo total de palavras de referência. Comparar cada tamanho com Turbo no mesmo corpus em português. Repetir com reuniões, sotaques, ruído e termos técnicos. Registrar memória de pico, tamanho e velocidade. Não inferir qualidade pelo tamanho.
+
+Para atraso, reproduzir áudio em tempo real com marcas de fim de palavra e registrar o primeiro quadro em que cada palavra correta aparece, inclusive após pausa e reinício. Relatar p50, p95, máximo, palavras omitidas e revisões. Exigir máximo de 2 s, sem excluir omissões da análise de qualidade. Separar primeira fala e estado aquecido. Velocidade de processamento em lote não mede esse atraso.
+
+## Evidência parcial
+
+Em uma agenda sintética de oito eventos, URL e JSON sem compressão somaram 4.905 bytes antes e 2.090 depois. O teste preserva os dados importados. A conta exclui cabeçalhos, TLS e compressão. Falta captura global pareada.

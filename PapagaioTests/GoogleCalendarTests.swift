@@ -157,6 +157,77 @@ func falhaDePersistenciaFazRollbackDaMidia() async throws {
 
 @Suite("Transporte do Google Calendar")
 struct TransporteGoogleCalendarTests {
+    private static let campos = "id,summary,description,start(date,dateTime),attendees(email,displayName,self,organizer,responseStatus)"
+
+    @Test("Detalhes pedem gzip e apenas os campos importados, inclusive em eventos de dia inteiro")
+    func detalhesCompactos() async throws {
+        let evento = """
+        {"id":"um","summary":"Planejamento","description":"Pauta","start":{"date":"2026-08-27"},
+         "attendees":[{"email":"bia@example.com","displayName":"Bia","organizer":true,"self":true,"responseStatus":"accepted"}]}
+        """
+        let transporte = TransporteCalendarFake(respostas: [evento, evento])
+        let fonte = FonteGoogleCalendarAPI(
+            transportar: { pedido in
+                #expect(pedido.value(forHTTPHeaderField: "Accept-Encoding") == "gzip")
+                #expect(pedido.value(forHTTPHeaderField: "User-Agent")?.contains("gzip") == true)
+                return try await transporte.enviar(pedido)
+            },
+            obterToken: { _ in "token-fake" }
+        )
+        let reuniao = try await fonte.obterReuniao(id: "um", incluirTranscricao: false)
+        let detalhe = try #require(try await fonte.obterEventoDetalhado(id: "um"))
+        #expect(reuniao.notas == "Pauta")
+        #expect(reuniao.data == ReuniaoExterna.parseDate("2026-08-27"))
+        #expect(reuniao.participantes == [ParticipanteDaReuniao(
+            nome: "Bia", email: "bia@example.com", isSelf: true, isOrganizer: true, responseStatus: "accepted"
+        )])
+        #expect(detalhe.participantes == reuniao.participantes)
+        for url in await transporte.urlsRecebidas() {
+            let itens = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(itens.contains(URLQueryItem(name: "fields", value: Self.campos)))
+            #expect(itens.contains(URLQueryItem(name: "prettyPrint", value: "false")))
+        }
+    }
+
+    @Test("ABR mede URL e JSON sem compressão de uma agenda sintética com oito eventos")
+    func orcamentoDeBytesCalendar() async throws {
+        let agora = try #require(ReuniaoExterna.parseDateTime("2026-08-27T12:00:00Z"))
+        let eventos = (0..<8).map { indice in
+            """
+            {"id":"evento\(indice)","eventType":"default","summary":"Reunião \(indice)","description":"Revisão da pauta semanal","start":{"dateTime":"2026-08-27T\(12 + indice):00:00Z"},"attendees":[{"email":"bia@example.com","responseStatus":"accepted"}]}
+            """
+        }
+        let completos = eventos.enumerated().map { indice, evento in
+            """
+            \(evento.dropLast()),"kind":"calendar#event","status":"confirmed","htmlLink":"https://www.google.com/calendar/event?eid=evento\(indice)","created":"2026-08-20T12:00:00Z","updated":"2026-08-22T12:00:00Z","creator":{"email":"ana@example.com"},"organizer":{"email":"ana@example.com"},"end":{"dateTime":"2026-08-27T\(13 + indice):00:00Z"},"iCalUID":"evento\(indice)@google.com","sequence":0,"reminders":{"useDefault":true}}
+            """
+        }
+        let antes = #"{"items":[\#(completos.joined(separator: ","))]}"#
+        let depois = #"{"items":[\#(eventos.joined(separator: ","))]}"#
+        let transporte = TransporteCalendarFake(respostas: [antes, depois])
+        let fonte = FonteGoogleCalendarAPI(
+            agora: { agora },
+            transportar: { pedido in try await transporte.enviar(pedido) },
+            obterToken: { _ in "token-fake" }
+        )
+        let original = try await fonte.listarEventos()
+        let compacto = try await fonte.listarEventos()
+        #expect(original.count == 8)
+        #expect(original == compacto)
+        let urls = await transporte.urlsRecebidas()
+        let atual = try #require(urls.last)
+        var anterior = try #require(URLComponents(url: atual, resolvingAgainstBaseURL: false))
+        anterior.queryItems?.removeAll { ["fields", "prettyPrint", "eventTypes"].contains($0.name) }
+        anterior.queryItems?.append(URLQueryItem(name: "maxResults", value: "250"))
+        anterior.queryItems?.append(URLQueryItem(name: "showDeleted", value: "false"))
+        let urlAnterior = try #require(anterior.url)
+        // Proxy determinístico. Não inclui cabeçalhos, TLS nem a economia de gzip.
+        let totalAntes = urlAnterior.absoluteString.utf8.count + antes.utf8.count
+        let totalDepois = atual.absoluteString.utf8.count + depois.utf8.count
+        print("ABR Calendar URL + JSON (bytes) \(totalAntes) → \(totalDepois)")
+        #expect(totalDepois * 100 <= totalAntes * 60)
+    }
+
     @Test("Lista todas as páginas dentro da mesma janela de 24 horas")
     func paginacao() async throws {
         let agora = try #require(ReuniaoExterna.parseDateTime("2026-08-27T12:00:00Z"))
@@ -178,7 +249,13 @@ struct TransporteGoogleCalendarTests {
         let urls = await transporte.urlsRecebidas()
 
         #expect(eventos.map(\.id) == ["um", "dois"])
-        #expect(urls.count == 2)
+        try #require(urls.count == 2)
+        for url in urls {
+            let itens = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(itens.contains(URLQueryItem(name: "eventTypes", value: "default")))
+            #expect(itens.contains(URLQueryItem(name: "fields", value: "nextPageToken,items(eventType,\(Self.campos))")))
+            #expect(itens.contains(URLQueryItem(name: "prettyPrint", value: "false")))
+        }
         #expect(URLComponents(url: urls[0], resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "pageToken" }) == nil)
         #expect(URLComponents(url: urls[1], resolvingAgainstBaseURL: false)?

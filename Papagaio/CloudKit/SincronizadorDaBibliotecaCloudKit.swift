@@ -215,9 +215,9 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
             moreComing: Bool
         )
         do {
-            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: token)
+            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: token, desiredKeys: [Campo.conteudo, Campo.dados])
         } catch let erro as CKError where erro.code == .changeTokenExpired && token != nil {
-            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: nil)
+            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: nil, desiredKeys: [Campo.conteudo, Campo.dados])
         }
 
         // A falha de um registro (ou de um anexo que não pôde ser lido) é
@@ -271,7 +271,11 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
         no banco: CKDatabase
     ) async throws -> CKRecord {
         do {
-            return try await banco.record(for: id)
+            // Para substituir o conteúdo basta a versão do registro (change tag).
+            // Não baixe o CKAsset antigo antes de enviar a nova transcrição.
+            let resultados = try await banco.records(for: [id], desiredKeys: [])
+            guard let resultado = resultados[id] else { throw CKError(.internalError) }
+            return try resultado.get()
         } catch let erro as CKError where erro.code == .unknownItem {
             return CKRecord(recordType: Self.tipoDeRegistro, recordID: id)
         }
