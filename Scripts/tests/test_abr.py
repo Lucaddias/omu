@@ -12,8 +12,14 @@ class ABR(unittest.TestCase):
         def dados(tx):
             return {"frio": [dict(rx=rx, tx=tx, segundos=60) for rx in (10, 500, 10)],
                     "quente": [dict(rx=10, tx=0, segundos=30)] * 3}
-        self.assertTrue(comparar(dados(80), dados(40))["atingiu"])
-        self.assertFalse(comparar(dados(80), dados(41))["atingiu"])
+        for tx, minimo, adicional in [(21, False, False), (20, True, False),
+                                     (1, True, False), (0, True, True)]:
+            with self.subTest(tx=tx):
+                resultado = comparar(dados(180), dados(tx))
+                self.assertEqual(resultado["base"], 200)
+                self.assertEqual(resultado["proposta"], 20 + tx)
+                self.assertEqual(resultado["atingiu_80"], minimo)
+                self.assertEqual(resultado["atingiu_90"], adicional)
 
     def test_rejeita_incomparaveis(self):
         base = {"a": [dict(rx=0, tx=0, segundos=30)] * 3}

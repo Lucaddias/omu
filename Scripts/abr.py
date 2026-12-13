@@ -55,7 +55,10 @@ def comparar(base, nova):
     if not totais[0]:
         raise ValueError("Base sem tráfego")
     return dict(base=totais[0], proposta=totais[1],
-                reducao=1 - totais[1] / totais[0], atingiu=5 * totais[1] <= 3 * totais[0])
+                reducao=1 - totais[1] / totais[0],
+                meta_minima=0.80, objetivo_adicional=0.90,
+                atingiu_80=5 * totais[1] <= totais[0],
+                atingiu_90=10 * totais[1] <= totais[0])
 
 
 if __name__ == "__main__":
@@ -78,4 +81,4 @@ if __name__ == "__main__":
     else:
         resultado = comparar(*(json.loads(p.read_text()) for p in args.arquivos))
         print(json.dumps(resultado))
-        raise SystemExit(0 if resultado["atingiu"] else 1)
+        raise SystemExit(0 if resultado["atingiu_80"] else 1)
