@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'abr/**']
   push:
     branches: [main]
 
@@ -18,7 +18,7 @@ jobs:
         run: gem install --user-install xcodeproj
 
       - name: unittest
-        run: python3 -m unittest Scripts/tests/test_scripts.py
+        run: python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr
 
   test-papagaio-core:
     name: Testes do PapagaioCore (SPM)

@@ -201,9 +201,9 @@ xcodebuild build \
 ```
 
 O GitHub Actions configura o bootstrap, os testes dos scripts
-(`python3 -m unittest Scripts/tests/test_scripts.py`), os testes do
+(`python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr`), os testes do
 `PapagaioCore`, os testes do app com `PAPAGAIO_TEST_MODE=1` e o build para pull
-requests direcionados a `main`. No modo de teste, o lançamento usa um host vazio; os testes continuam
+requests direcionados a `main` ou a uma branch `abr/**`. No modo de teste, o lançamento usa um host vazio; os testes continuam
 responsáveis por injetar armazenamento temporário e serviços falsos.
 
 ## Limites conhecidos
