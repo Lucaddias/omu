@@ -376,8 +376,20 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     /// Emula a5bd6b2, que buscava o registro com `record(for:)` antes de
     /// salvar e recebia o anexo anterior junto.
     var baixarAnexoAntesDeSalvar = false
-    /// Último conteúdo de cada registro na zona simulada.
-    private var zona: [String: Data] = [:]
+    /// Último conteúdo de cada registro na zona simulada, com a etiqueta
+    /// (`recordChangeTag`) que o servidor atribuiu a essa versão.
+    private var zona: [ChaveDeRegistroCloudKit: (etiqueta: String, dados: Data)] = [:]
+    private var proximaEtiqueta = 0
+    /// Mesmo registro de provas do transporte real.
+    private var versoes = VersoesComprovadasCloudKit()
+    /// Primeiras leituras sem conteúdo e segundas leituras com conteúdo.
+    private(set) var leiturasSemConteudo = 0
+    private(set) var leiturasDeConteudo = 0
+    /// Entre a primeira e a segunda leitura: registros apagados, regravados
+    /// por outro dispositivo ou com falha individual.
+    var apagarEntreLeituras: Set<String> = []
+    var regravarEntreLeituras: [String: Data] = [:]
+    var falharNaSegundaLeitura: Set<String> = []
 
     init(
         paginas: [[Data]],
@@ -398,13 +410,48 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         indiceDaPagina = 0
     }
 
+    private func chave(_ nome: String, _ equipe: EquipeDisponivel) -> ChaveDeRegistroCloudKit {
+        ChaveDeRegistroCloudKit(
+            banco: equipe.bancoCloudKit ?? "",
+            dono: equipe.donoDaZonaCloudKit ?? "",
+            zona: equipe.zonaCloudKit ?? "",
+            registro: nome
+        )
+    }
+
+    private func novaEtiqueta() -> String {
+        proximaEtiqueta += 1
+        return "etiqueta-\(proximaEtiqueta)"
+    }
+
+    /// Grava uma versão na zona simulada. Conteúdo idêntico ao último mantém
+    /// a etiqueta; qualquer outro (outro dispositivo) recebe uma nova.
+    @discardableResult
+    private func gravarNaZona(_ dados: Data, _ equipe: EquipeDisponivel) -> (ChaveDeRegistroCloudKit, String)? {
+        guard let payload = try? PayloadDeConversaCloudKit.decodificar(dados) else { return nil }
+        let chave = chave(payload.arquivo.id.rawValue.uuidString, equipe)
+        if let atual = zona[chave], atual.dados == dados { return (chave, atual.etiqueta) }
+        let etiqueta = novaEtiqueta()
+        zona[chave] = (etiqueta, dados)
+        return (chave, etiqueta)
+    }
+
+    func gravarDeOutroDispositivo(_ dados: Data, equipe: EquipeDisponivel) {
+        guard let payload = try? PayloadDeConversaCloudKit.decodificar(dados) else { return }
+        zona[chave(payload.arquivo.id.rawValue.uuidString, equipe)] = (novaEtiqueta(), dados)
+    }
+
     func salvar(_ dados: Data, id: String, equipe: EquipeDisponivel) throws {
+        let chave = chave(id, equipe)
+        versoes.esquecer(chave)
         if falharAoSalvar { throw FalhaCloudKitFake() }
         tamanhosEnviados.append(dados.count)
         enviados.append(dados)
         arquivoSalvo = dados
-        if baixarAnexoAntesDeSalvar, let anterior = zona[id] { bytesBaixados += anterior.count }
-        zona[id] = dados
+        if baixarAnexoAntesDeSalvar, let anterior = zona[chave] { bytesBaixados += anterior.dados.count }
+        let etiqueta = novaEtiqueta()
+        zona[chave] = (etiqueta, dados)
+        versoes.registrar(chave, etiqueta: etiqueta, revisao: VersoesComprovadasCloudKit.revisaoDoPayload(dados))
     }
 
     func alteracoes(
@@ -423,10 +470,11 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         let ultima = indiceDaPagina == paginas.count
         bytesBaixados += paginas[atual].map(\.count).reduce(0, +)
         for dados in paginas[atual] {
-            if let payload = try? PayloadDeConversaCloudKit.decodificar(dados) {
-                zona[payload.arquivo.id.rawValue.uuidString] = dados
+            if let (chave, etiqueta) = gravarNaZona(dados, equipe) {
+                versoes.registrar(chave, etiqueta: etiqueta, revisao: VersoesComprovadasCloudKit.revisaoDoPayload(dados))
             }
         }
+        if ultima { for nome in removidos { versoes.esquecer(chave(nome, equipe)) } }
         return AlteracoesDeConversasCloudKit(
             registros: paginas[atual],
             removidos: ultima ? removidos : [],
@@ -435,35 +483,79 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         )
     }
 
-    /// O campo `atualizadoEm` do registro é lido sem o conteúdo, truncado em
-    /// milissegundos como uma data guardada no servidor.
+    /// Segue o transporte real: só com versão comprovada na zona a primeira
+    /// leitura vem sem conteúdo. O campo `atualizadoEm` chega truncado em
+    /// milissegundos, como uma data guardada no servidor.
     func alteracoes(
         da equipe: EquipeDisponivel,
         desde marcador: Data?,
         pular: @escaping @Sendable (String, Date) -> Bool
     ) throws -> AlteracoesDeConversasCloudKit {
-        guard !ignorarRevisoesConhecidas, !falharAoPaginar, indiceDaPagina < paginas.count else {
+        guard !ignorarRevisoesConhecidas, !falharAoPaginar, indiceDaPagina < paginas.count,
+              versoes.temAlguma(banco: equipe.bancoCloudKit ?? "", dono: equipe.donoDaZonaCloudKit ?? "",
+                                zona: equipe.zonaCloudKit ?? "") else {
             return try alteracoes(da: equipe, desde: marcador)
         }
-        let pagina = paginas[indiceDaPagina]
-        var baixar: [Data] = []
+        marcadoresRecebidos.append(marcador)
+        leiturasSemConteudo += 1
+        let atual = indiceDaPagina
+        indiceDaPagina += 1
+        let ultima = indiceDaPagina == paginas.count
+        var registros: [Data] = []
         var pulados: [String] = []
-        for dados in pagina {
-            if let payload = try? PayloadDeConversaCloudKit.decodificar(dados) {
-                let ms = (payload.atualizadoEm.timeIntervalSinceReferenceDate * 1000).rounded(.down)
-                let nome = payload.arquivo.id.rawValue.uuidString
-                if pular(nome, Date(timeIntervalSinceReferenceDate: ms / 1000)) {
-                    pulados.append(nome)
-                    continue
-                }
+        var pendentes: [(ChaveDeRegistroCloudKit, Data)] = []
+        for dados in paginas[atual] {
+            guard let payload = try? PayloadDeConversaCloudKit.decodificar(dados),
+                  let (chave, etiqueta) = gravarNaZona(dados, equipe) else { continue }
+            let ms = (payload.atualizadoEm.timeIntervalSinceReferenceDate * 1000).rounded(.down)
+            if let revisao = versoes.revisao(
+                de: chave, etiqueta: etiqueta,
+                dataDoRegistro: Date(timeIntervalSinceReferenceDate: ms / 1000)
+            ), pular(chave.registro, revisao) {
+                pulados.append(chave.registro)
+            } else {
+                pendentes.append((chave, dados))
             }
-            baixar.append(dados)
         }
-        paginas[indiceDaPagina] = baixar
+        var ignorados = 0
+        if !pendentes.isEmpty { leiturasDeConteudo += 1 }
+        for (chave, _) in pendentes {
+            if apagarEntreLeituras.contains(chave.registro) {
+                zona[chave] = nil
+                versoes.esquecer(chave)
+                continue
+            }
+            if falharNaSegundaLeitura.contains(chave.registro) {
+                versoes.esquecer(chave)
+                ignorados += 1
+                continue
+            }
+            if let nova = regravarEntreLeituras[chave.registro] { gravarDeOutroDispositivo(nova, equipe: equipe) }
+            guard let (etiqueta, dados) = zona[chave] else { continue }
+            bytesBaixados += dados.count
+            registros.append(dados)
+            versoes.registrar(chave, etiqueta: etiqueta, revisao: VersoesComprovadasCloudKit.revisaoDoPayload(dados))
+        }
+        if ultima { for nome in removidos { versoes.esquecer(chave(nome, equipe)) } }
         puladosNasBaixas += pulados
-        var resultado = try alteracoes(da: equipe, desde: marcador)
-        resultado.pulados = pulados
-        return resultado
+        return AlteracoesDeConversasCloudKit(
+            registros: registros,
+            removidos: ultima ? removidos : [],
+            marcador: Data("pagina-\(indiceDaPagina)".utf8),
+            haMais: !ultima,
+            ignorados: ignorados,
+            pulados: pulados
+        )
+    }
+
+    func definirEntreLeituras(
+        apagar: Set<String> = [],
+        regravar: [String: Data] = [:],
+        falhar: Set<String> = []
+    ) {
+        apagarEntreLeituras = apagar
+        regravarEntreLeituras = regravar
+        falharNaSegundaLeitura = falhar
     }
 
     func emularReferencia(_ valor: Bool) {
@@ -953,7 +1045,7 @@ func agruparEdicoesDaMesmaConversa() async throws {
 /// - referência (a5bd6b2): JSON, cada revisão enviada antes da edição seguinte,
 ///   `record(for:)` com o anexo anterior antes de cada envio, e o registro
 ///   inteiro nas baixas, inclusive o eco do próprio envio;
-/// - produção: JSON compatível, revisões agrupadas, eco reconhecido pela data;
+/// - produção: JSON compatível, revisões agrupadas, eco reconhecido pela etiqueta e pela revisão;
 /// - laboratório: como a produção, com o conteúdo `OMZ1`, que clientes
 ///   anteriores não leem. Não é o padrão do app.
 /// Todas usam a fila persistente real e terminam com uma consulta periódica.
@@ -1069,23 +1161,143 @@ func ecoReconhecidoPelaRevisao() async throws {
     let revisao = Date(timeIntervalSinceReferenceDate: 800_000_000.123_456_7)
     let meu = Arquivo(titulo: "Meu", pastaRelativa: "", espaco: espaco)
     let alheio = Arquivo(titulo: "Alheio", pastaRelativa: "", espaco: espaco)
-    let dadosMeu = try PayloadDeConversaCloudKit(arquivo: meu, atualizadoEm: revisao).codificar()
     let dadosAlheio = try PayloadDeConversaCloudKit(arquivo: alheio, atualizadoEm: revisao).codificar()
-    let transporte = TransporteDeConversasFake(paginas: [[dadosMeu, dadosAlheio]], removidos: [meu.id.rawValue.uuidString])
-    let baixado = try await SincronizadorDaBibliotecaCloudKit(transporte: transporte)
-        .baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: [meu.id: [revisao]])
+    let transporte = TransporteDeConversasFake(paginas: [])
+    let sincronizador = SincronizadorDaBibliotecaCloudKit(transporte: transporte)
+    try await sincronizador.enviar(meu, para: equipe, revisao: revisao)
+    let dadosMeu = try #require(await transporte.ultimoArquivoSalvo())
+    await transporte.preparar(paginas: [[dadosMeu, dadosAlheio]], removidos: [meu.id.rawValue.uuidString])
+    let baixado = try await sincronizador
+        .baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: [meu.id: [revisao], alheio.id: [revisao]])
     #expect(baixado.conversas.map(\.arquivo.titulo) == ["Alheio"])
     #expect(await transporte.bytesBaixados == dadosAlheio.count)
     #expect(await transporte.puladosNasBaixas == [meu.id.rawValue.uuidString])
+    #expect(await transporte.leiturasSemConteudo == 1)
+    #expect(await transporte.leiturasDeConteudo == 1)
     // Alterado e removido no mesmo lote: o registro pulado continua ativo.
     #expect(baixado.removidas.isEmpty)
     #expect(baixado.marcador == Data("pagina-1".utf8))
 
-    // Revisão diferente por mais de 1 ms é baixada.
-    let outra = TransporteDeConversasFake(paginas: [[dadosMeu]])
-    let completo = try await SincronizadorDaBibliotecaCloudKit(transporte: outra)
-        .baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: [meu.id: [revisao.addingTimeInterval(0.002)]])
+    // Mesma versão, revisão que a biblioteca não tem: baixa.
+    await transporte.preparar(paginas: [[dadosMeu]])
+    let completo = try await sincronizador
+        .baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: [meu.id: [revisao.addingTimeInterval(0.0004)]])
     #expect(completo.conversas.map(\.arquivo.titulo) == ["Meu"])
+}
+
+@Test("Escrita de outro dispositivo com a mesma revisão não passa por eco")
+func escritaConcorrenteNaoEhEco() async throws {
+    let espaco = EspacoID()
+    let equipe = equipeCloudKitDeTeste(espaco: espaco)
+    let revisao = Date(timeIntervalSinceReferenceDate: 800_000_000.123_456_7)
+    let meu = Arquivo(titulo: "Meu", pastaRelativa: "", espaco: espaco)
+    // A revisão é o relógio de cada dispositivo. As duas datas abaixo caíam
+    // na tolerância de 1 ms do filtro anterior, que pulava o conteúdo e
+    // avançava o marcador: a edição do colega nunca chegava.
+    for desvio in [0, 0.0004] {
+        let transporte = TransporteDeConversasFake(paginas: [])
+        let sincronizador = SincronizadorDaBibliotecaCloudKit(transporte: transporte)
+        try await sincronizador.enviar(meu, para: equipe, revisao: revisao)
+        var deOutro = meu
+        deOutro.titulo = "Do colega"
+        let dadosOutro = try PayloadDeConversaCloudKit(
+            arquivo: deOutro, atualizadoEm: revisao.addingTimeInterval(desvio)
+        ).codificar()
+        await transporte.preparar(paginas: [[dadosOutro]])
+        let baixado = try await sincronizador.baixarAlteracoes(
+            da: equipe, desde: Data("antes".utf8), revisoesConhecidas: [meu.id: [revisao]]
+        )
+        #expect(baixado.conversas.map(\.arquivo.titulo) == ["Do colega"])
+        #expect(await transporte.puladosNasBaixas.isEmpty)
+        #expect(baixado.marcador == Data("pagina-1".utf8))
+    }
+
+    // Mesmo nome de registro em outra zona: a prova não vale lá.
+    var outraEquipe = equipeCloudKitDeTeste(espaco: espaco)
+    outraEquipe.zonaCloudKit = "equipe.outra"
+    let transporte = TransporteDeConversasFake(paginas: [])
+    let sincronizador = SincronizadorDaBibliotecaCloudKit(transporte: transporte)
+    try await sincronizador.enviar(meu, para: equipe, revisao: revisao)
+    let dadosMeu = try #require(await transporte.ultimoArquivoSalvo())
+    await transporte.preparar(paginas: [[dadosMeu]])
+    let outraZona = try await sincronizador.baixarAlteracoes(
+        da: outraEquipe, desde: nil, revisoesConhecidas: [meu.id: [revisao]]
+    )
+    #expect(outraZona.conversas.count == 1)
+    #expect(await transporte.leiturasSemConteudo == 0)
+}
+
+@Test("Segunda leitura: exclusão, nova versão e falha parcial entre as leituras")
+func segundaLeituraDoConteudo() async throws {
+    let espaco = EspacoID()
+    let equipe = equipeCloudKitDeTeste(espaco: espaco)
+    let revisao = Date(timeIntervalSinceReferenceDate: 800_000_000.5)
+    let meu = Arquivo(titulo: "Meu", pastaRelativa: "", espaco: espaco)
+    let alheio = Arquivo(titulo: "Alheio", pastaRelativa: "", espaco: espaco)
+    let nomeAlheio = alheio.id.rawValue.uuidString
+    let dadosAlheio = try PayloadDeConversaCloudKit(arquivo: alheio, atualizadoEm: revisao).codificar()
+    var alheioNovo = alheio
+    alheioNovo.titulo = "Alheio 2"
+    let revisaoNova = revisao.addingTimeInterval(1)
+    let dadosAlheioNovo = try PayloadDeConversaCloudKit(arquivo: alheioNovo, atualizadoEm: revisaoNova).codificar()
+
+    func preparado() async throws -> (TransporteDeConversasFake, SincronizadorDaBibliotecaCloudKit, Data) {
+        let transporte = TransporteDeConversasFake(paginas: [])
+        let sincronizador = SincronizadorDaBibliotecaCloudKit(transporte: transporte)
+        try await sincronizador.enviar(meu, para: equipe, revisao: revisao)
+        let dadosMeu = try #require(await transporte.ultimoArquivoSalvo())
+        await transporte.preparar(paginas: [[dadosMeu, dadosAlheio]])
+        return (transporte, sincronizador, dadosMeu)
+    }
+    let conhecidas: [ArquivoID: Set<Date>] = [meu.id: [revisao]]
+
+    // Apagado entre as leituras: não conta como ilegível, o marcador avança
+    // e a remoção, posterior a ele, chega na baixa seguinte.
+    do {
+        let (transporte, sincronizador, _) = try await preparado()
+        await transporte.definirEntreLeituras(apagar: [nomeAlheio])
+        let baixado = try await sincronizador.baixarAlteracoes(da: equipe, desde: Data("antes".utf8), revisoesConhecidas: conhecidas)
+        #expect(baixado.conversas.isEmpty)
+        #expect(baixado.marcador == Data("pagina-1".utf8))
+        #expect(await sincronizador.ignoradasNoUltimoDownload == 0)
+        await transporte.preparar(paginas: [], removidos: [nomeAlheio])
+        let seguinte = try await sincronizador.baixarAlteracoes(da: equipe, desde: baixado.marcador, revisoesConhecidas: conhecidas)
+        #expect(seguinte.removidas == [alheio.id])
+    }
+
+    // Regravado entre as leituras: segue a versão nova; quando ela volta na
+    // baixa seguinte e já foi aplicada, a etiqueta lida a comprova.
+    do {
+        let (transporte, sincronizador, _) = try await preparado()
+        await transporte.definirEntreLeituras(regravar: [nomeAlheio: dadosAlheioNovo])
+        let baixado = try await sincronizador.baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: conhecidas)
+        #expect(baixado.conversas.map(\.arquivo.titulo) == ["Alheio 2"])
+        await transporte.definirEntreLeituras()
+        await transporte.preparar(paginas: [[dadosAlheioNovo]])
+        let seguinte = try await sincronizador.baixarAlteracoes(
+            da: equipe, desde: baixado.marcador, revisoesConhecidas: [alheio.id: [revisaoNova]]
+        )
+        #expect(seguinte.conversas.isEmpty)
+        #expect(await transporte.puladosNasBaixas.contains(nomeAlheio))
+    }
+
+    // Falha de um registro na segunda leitura: o marcador fica onde estava.
+    do {
+        let (transporte, sincronizador, _) = try await preparado()
+        await transporte.definirEntreLeituras(falhar: [nomeAlheio])
+        let baixado = try await sincronizador.baixarAlteracoes(da: equipe, desde: Data("antes".utf8), revisoesConhecidas: conhecidas)
+        #expect(baixado.conversas.isEmpty)
+        #expect(baixado.marcador == Data("antes".utf8))
+        #expect(await sincronizador.ignoradasNoUltimoDownload == 1)
+    }
+
+    // Sem versão comprovada nesta zona (app reiniciado, cliente anterior):
+    // uma leitura só, com conteúdo, como antes.
+    let semProva = TransporteDeConversasFake(paginas: [[dadosAlheio]])
+    let baixado = try await SincronizadorDaBibliotecaCloudKit(transporte: semProva)
+        .baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: [alheio.id: [revisao]])
+    #expect(baixado.conversas.count == 1)
+    #expect(await semProva.leiturasSemConteudo == 0)
 }
 
 @Test("OMZ1 respeita o limite, cai para JSON e rejeita conteúdo inconsistente")

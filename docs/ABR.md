@@ -183,9 +183,15 @@ Para usar `OMZ1` em produção seria preciso um registro de capacidades por part
 
 ### Eco do próprio envio
 
-Depois de um envio, a zona devolve o mesmo registro na consulta seguinte. A referência baixava o anexo inteiro e só então o descartava como eco. Agora, quando o cliente conhece revisões da conversa, a primeira leitura das alterações pede apenas o campo `atualizadoEm` do registro. São conhecidas as revisões entregues pela fila e as remotas já aplicadas a uma conversa local. O conteúdo só é pedido, em lotes de até 200 registros, para o que não corresponde a uma revisão conhecida com tolerância de 1 ms. Registros sem esse campo continuam sendo baixados. O formato gravado e a leitura por clientes anteriores não mudam. Sem revisões conhecidas, a consulta é a mesma de antes, sem a segunda requisição.
+Depois de um envio, a zona devolve o mesmo registro na consulta seguinte. A referência baixava o anexo inteiro e só então o descartava como eco.
 
-O teste `ecoReconhecidoPelaRevisao` trunca a data em milissegundos, como o campo do servidor, e verifica que só o conteúdo alheio é baixado. Verifica também que um registro pulado não é tratado como removido e que o marcador avança. A segunda requisição não foi medida contra o CloudKit real.
+Agora o transporte guarda, em memória, a `recordChangeTag` que o servidor devolve ao salvar ou ao entregar o conteúdo completo de um registro. A chave é o banco, o dono e o nome da zona e o nome do registro. Junto fica a revisão exata do payload. O conteúdo só deixa de ser baixado quando quatro condições valem ao mesmo tempo. A consulta de alterações devolve a mesma etiqueta. O campo `atualizadoEm` do registro difere menos de 1 ms da revisão guardada. A biblioteca conhece essa revisão exata, por ter enviado a revisão daqui ou aplicado a remota a uma conversa local. A zona tem pelo menos uma versão comprovada. Nesse caso a primeira leitura pede só a data e os campos de sistema, e o conteúdo do restante vem numa segunda leitura, em lotes de até 200. Sem versão comprovada na zona, por exemplo depois de reiniciar o app, a consulta é a de antes, numa única requisição. O formato gravado e a leitura por clientes anteriores não mudam, e nenhum campo novo foi criado no esquema.
+
+A versão anterior deste filtro (3a8864f) comparava apenas a data do registro com tolerância de 1 ms. A revisão é o relógio de cada dispositivo. Uma edição de outro Mac com data até 1 ms de uma revisão conhecida da mesma conversa era pulada, e o marcador avançava. A edição não voltava a aparecer até uma sincronização completa. O teste `escritaConcorrenteNaoEhEco` reproduz esse caso com desvio de 0 e de 0,4 ms. Ele falha quando a comparação de etiqueta é removida do código. Também verifica que a prova de uma zona não vale para outra.
+
+Entre a primeira e a segunda leitura, o teste `segundaLeituraDoConteudo` cobre três casos. Um registro apagado nesse intervalo não conta como ilegível. A remoção é posterior ao marcador da página e chega na baixa seguinte. Um registro regravado por outro dispositivo segue na versão nova, cuja etiqueta passa a ser a comprovada. Uma falha individual conta como ilegível e mantém o marcador anterior. O teste `ecoReconhecidoPelaRevisao` confirma que só o conteúdo alheio é baixado, que o registro pulado não é tratado como removido e que o marcador avança.
+
+Os filtros seguintes da biblioteca, `PoliticaDeConflitoCloudKit` e a revisão remota já aplicada, já existiam em a5bd6b2. Eles comparam a data completa do payload por igualdade exata, sem tolerância, e não foram alterados. A identidade pela etiqueta e o comportamento da segunda leitura não foram verificados contra o CloudKit real.
 
 ### Edições na equipe
 
@@ -194,8 +200,8 @@ O teste `simularTrafegoDeEdicoesABR` usa a mesma conversa de 60 s, com 12 trecho
 | Versão | Formato | Envio | Eco |
 |---|---|---|---|
 | Referência (a5bd6b2) | JSON | Cada revisão antes da edição seguinte, depois de `record(for:)` com o anexo anterior | Baixa o anexo inteiro |
-| Produção | JSON | Revisões agrupadas na fila, depois de `records(for:desiredKeys: [])` sem anexo | Reconhecido pela revisão, sem anexo |
-| Laboratório | `OMZ1` | Como a produção | Reconhecido pela revisão, sem anexo |
+| Produção | JSON | Revisões agrupadas na fila, depois de `records(for:desiredKeys: [])` sem anexo | Reconhecido pela etiqueta e pela revisão, sem anexo |
+| Laboratório | `OMZ1` | Como a produção | Reconhecido pela etiqueta e pela revisão, sem anexo |
 
 Em a5bd6b2, `salvar` buscava o registro com `banco.record(for:)`, sem `desiredKeys`, para obter a versão antes de substituir o anexo. Essa busca traz todos os campos, inclusive o `CKAsset` anterior. Desde ed0f979 a busca pede `desiredKeys: []`. O transporte simulado da referência soma o anexo anterior da zona a cada envio. A troca de busca é anterior a este PR e não altera o formato gravado.
 
@@ -233,6 +239,8 @@ Resultado com Xcode 27.2 no M5, três execuções, em bytes:
 | Recorrente com 3 edições, laboratório `OMZ1` | 127.971 | 17.260 | 86,5% |
 | Recorrente com 10 edições, laboratório `OMZ1` | 328.797 | 17.260 | 94,8% |
 
+Com a identidade pela etiqueta, as linhas de produção ficaram iguais às anteriores. As do laboratório variam algumas dezenas de bytes entre lotes, porque os IDs aleatórios mudam a compressão. Na repetição deste PR, as medianas foram 17.277, 17.282 e 17.281 bytes.
+
 O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. No padrão de produção, ele passa de 80% apenas com 10 edições agrupadas e não chega a 90%. Com 1 edição, a conversa recebida e o único envio somam 28.661 bytes de JSON que clientes anteriores precisam ler. Mesmo com Calendar e Granola em zero, a redução ficaria em 59,4%. O laboratório mostra o efeito da compressão, que depende de uma negociação de formato inexistente e não conta como resultado do app.
 
 ### Primeiro uso e downloads opcionais
@@ -246,6 +254,16 @@ Na referência o Whisper Turbo, com 574.041.195 bytes, era obrigatório para tra
 | Whisper Small Q5_1 | 190.085.487 |
 | Whisper Large v3 Turbo Q5_0 | 574.041.195 |
 | Qwen3.5 9B Q4_K_M, resumo local | 6.169.341.984 |
+
+### Como ler os números
+
+| Medida | O que é | Situação |
+|---|---|---|
+| Meta global | 80% de RX+TX, objetivo de 90%, por plataforma, com a matriz completa medida em tráfego real | Sem comprovação. Não há captura |
+| Primeiro uso com Apple já presente | Bytes de pesos do catálogo que o app baixa para transcrever, com o pt_BR já instalado no sistema | 574.041.195 para 0 pela contagem do catálogo. Não é captura e exclui o que o sistema baixa |
+| Recorrente com 1, 3 e 10 edições | Conteúdo JSON e anexos no transporte simulado, mais Calendar e Granola | 48,1%, 71,4% e 88,8% no padrão de produção |
+
+O primeiro uso não compensa o recorrente nem prova a meta global. No recorrente com uma edição restam a conversa recebida e um envio em JSON, que clientes anteriores precisam ler. Reduzir esses bytes exigiria outro formato no anexo, que depende de negociação de capacidades e de esquema novo, ou de enviar só a diferença, que também muda o esquema. Nenhum dos dois foi feito.
 
 ### Lacunas
 
