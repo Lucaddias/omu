@@ -45,6 +45,10 @@ jobs:
         env:
           PAPAGAIO_TEST_MODE: "1"
         run: |
+          set -o pipefail
+          xcodebuild -version
+          log="$RUNNER_TEMP/omu-test.log"
+          trap 'grep -E "error:|recorded an issue|fatal error|Stack dump" "$log" | tail -40 || true' ERR
           xcodebuild test \
             -project Loro.xcodeproj \
             -scheme Loro \
@@ -52,7 +56,7 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            -derivedDataPath /private/tmp/papagaio-ci-app-tests
+            -derivedDataPath /private/tmp/papagaio-ci-app-tests 2>&1 | tee "$log"
 
       - name: xcodebuild build
         run: |
