@@ -83,3 +83,50 @@ class MatrizGlobal(unittest.TestCase):
         base["macOS"]["gravacao"][0]["segundos"] = 20
         with self.assertRaises(ValueError):
             avaliar_global(base, nova)
+
+
+class SimulacaoLocal(unittest.TestCase):
+    LOG = """ABR Calendar URL + JSON (bytes) 4905 → 2090􁁙 Test "x" passed
+ABR Granola JSON ida e volta: 8364 → 5916
+ABR equipe edicoes=1 rxAntes=100 txAntes=100 rxDepois=20 txDepois=20
+ABR equipe edicoes=10 rxAntes=100 txAntes=1000 rxDepois=20 txDepois=21
+** TEST SUCCEEDED **
+"""
+
+    def modulo(self):
+        import importlib.util
+        from pathlib import Path
+        caminho = Path(__file__).resolve().parents[1] / "avaliacao" / "simulacao-local.py"
+        spec = importlib.util.spec_from_file_location("simulacao_local", caminho)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo
+
+    def test_consolida_medianas_e_separa_primeiro_uso(self):
+        sim = self.modulo()
+        resultado = sim.consolidar([sim.ler(self.LOG)] * 3)
+        self.assertFalse(resultado["trafego_real"])
+        self.assertEqual(resultado["cenarios"]["equipe_10_edicoes"], dict(base=1100, proposta=41, reducao=0.9627))
+        dez = resultado["recorrente"]["10_edicoes"]
+        self.assertEqual((dez["base"], dez["proposta"]), (4905 + 8364 + 1100, 2090 + 5916 + 41))
+        self.assertFalse(dez["atingiu_80"])
+        self.assertEqual(resultado["primeiro_uso"]["proposta"], 0)
+        self.assertIn("whisper_small", resultado["downloads_opcionais"])
+
+    def test_rejeita_log_incompleto_ou_falho(self):
+        sim = self.modulo()
+        for texto in (self.LOG.replace("** TEST SUCCEEDED **", "** TEST FAILED **"),
+                      self.LOG.replace("ABR Granola", "Outro"),
+                      self.LOG + "ABR Calendar URL + JSON (bytes) 1 → 1\n"):
+            with self.assertRaises(ValueError):
+                sim.ler(texto)
+        with self.assertRaises(ValueError):
+            sim.consolidar([sim.ler(self.LOG)] * 2)
+
+    def test_abr_recusa_simulacao_como_real(self):
+        sim = self.modulo()
+        resultado = sim.consolidar([sim.ler(self.LOG)] * 3)
+        with self.assertRaises(ValueError):
+            comparar(resultado, resultado)
+        with self.assertRaises(ValueError):
+            avaliar_global(resultado, resultado)

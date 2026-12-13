@@ -125,13 +125,27 @@ O gerador usa a voz Luciana para produzir 12 frases com palavras finais distinta
 | 2 | 12 de 12 | 496 ms | 945 ms |
 | 3 | 12 de 12 | 483 ms | 945 ms |
 
-As 36 observações tiveram mediana de 502 ms e p95 de 945 ms. O teste não cobre todas as palavras, captura física, desenho do quadro, pausa, sotaques ou ruído. O limite de dois segundos foi observado nesse recorte. A validação completa requer a medição ponta a ponta descrita acima.
+As 36 observações tiveram mediana de 502 ms e p95 de 945 ms. O teste não cobre todas as palavras, captura física, desenho do quadro, sotaques ou ruído. O limite de dois segundos foi observado nesse recorte. A validação completa requer a medição ponta a ponta descrita acima.
+
+#### Sessão longa com pausas
+
+A opção `--longa` acrescenta 24 frases (36 no total, cerca de 88 s de fala) e suspende a escrita do WAV por 3 s antes da 13ª frase e por 5 s antes da 25ª, como uma pausa da gravação. Durante a suspensão o relógio de referência para e as hipóteses são descartadas. Três execuções no mesmo M5, sem outra carga de CPU:
+
+| Execução | Palavras finais reconhecidas | Mediana inferior | Máximo | Após 3 s | Após 5 s |
+|---|---:|---:|---:|---:|---:|
+| 1 | 35 de 36 | 481 ms | 958 ms | 132 ms | 211 ms |
+| 2 | 35 de 36 | 483 ms | 977 ms | 95 ms | 234 ms |
+| 3 | 35 de 36 | 492 ms | 979 ms | 94 ms | 213 ms |
+
+As 105 marcas reconhecidas tiveram mediana de 483 ms, p95 de 942 ms e máximo de 979 ms. A palavra "pão" ("Ela saiu para comprar pão") não apareceu em nenhuma das três execuções, então o comando terminou com código 1. A omissão conta contra a qualidade e não entra nas latências. Nenhuma palavra reconhecida passou de dois segundos.
 
 ```sh
 python3 Scripts/avaliacao/previa-apple.py /tmp/abr-previa
+python3 Scripts/avaliacao/previa-apple.py --longa /tmp/abr-longa
 cd PapagaioCore
 swift run papagaio-eval run --apple pt_BR --somente transcricao --limite 100 --saida /tmp/abr-apple.json
 swift run papagaio-eval previa-apple /tmp/abr-previa
+swift run papagaio-eval previa-apple /tmp/abr-longa
 OMU_TESTAR_SPEECH=1 swift test --filter reconhecerFixtureComSpeechAnalyzer
 ```
 
@@ -142,6 +156,65 @@ O teste `agruparEdicoesDaMesmaConversa` cria uma conversa sem mídia, faz dez re
 Em três execuções do código de f565e45, a soma do tamanho dos JSONs entregues ao transporte foi 4.303, 4.301 e 4.276 bytes, com 13 envios em cada execução. Com agrupamento, a sequência foi 331, 331 e 331 bytes, com um envio por execução. A redução das medianas foi 92,3% neste cenário. Para reproduzir a comparação, registrar a soma de `transporte.tamanhosEnviados` no fim do teste em ambas as versões, mantendo o mesmo teste e substituindo as asserções de quantidade por registros na versão antiga.
 
 Essa medida cobre apenas o corpo enviado ao transporte simulado. Não mede os bytes recebidos, o protocolo CloudKit nem o tráfego global. As metas globais de 80% e 90% continuam sem comprovação.
+
+### Conteúdo compactado
+
+O conteúdo da conversa no `CKAsset` passou a ser JSON com chaves ordenadas compactado com LZFSE, precedido pela marca `OMZ1` e pelo tamanho original em UInt32 little-endian. Se a compressão não reduzir o tamanho, o JSON segue sem cabeçalho. A leitura aceita os dois formatos e os registros legados com `Arquivo`. Um tamanho declarado acima de 64 MiB ou diferente do resultado descompactado invalida o registro, que é ignorado como qualquer conteúdo ilegível. Versões anteriores do app não leem o formato novo. Numa equipe com versões mistas, a versão antiga ignora essas conversas e mantém o marcador, então baixa os registros novamente a cada atualização até ser atualizada.
+
+O teste `simularTrafegoDeEdicoesABR` compara as duas versões com a mesma conversa de 60 s, com 12 trechos e 132 palavras temporizadas. A referência baixa o JSON sem compressão e envia cada revisão antes da próxima edição, como em a5bd6b2. A proposta baixa o conteúdo compactado e agrupa as revisões na fila. Ambas usam SwiftData em memória, a fila persistente real e o transporte simulado. O teste confere o título final e os trechos transmitidos. Medianas de três execuções em bytes de payload:
+
+| Edições | Referência rx + tx | Proposta rx + tx | Redução |
+|---:|---:|---:|---:|
+| 1 | 28.661 | 9.213 | 67,9% |
+| 3 | 57.351 | 9.212 | 83,9% |
+| 10 | 157.766 | 9.209 | 94,2% |
+
+O tamanho compactado variou entre 4.581 e 4.648 bytes porque os identificadores da conversa são aleatórios em cada execução. Os números não incluem metadados do registro, protocolo, TLS nem eventual compressão do próprio CloudKit.
+
+## Simulação local consolidada
+
+`Scripts/avaliacao/simulacao-local.py` lê os logs de pelo menos três execuções dos testes do app, exige `TEST SUCCEEDED` e cada medida uma única vez por log, e calcula medianas. O resultado tem `tipo` igual a `simulacao_local` e `trafego_real` falso. `Scripts/abr.py comparar` e `global` recusam esse formato.
+
+```sh
+for i in 1 2 3; do
+  PAPAGAIO_TEST_MODE=1 xcodebuild -project Loro.xcodeproj -scheme Loro -destination platform=macOS test > /tmp/abr-sim-$i.log
+done
+python3 Scripts/avaliacao/simulacao-local.py --markdown /tmp/abr-sim-{1,2,3}.log
+```
+
+Resultado com Xcode 27.2 no M5, três execuções, em bytes:
+
+| Cenário | Referência | Proposta | Redução |
+|---|---:|---:|---:|
+| Calendar, URL + JSON de 8 eventos | 4.905 | 2.090 | 57,4% |
+| Granola, JSON de 20 reuniões | 8.364 | 5.916 | 29,3% |
+| Equipe, 1 edição | 28.661 | 9.213 | 67,9% |
+| Equipe, 3 edições | 57.351 | 9.212 | 83,9% |
+| Equipe, 10 edições | 157.766 | 9.209 | 94,2% |
+| Recorrente com 1 edição | 41.930 | 17.219 | 58,9% |
+| Recorrente com 3 edições | 70.620 | 17.218 | 75,6% |
+| Recorrente com 10 edições | 171.035 | 17.215 | 89,9% |
+
+O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. Ele só passa de 80% com 10 edições agrupadas, e não chega a 90% em nenhuma intensidade. A importação do Granola passa a ser a maior parcela da proposta e depende do formato do servidor MCP.
+
+### Primeiro uso e downloads opcionais
+
+Na referência o Whisper Turbo, com 574.041.195 bytes, era obrigatório para transcrever, mesmo no modo de resumo pela nuvem privada. Com o resumo local o Qwen somava mais 6.169.341.984 bytes. A proposta usa por padrão o reconhecimento da Apple e não baixa pesos quando o pt_BR já está instalado no sistema. Pela contagem do catálogo, o download do app no primeiro uso cai de 574.041.195 para 0 bytes. Essa redução vem de tamanhos declarados, não de captura. Ela não inclui cabeçalhos, chamadas de autenticação, recursos de idioma baixados pelo sistema, nem o tráfego da nuvem privada.
+
+| Download opcional | Bytes |
+|---|---:|
+| Whisper Tiny Q5_1 | 32.152.673 |
+| Whisper Base Q5_1 | 59.707.625 |
+| Whisper Small Q5_1 | 190.085.487 |
+| Whisper Large v3 Turbo Q5_0 | 574.041.195 |
+| Qwen3.5 9B Q4_K_M, resumo local | 6.169.341.984 |
+
+### Lacunas
+
+- Não houve captura de rede por processo nem de serviços do sistema (CloudKit, Speech, Private Cloud Compute).
+- Os payloads excluem cabeçalhos, TLS, OAuth e paginação real.
+- No iOS, este recorte cobre apenas o primeiro uso. Calendar, Granola e equipes não estão no código atual do app de iPhone.
+- As metas globais de 80% e 90% por plataforma continuam sem comprovação. Isso exige a matriz descrita em Validação global.
 
 ## Importação do Granola no Mac
 

@@ -31,6 +31,40 @@ struct PayloadDeConversaCloudKit: Codable, Sendable, Equatable {
         self.arquivo = arquivo
         self.midiaDisponivelNaOrigem = midiaDisponivelNaOrigem
     }
+
+    /// Cabeçalho do conteúdo compactado: marca, tamanho do JSON (UInt32 little-endian) e LZFSE.
+    /// Conteúdos sem a marca são o JSON antigo e continuam legíveis.
+    static let marcaCompactada = Data("OMZ1".utf8)
+    static let limiteDescompactado = 64 << 20
+
+    func codificar() throws -> Data {
+        // Chaves ordenadas tornam o tamanho compactado estável entre execuções.
+        let codificador = JSONEncoder()
+        codificador.outputFormatting = .sortedKeys
+        let json = try codificador.encode(self)
+        guard json.count <= Self.limiteDescompactado,
+              let compactado = try? (json as NSData).compressed(using: .lzfse) as Data else { return json }
+        var dados = Self.marcaCompactada
+        withUnsafeBytes(of: UInt32(json.count).littleEndian) { dados.append(contentsOf: $0) }
+        dados.append(compactado)
+        return dados.count < json.count ? dados : json
+    }
+
+    static func json(de dados: Data) throws -> Data {
+        guard dados.starts(with: marcaCompactada) else { return dados }
+        let cabecalho = marcaCompactada.count + 4
+        guard dados.count > cabecalho else { throw CocoaError(.fileReadCorruptFile) }
+        let tamanho = dados.dropFirst(marcaCompactada.count).prefix(4).enumerated()
+            .reduce(0) { $0 | Int($1.element) << ($1.offset * 8) }
+        guard tamanho > 0, tamanho <= limiteDescompactado,
+              let json = try? (Data(dados.dropFirst(cabecalho)) as NSData).decompressed(using: .lzfse) as Data,
+              json.count == tamanho else { throw CocoaError(.fileReadCorruptFile) }
+        return json
+    }
+
+    static func decodificar(_ dados: Data) throws -> Self {
+        try JSONDecoder().decode(Self.self, from: json(de: dados))
+    }
 }
 
 struct ConversaRecebidaCloudKit: Sendable, Equatable {
@@ -173,9 +207,9 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
         let zona = try await zonaDaEquipe(equipe, no: banco)
         let recordID = CKRecord.ID(recordName: id, zoneID: zona)
         let registro = try await registroExistente(ouNovo: recordID, no: banco)
-        let payload = try JSONDecoder().decode(PayloadDeConversaCloudKit.self, from: dados)
+        let payload = try PayloadDeConversaCloudKit.decodificar(dados)
         let temporario = FileManager.default.temporaryDirectory
-            .appendingPathComponent("papagaio-cloudkit-\(UUID().uuidString).json")
+            .appendingPathComponent("papagaio-cloudkit-\(UUID().uuidString)")
         try dados.write(to: temporario, options: .atomic)
         defer { try? FileManager.default.removeItem(at: temporario) }
 
@@ -347,13 +381,11 @@ actor SincronizadorDaBibliotecaCloudKit {
         revisao: Date = Date()
     ) async throws {
         let compartilhavel = PoliticaDeMidiaCloudKit.prepararParaEnvio(arquivo)
-        let dados = try JSONEncoder().encode(
-            PayloadDeConversaCloudKit(
-                arquivo: compartilhavel,
-                atualizadoEm: revisao,
-                midiaDisponivelNaOrigem: !arquivo.semAudio
-            )
-        )
+        let dados = try PayloadDeConversaCloudKit(
+            arquivo: compartilhavel,
+            atualizadoEm: revisao,
+            midiaDisponivelNaOrigem: !arquivo.semAudio
+        ).codificar()
         try await transporte.salvar(
             dados,
             id: arquivo.id.rawValue.uuidString,
@@ -434,6 +466,7 @@ actor SincronizadorDaBibliotecaCloudKit {
 
     private static func decodificar(_ dados: Data) throws -> ConversaRecebidaCloudKit {
         let decodificador = JSONDecoder()
+        let dados = try PayloadDeConversaCloudKit.json(de: dados)
         if let payload = try? decodificador.decode(PayloadDeConversaCloudKit.self, from: dados) {
             return ConversaRecebidaCloudKit(
                 arquivo: PoliticaDeMidiaCloudKit.prepararParaEnvio(payload.arquivo),

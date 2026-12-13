@@ -73,7 +73,7 @@ func mapeamentoCloudKitRespeitaEspaco() async throws {
     try await sincronizador.enviar(esperado, para: equipe)
     let enviado = try #require(await transporte.ultimoArquivoSalvo())
     let baixados = try await sincronizador.baixar(da: equipe)
-    let payload = try JSONDecoder().decode(PayloadDeConversaCloudKit.self, from: enviado)
+    let payload = try PayloadDeConversaCloudKit.decodificar(enviado)
 
     #expect(payload.arquivo.id == esperado.id)
     #expect(payload.arquivo.titulo == esperado.titulo)
@@ -366,6 +366,7 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     private var indiceDaPagina = 0
     private var arquivoSalvo: Data?
     private(set) var tamanhosEnviados: [Int] = []
+    private(set) var enviados: [Data] = []
     private(set) var marcadoresRecebidos: [Data?] = []
 
     init(
@@ -390,6 +391,7 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     func salvar(_ dados: Data, id: String, equipe: EquipeDisponivel) throws {
         if falharAoSalvar { throw FalhaCloudKitFake() }
         tamanhosEnviados.append(dados.count)
+        enviados.append(dados)
         arquivoSalvo = dados
     }
 
@@ -879,7 +881,7 @@ func agruparEdicoesDaMesmaConversa() async throws {
     }
     await biblioteca.aguardarEnvioCloudKit()
     let dados = try #require(await transporte.ultimoArquivoSalvo())
-    let recebido = try JSONDecoder().decode(PayloadDeConversaCloudKit.self, from: dados)
+    let recebido = try PayloadDeConversaCloudKit.decodificar(dados)
     #expect(recebido.arquivo.titulo == "Revisão 9")
     #expect(try await repositorio.buscarCompleto(id: local.id)?.titulo == "Revisão 9")
     #expect(await transporte.tamanhosEnviados == [dados.count])
@@ -891,4 +893,91 @@ func agruparEdicoesDaMesmaConversa() async throws {
     )
     await biblioteca.aguardarEnvioCloudKit()
     #expect(await transporte.tamanhosEnviados == [dados.count])
+}
+
+/// Simulação local. A referência escoa cada revisão antes da edição seguinte e
+/// usa o JSON sem compressão de a5bd6b2 (o mesmo `JSONEncoder` do payload atual).
+/// Ambas as versões recebem a mesma conversa e usam a fila persistente real.
+@MainActor
+@Test("ABR compara o envio individual e agrupado de uma conversa com marcas de palavras")
+func simularTrafegoDeEdicoesABR() async throws {
+    let espaco = EspacoID()
+    let equipe = equipeCloudKitDeTeste(espaco: espaco)
+    let texto = "A equipe vai apresentar os resultados do projeto na próxima reunião"
+    let palavras = texto.split(separator: " ").map(String.init)
+    let trechos = (0..<12).map { indice -> Trecho in
+        let inicio = Double(indice) * 5
+        let marcas = palavras.enumerated().map { posicao, palavra in
+            let instante = inicio + Double(posicao) * 0.4
+            return Palavra(start: instante, end: instante + 0.35, texto: palavra)
+        }
+        return Trecho(start: inicio, end: inicio + 5, texto: texto, speaker: "eu", palavras: marcas)
+    }
+    let conversa = Arquivo(titulo: "Original", criadoEm: Date(timeIntervalSince1970: 1_800_000_000),
+                           duracao: 60, pastaRelativa: "", espaco: espaco, trechos: trechos)
+    let payload = PayloadDeConversaCloudKit(arquivo: conversa, atualizadoEm: conversa.criadoEm,
+                                            midiaDisponivelNaOrigem: false)
+    let entradaJSON = try JSONEncoder().encode(payload)
+    let entradaCompactada = try payload.codificar()
+    #expect(try PayloadDeConversaCloudKit.decodificar(entradaCompactada) == payload)
+
+    /// Devolve (rx, tx) da versão simulada.
+    func executar(referencia: Bool, edicoes: Int) async throws -> (Int, Int) {
+        let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: raiz) }
+        let entrada = referencia ? entradaJSON : entradaCompactada
+        let transporte = TransporteDeConversasFake(paginas: [[entrada]])
+        let biblioteca = Biblioteca(
+            armazenamento: Armazenamento(raiz: raiz),
+            repositorio: SwiftDataRepository(
+                modelContainer: try SwiftDataRepository.containerLocal(nome: UUID().uuidString, emMemoria: true)
+            ),
+            espaco: espaco,
+            sincronizadorCloudKit: SincronizadorDaBibliotecaCloudKit(transporte: transporte),
+            filaCloudKit: FilaPersistenteCloudKit(url: raiz.appendingPathComponent("fila.json"))
+        )
+        biblioteca.intervaloDeAtualizacaoDaEquipe = .seconds(3600)
+        await biblioteca.usarEspaco(espaco, equipeCloudKit: equipe)
+        let local = try #require(biblioteca.arquivos.first)
+        for indice in 1...edicoes {
+            await biblioteca.renomear(local, para: "Revisão \(indice)")
+            if referencia { await biblioteca.aguardarEnvioCloudKit() }
+        }
+        await biblioteca.aguardarEnvioCloudKit()
+        let enviado = try #require(await transporte.ultimoArquivoSalvo())
+        let final = try PayloadDeConversaCloudKit.decodificar(enviado).arquivo
+        #expect(final.titulo == "Revisão \(edicoes)")
+        #expect(final.trechos == trechos)
+        let enviados = await transporte.enviados
+        if referencia {
+            #expect(enviados.count == edicoes)
+            return (entrada.count, try enviados.map { try PayloadDeConversaCloudKit.json(de: $0).count }.reduce(0, +))
+        }
+        return (entrada.count, enviados.map(\.count).reduce(0, +))
+    }
+
+    for edicoes in [1, 3, 10] {
+        let (rxAntes, txAntes) = try await executar(referencia: true, edicoes: edicoes)
+        let (rxDepois, txDepois) = try await executar(referencia: false, edicoes: edicoes)
+        print("ABR equipe edicoes=\(edicoes) rxAntes=\(rxAntes) txAntes=\(txAntes) rxDepois=\(rxDepois) txDepois=\(txDepois)")
+        #expect(rxDepois + txDepois < rxAntes + txAntes)
+    }
+}
+
+@Test("Payload compactado rejeita tamanho divergente e aceita JSON antigo")
+func payloadCompactadoValidaCabecalho() throws {
+    let arquivo = Arquivo(titulo: String(repeating: "Reunião semanal ", count: 40), criadoEm: Date(timeIntervalSince1970: 0),
+                          pastaRelativa: "", espaco: EspacoID())
+    let payload = PayloadDeConversaCloudKit(arquivo: arquivo, atualizadoEm: Date(timeIntervalSince1970: 0))
+    let compactado = try payload.codificar()
+    #expect(compactado.starts(with: PayloadDeConversaCloudKit.marcaCompactada))
+    #expect(try PayloadDeConversaCloudKit.decodificar(compactado) == payload)
+    #expect(try PayloadDeConversaCloudKit.decodificar(JSONEncoder().encode(payload)) == payload)
+    var adulterado = compactado
+    adulterado[PayloadDeConversaCloudKit.marcaCompactada.count] &+= 1
+    #expect(throws: (any Error).self) { try PayloadDeConversaCloudKit.decodificar(adulterado) }
+    #expect(throws: (any Error).self) {
+        try PayloadDeConversaCloudKit.decodificar(PayloadDeConversaCloudKit.marcaCompactada + Data([1, 0, 0, 0]))
+    }
 }
