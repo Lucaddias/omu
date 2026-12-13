@@ -4,7 +4,7 @@
 
 A referência é o commit a5bd6b2. Fixar dispositivo, SO, idioma, conta de teste, versão do corpus, conectividade, estado inicial e duração de cada cenário. Alternar a ordem das versões a cada repetição. Executar no mínimo três pares por cenário em cada plataforma. Registrar erros e repetir o par se houver falha ou divergência funcional.
 
-Somar bytes recebidos e enviados em cada execução. Comparar a soma das medianas por cenário entre versões. A meta é uma redução de pelo menos 40% em cada plataforma. Publicar em separado uso recorrente, primeira utilização e downloads opcionais. Não incluir bootstrap do CI, downloads do laboratório ou tráfego de terceiros no total do app. A economia de um modelo opcional não demonstra a redução global.
+Somar bytes recebidos e enviados em cada execução. Comparar a soma das medianas por cenário entre versões. O mínimo de aceite é 80% de redução global em cada plataforma. O objetivo adicional é 90%. Para 100 MB de referência, a proposta deve transferir no máximo 20 MB e idealmente até 10 MB. Publicar em separado uso recorrente, primeira utilização e downloads opcionais. Não incluir bootstrap do CI, downloads do laboratório ou tráfego de terceiros no total do app. A economia de um modelo opcional não demonstra a redução global.
 
 ## Roteiro
 
@@ -28,6 +28,8 @@ python3 Scripts/abr.py medir proposta.json biblioteca "$PID_PROPOSTA" 300
 python3 Scripts/abr.py comparar base.json proposta.json
 python3 -m unittest Scripts.tests.test_abr
 ```
+
+O comando comparar retorna a fração observada em reducao, informa atingiu_80 e atingiu_90 separadamente e termina com código 1 abaixo de 80%. Esses indicadores valem somente para os cenários fornecidos. A aceitação global exige a matriz completa, com as mesmas funcionalidades e dados nas duas versões.
 
 O coletor usa contadores cumulativos de nettop por PID. Ele rejeita PID ausente, contadores decrescentes e séries incompatíveis. Para a validação global, cruzar com captura de rede isolada e Instruments no Mac e no iPhone. Incluir tráfego delegado a serviços do sistema como CloudKit, sem somar novamente os bytes já medidos. Se não for possível atribuir o tráfego, declarar a cobertura parcial. Não substituir uma captura ausente por zero.
 
