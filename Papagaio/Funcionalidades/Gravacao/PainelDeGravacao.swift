@@ -86,7 +86,7 @@ struct PainelDeGravacao: View {
     /// nunca gravou.
     private var botaoDeAjuda: some View {
         BotaoDeAjudaPapagaio(
-            texto: "Grave, transcreva e revise suas conversas. O áudio fica no seu Mac, e a transcrição começa assim que você finalizar.".localized,
+            texto: "Grave, transcreva e revise suas conversas. A prévia mostra o microfone ao vivo quando o reconhecimento local está disponível. Ao finalizar, o Mac transcreve os canais gravados.".localized,
             ajuda: "Sobre a gravação".localized,
             largura: 300
         )

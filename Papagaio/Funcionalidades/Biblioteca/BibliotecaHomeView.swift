@@ -262,6 +262,21 @@ struct BibliotecaHomeView: View {
             // origem de uma sessão anterior, num lugar errado da tela.
             .onDisappear { gravador.origemDoPainelNaTela = nil }
 
+            if !gravador.previaDoMicrofone.isEmpty {
+                Label {
+                    Text(gravador.previaDoMicrofone)
+                        .lineLimit(3)
+                        .truncationMode(.head)
+                        .textSelection(.enabled)
+                } icon: {
+                    Image(systemName: "captions.bubble")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Prévia do microfone".localized)
+                .accessibilityValue(gravador.previaDoMicrofone)
+                .help("Prévia do microfone. A transcrição completa é feita ao finalizar.".localized)
+            }
+
             PainelDeNotasDuranteGravacao(gravador: gravador)
         }
     }

@@ -296,7 +296,8 @@ final class Biblioteca {
         espaco: EspacoID,
         salvarArquivo: (@Sendable (Arquivo) async throws -> Void)? = nil,
         sincronizadorCloudKit: SincronizadorDaBibliotecaCloudKit? = nil,
-        filaCloudKit: FilaPersistenteCloudKit? = nil
+        filaCloudKit: FilaPersistenteCloudKit? = nil,
+        motor: MotorDeTranscricao? = nil
     ) {
         self.armazenamento = armazenamento
         self.pastaDeModelos = armazenamento.pastaDeModelos
@@ -304,6 +305,7 @@ final class Biblioteca {
         self.salvarReuniaoNoRepositorio = salvarArquivo ?? { arquivo in
             try await repositorio.salvar(arquivo)
         }
+        self.motorInjetado = motor
         self.sincronizadorCloudKitArmazenado = sincronizadorCloudKit
         self.filaCloudKit = filaCloudKit ?? FilaPersistenteCloudKit(
             url: armazenamento.raiz
@@ -1183,15 +1185,26 @@ final class Biblioteca {
         }
     }
 
-    /// O preflight do que este pedido vai de fato carregar.
+    private var motorInjetado: MotorDeTranscricao?
+    private var motorDeTranscricao: MotorDeTranscricao {
+#if OMU_PERF
+        if PerfProbe.ativada { return .whisper }
+#endif
+        return motorInjetado ?? MotorDeTranscricao.escolhido()
+    }
+
+    /// Transcrever independe do resumo. Só um pedido explícito de resumo
+    /// local precisa aguardar o download do Qwen.
     private func preflight(para modo: ModoDeProcessamento) -> ResultadoPreflight {
         let preflight = Preflight(pastaDeModelos: pastaDeModelos)
-        // Resumir pela nuvem uma transcrição que já existe não carrega
-        // modelo nenhum: nem peso em disco, nem piso de memória.
-        if modoDeResumo == .nuvemPrivada, modo == .somenteResumo {
-            return preflight.avaliar(pesos: [], ramMinima: 0)
+        if modo == .somenteResumo {
+            return modoDeResumo == .nuvemPrivada
+                ? preflight.avaliar(pesos: [], ramMinima: 0)
+                : preflight.avaliar(pesos: [Pesos.qwen35_9B])
         }
-        return preflight.avaliar(para: modoDeResumo)
+        return motorDeTranscricao == .apple
+            ? preflight.avaliar(pesos: [], ramMinima: 0)
+            : preflight.avaliar(pesos: [Pesos.whisper], ramMinima: Preflight.ramMinimaNaNuvem)
     }
 
     /// O Qwen está em disco e cabe na memória: é o plano B do resumo pela
@@ -1384,7 +1397,11 @@ final class Biblioteca {
         guard arquivoEmProcessamento == nil, operacoesAvulsasComModelos == 0 else {
             throw ErroDeDitado.modelosOcupados
         }
-        // O ditado só usa o Whisper, em qualquer modo de resumo: não exige
+        if motorDeTranscricao == .apple {
+            return try await TranscricaoApple.transcrever(audio, locale: LocalizacaoDoApp.localeAtual)
+                .map(\.texto).joined(separator: " ")
+        }
+        // O ditado com Whisper, em qualquer modo de resumo, não exige
         // o Qwen em disco nem a memória que ele pede.
         let preflight = Preflight(pastaDeModelos: pastaDeModelos).avaliar(
             pesos: [Pesos.whisper],
@@ -1478,6 +1495,8 @@ final class Biblioteca {
         // elegível para execução em segundo plano sem depender do App Nap;
         // o defer libera a asserção também em erro, retorno antecipado ou
         // cancelamento, depois da descarga garantida dos modelos.
+        let motor = motorDeTranscricao
+        let idiomaDaFala = LocalizacaoDoApp.localeAtual
         let atividadeDeProcessamento = ProcessInfo.processInfo.beginActivity(
             options: .userInitiated,
             reason: "Processando uma reunião solicitada pelo usuário"
@@ -1490,7 +1509,8 @@ final class Biblioteca {
             termosSinteticos: PerfProbe.termosDeEntidades
         )
 #else
-        let promptDeEntidades = await PromptDeEntidades.construir(para: arquivoCompleto)
+        let promptDeEntidades = motor == .whisper
+            ? await PromptDeEntidades.construir(para: arquivoCompleto) : nil
 #endif
         // Criado por execução, e descarregado no fim: os dois modelos somam
         // Eles não podem ficar residentes entre gravações num Mac de 18 GB.
@@ -1508,6 +1528,7 @@ final class Biblioteca {
         // diária. O pipeline local é o mesmo de sempre — e o plano B quando
         // a nuvem falha com o Qwen em disco.
         let resumoNaNuvem = modoDeResumo == .nuvemPrivada
+        let gerarResumo = resumoNaNuvem || modeloLocalPronto
         let resumirNaNuvem = self.resumirNaNuvem
         let armazenamento = self.armazenamento
         let repositorio = self.repositorio
@@ -1515,10 +1536,13 @@ final class Biblioteca {
             PipelineDeArquivo(
                 armazenamento: armazenamento,
                 repositorio: repositorio,
-                idTranscricao: WhisperEngine.identificador,
+                idTranscricao: motor == .apple ? TranscricaoApple.identificador : WhisperEngine.identificador,
                 idResumo: naNuvem ? NuvemPrivadaEngine.identificador : QwenEngine.identificador,
                 transcrever: { [motores, promptDeEntidades] url, speaker in
-                    try await motores.transcrever(
+                    if motor == .apple {
+                        return try await TranscricaoApple.transcrever(url, speaker: speaker, locale: idiomaDaFala)
+                    }
+                    return try await motores.transcrever(
                         url,
                         speaker: speaker,
                         initialPrompt: promptDeEntidades
@@ -1538,6 +1562,7 @@ final class Biblioteca {
                     try await diarizacao.diarizar(url)
                 },
                 resolverFalantes: { [motores] arquivo in
+                    if !gerarResumo { return arquivo }
                     if naNuvem { return try await ResolvedorDeFalantesNoDispositivo.resolver(arquivo) }
                     return try await motores.resolverFalantes(arquivo)
                 },
@@ -1564,7 +1589,9 @@ final class Biblioteca {
                 do {
                     switch modo {
                     case .completo:
-                        try await pipeline.processar(arquivoCompleto, aoProgredir: aoProgredir)
+                        try await pipeline.processar(
+                            arquivoCompleto, gerarResumoAutomatico: gerarResumo, aoProgredir: aoProgredir
+                        )
                     case .somenteResumo:
                         try await pipeline.resumirExistente(arquivoCompleto, aoProgredir: aoProgredir)
                     }
@@ -1617,7 +1644,7 @@ final class Biblioteca {
                     if final.espaco != espaco, final.apagadoEm == nil {
                         aoNotificar?(
                             "Transcrição concluída".localized,
-                            "%@ já está com transcrição e resumo prontos.".localized(final.resumo?.titulo ?? final.titulo),
+                            "A transcrição de %@ está pronta.".localized(final.resumo?.titulo ?? final.titulo),
                             .sucesso
                         )
                     }
@@ -1635,7 +1662,7 @@ final class Biblioteca {
                 } else {
                     aoNotificar?(
                         "Transcrição concluída".localized,
-                        "%@ já está com transcrição e resumo prontos.".localized(final.resumo?.titulo ?? final.titulo),
+                        "A transcrição de %@ está pronta.".localized(final.resumo?.titulo ?? final.titulo),
                         .sucesso
                     )
                 }
@@ -1713,6 +1740,7 @@ final class Biblioteca {
         // diferentes (o mesmo modelo do resumo, carregado e descarregado aqui)
         // — ou, com o resumo na nuvem privada, o modelo on-device da Apple.
         let resumoNaNuvem = modoDeResumo == .nuvemPrivada
+        let podeResolverLocalmente = modeloLocalPronto
         let motores = criarMotoresLocais()
         let pipeline = PipelineDeArquivo(
             armazenamento: armazenamento,
@@ -1730,6 +1758,7 @@ final class Biblioteca {
             },
             resolverFalantes: { [motores] arquivo in
                 if resumoNaNuvem { return try await ResolvedorDeFalantesNoDispositivo.resolver(arquivo) }
+                guard podeResolverLocalmente else { return arquivo }
                 return try await motores.resolverFalantes(arquivo)
             }
         )

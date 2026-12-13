@@ -117,7 +117,14 @@ struct GravacaoIOSView: View {
                     .multilineTextAlignment(.center)
             }
 
-            if !store.whisperBaixado && store.erroGravacao == nil {
+            if !store.previa.isEmpty {
+                Text(String(store.previa.suffix(180)))
+                    .lineLimit(3)
+                    .font(.callout)
+                    .accessibilityLabel("Transcrição ao vivo")
+                    .accessibilityValue(store.previa)
+            }
+            if store.motor == .whisper && !store.whisperBaixado && store.erroGravacao == nil {
                 Text("Baixe o Whisper em Ajustes para transcrever.")
                     .font(.caption)
                     .foregroundStyle(OmuIOSTema.textoSecundario)

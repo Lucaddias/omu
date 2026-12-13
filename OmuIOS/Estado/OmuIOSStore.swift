@@ -34,7 +34,7 @@ enum FaseDeProcessamentoIOS: Equatable, Sendable {
         case .resumindo: "Resumindo…"
         case .salvando: "Salvando…"
         case .concluido: "Transcrito e resumido"
-        case .transcritoSemResumo: "Transcrito (nuvem indisponível)"
+        case .transcritoSemResumo: "Transcrito sem resumo"
         case .falha: "Falha no processamento"
         }
     }
@@ -83,8 +83,27 @@ enum FaseDeProcessamentoIOS: Equatable, Sendable {
 final class OmuIOSStore {
     // MARK: - Constantes
 
-    let tamanhoWhisperTexto = "574 MB"
-    let identificadorTranscricao = WhisperEngine.identificador
+    var motor: MotorDeTranscricao = .escolhido() {
+        didSet {
+            motor.guardar()
+            erroDownload = nil
+            atualizarEstadoDoModelo()
+        }
+    }
+    var modelo: ModeloWhisper = .escolhido() {
+        didSet {
+            modelo.guardar()
+            erroDownload = nil
+            atualizarEstadoDoModelo()
+        }
+    }
+    var tamanhoWhisperTexto: String {
+        ByteCountFormatter.string(fromByteCount: modelo.peso.bytes, countStyle: .file)
+    }
+    var identificadorTranscricao: String {
+        motor == .apple ? TranscricaoApple.identificador : WhisperEngine.identificador
+    }
+    private(set) var previa = ""
     let identificadorResumo = NuvemPrivadaEngine.identificador
 
     // MARK: - Dependências do núcleo
@@ -234,11 +253,13 @@ final class OmuIOSStore {
         return nil
     }
 
-    // MARK: - Modelo Whisper (574 MB)
+    // MARK: - Modelo Whisper opcional
 
     func atualizarEstadoDoModelo() {
         let preflight = Preflight(pastaDeModelos: armazenamento.pastaDeModelos)
-        resultadoPreflight = preflight.avaliar(para: .nuvemPrivada)
+        resultadoPreflight = motor == .apple
+            ? preflight.avaliar(pesos: [], ramMinima: 0)
+            : preflight.avaliar(pesos: [modelo.peso], ramMinima: Preflight.ramMinima(para: .nuvemPrivada))
         whisperBaixado = preflight.pesoValido(Pesos.whisper, verificarChecksum: false)
         if whisperBaixado {
             progressoDownload = 1
@@ -252,7 +273,7 @@ final class OmuIOSStore {
     }
 
     func baixarWhisper() {
-        guard !baixandoModelo else { return }
+        guard motor == .whisper, !baixandoModelo else { return }
         atualizarEstadoDoModelo()
         guard !whisperBaixado else { return }
 
@@ -267,6 +288,7 @@ final class OmuIOSStore {
         bytesBaixados = 0
         bytesTotais = Pesos.whisper.bytes
 
+        let peso = modelo.peso
         let baixador = downloadDeModelos
         let token = UUID()
         tokenDownload = token
@@ -279,17 +301,17 @@ final class OmuIOSStore {
             }
 
             do {
-                let parciais = await baixador.bytesParciais(de: Pesos.whisper)
+                let parciais = await baixador.bytesParciais(de: peso)
                 guard self?.tokenDownload == token else { return }
                 if parciais > 0 {
                     self?.bytesBaixados = parciais
                     self?.progressoDownload = min(
                         1,
-                        Double(parciais) / Double(Pesos.whisper.bytes)
+                        Double(parciais) / Double(peso.bytes)
                     )
                 }
 
-                _ = try await baixador.baixar(Pesos.whisper) { [weak self] progresso in
+                _ = try await baixador.baixar(peso) { [weak self] progresso in
                     Task { @MainActor [weak self] in
                         guard let self, self.tokenDownload == token else { return }
                         self.bytesBaixados = progresso.bytesRecebidos
@@ -325,9 +347,10 @@ final class OmuIOSStore {
     }
 
     func removerWhisper() async {
+        guard !temProcessamentoAtivo, !gravando else { return }
+        let destino = armazenamento.pastaDeModelos.appendingPathComponent(modelo.peso.nomeArquivo)
         cancelarDownload()
         await motoresLocais.descarregarTranscricao()
-        let destino = armazenamento.pastaDeModelos.appendingPathComponent(Pesos.whisper.nomeArquivo)
         let parcial = destino.appendingPathExtension("parcial")
         try? FileManager.default.removeItem(at: destino)
         try? FileManager.default.removeItem(at: parcial)
@@ -441,6 +464,11 @@ final class OmuIOSStore {
         zerarMedicaoDeGravacao()
 
         let sessao = SessaoGravacao(armazenamento: armazenamento)
+        previa = ""
+        sessao.aoTranscreverAoVivo = { [weak self, weak sessao] texto in
+            guard let self, let sessao, self.sessaoGravacao === sessao else { return }
+            self.previa = texto
+        }
         do {
             try await sessao.iniciar()
             sessaoGravacao = sessao
@@ -470,6 +498,7 @@ final class OmuIOSStore {
     func pararESalvarGravacao() async -> Arquivo? {
         guard gravando, let sessao = sessaoGravacao else { return nil }
         sessaoGravacao = nil
+        previa = ""
         encerrarMedicaoDeGravacao()
         zerarMedicaoDeGravacao()
         let resultado = await sessao.parar()
@@ -517,6 +546,7 @@ final class OmuIOSStore {
     func descartarGravacao() async {
         guard gravando, let sessao = sessaoGravacao else { return }
         sessaoGravacao = nil
+        previa = ""
         encerrarMedicaoDeGravacao()
         zerarMedicaoDeGravacao()
         erroGravacao = nil
@@ -583,7 +613,7 @@ final class OmuIOSStore {
         tarefasProcessamento[id] = nil
 
         atualizarEstadoDoModelo()
-        guard whisperBaixado else {
+        guard motor == .apple || whisperBaixado else {
             estadosDeProcessamento[id] = .falha(
                 "Baixe o modelo Whisper (\(tamanhoWhisperTexto)) para transcrever esta conversa."
             )
@@ -610,7 +640,7 @@ final class OmuIOSStore {
     }
 
     private func processarPendentesSePronto() {
-        guard whisperBaixado else { return }
+        guard motor == .apple || whisperBaixado else { return }
         for arquivo in arquivos where arquivo.trechos.isEmpty {
             if case .falha = estadosDeProcessamento[arquivo.id.rawValue] {
                 iniciarProcessamento(arquivo)
@@ -621,6 +651,7 @@ final class OmuIOSStore {
     private func criarPipeline(repositorio: SwiftDataRepository) -> PipelineDeArquivo {
         // O resumo usa a nuvem privada. O Whisper pode ficar residente para a próxima gravação.
         let motores = motoresLocais
+        let usarApple = motor == .apple
         let diarizador = diarizador
         let diarizarClosure: PipelineDeArquivo.Diarizar? = diarizador.disponivel
             ? { @Sendable url in try await diarizador.diarizar(url) }
@@ -629,10 +660,11 @@ final class OmuIOSStore {
         return PipelineDeArquivo(
             armazenamento: armazenamento,
             repositorio: repositorio,
-            idTranscricao: WhisperEngine.identificador,
+            idTranscricao: identificadorTranscricao,
             idResumo: NuvemPrivadaEngine.identificador,
             transcrever: { url, speaker in
-                try await motores.transcrever(url, speaker: speaker)
+                if usarApple { return try await TranscricaoApple.transcrever(url, speaker: speaker) }
+                return try await motores.transcrever(url, speaker: speaker)
             },
             resumir: { trechos in
                 try await NuvemPrivadaEngine().summarize(trechos)
@@ -671,7 +703,7 @@ final class OmuIOSStore {
         let pipeline = criarPipeline(repositorio: repositorio)
 
         do {
-            let resultado = try await pipeline.processar(completo) { [weak self] fase in
+            let resultado = try await pipeline.processar(completo, gerarResumoAutomatico: false) { [weak self] fase in
                 Task { @MainActor [weak self] in
                     guard let self, self.tokensProcessamento[uuid] == token else { return }
                     self.estadosDeProcessamento[uuid] = .de(fase)
@@ -687,7 +719,7 @@ final class OmuIOSStore {
                 )
             } else {
                 estadosDeProcessamento[uuid] = .transcritoSemResumo(
-                    motivo: NuvemPrivada.disponibilidade.mensagem
+                    motivo: "Para gerar um resumo, solicite o processamento na nuvem privada."
                 )
             }
         } catch is CancellationError {
@@ -790,7 +822,7 @@ final class OmuIOSStore {
                 "text.alignleft",
                 .aviso,
                 disponibilidadeNuvem == .disponivel
-                    ? "Toque em \"Tentar resumir agora\" para gerar o resumo na nuvem privada."
+                    ? "Toque em \"Resumir agora\" para gerar o resumo na nuvem privada."
                     : disponibilidadeNuvem.mensagem
             )
         }

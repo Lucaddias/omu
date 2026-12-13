@@ -40,3 +40,35 @@ Para atraso, reproduzir áudio em tempo real com marcas de fim de palavra e regi
 ## Evidência parcial
 
 Em uma agenda sintética de oito eventos, URL e JSON sem compressão somaram 4.905 bytes antes e 2.090 depois. O teste preserva os dados importados. A conta exclui cabeçalhos, TLS e compressão. Falta captura global pareada.
+
+## Avaliação de modelos em português
+
+Apple M5 com 10 núcleos, Xcode 27.2, build Debug, 100 falas do conjunto de teste Multilingual LibriSpeech em português (facebook/multilingual_librispeech, revisão 2e83e61, CC BY 4.0). Foram 1.574,128 s de áudio e 3.728 palavras de referência. O mesmo avaliador processou os quatro pesos com detecção automática de idioma. A coluna de velocidade representa processamento de arquivo após a carga, sem captura nem interface.
+
+| Modelo | Bytes do peso | Substituições | Remoções | Inserções | WER | Velocidade |
+|---|---:|---:|---:|---:|---:|---:|
+| Tiny Q5_1 | 32.152.673 | 1.063 | 108 | 223 | 37,4% | 95,0× |
+| Base Q5_1 | 59.707.625 | 697 | 106 | 121 | 24,8% | 75,9× |
+| Small Q5_1 | 190.085.487 | 398 | 76 | 73 | 14,7% | 35,1× |
+| Large v3 Turbo Q5_0 | 574.041.195 | 144 | 44 | 20 | 5,6% | 10,5× |
+
+O Small reduz o download em 66,9% frente ao Turbo e aumenta a WER em 9,1 pontos percentuais. Nenhum dos modelos menores igualou o Turbo neste conjunto. As amostras são de fala lida. Não extrapolar os resultados para reuniões, outros idiomas ou aparelhos.
+
+Para repetir, preparar o corpus com Scripts/avaliacao/preparar-dados.py e colocar os quatro pesos validados na pasta de fixtures. A medição original usou diretórios isolados com um link para cada peso sob o nome esperado pelo avaliador anterior. A opção abaixo registra o nome real no relatório.
+
+```sh
+cd PapagaioCore
+swift build --product papagaio-eval
+for modelo in tiny base small turbo; do
+  .build/debug/papagaio-eval run --whisper "$modelo" --somente transcricao \
+    --modelos "$HOME/OmuPerf/fixtures/modelos" --limite 100 --saida "/tmp/abr-$modelo.json"
+done
+```
+
+A prévia de voz usa o microfone e o reconhecimento local da Apple, mesmo quando a transcrição final usa Whisper. O idioma precisa estar disponível no sistema. Em Debug, acompanhar as estimativas com o comando abaixo. As amostras usam o fim do último segmento temporizado e a posição atual do gravador. Não incluem a renderização da tela. Ausência de registros significa ausência de medida.
+
+```sh
+log stream --info --predicate 'subsystem == "PapagaioCore" AND category == "TranscricaoAoVivo"'
+```
+
+A WER da Apple e o limite de dois segundos ainda dependem de um teste autorizado de reconhecimento e captura. A leitura em voz alta usa o sintetizador da Apple sob demanda.

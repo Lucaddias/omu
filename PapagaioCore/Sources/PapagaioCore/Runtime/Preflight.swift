@@ -16,7 +16,7 @@ public struct PesoDeModelo: Sendable, Hashable {
     }
 }
 
-/// Whisper large-v3-turbo-q5_0 (574 MB) para transcrição e Qwen3.5 9B
+/// Whisper selecionado para transcrição e Qwen3.5 9B
 /// Q4_K_M (6,2 GB) para resumo local.
 ///
 /// As URLs apontam para um commit do repositório, não para `main`: o SHA-256
@@ -30,7 +30,7 @@ public enum Pesos {
         url: URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin")!
     )
 
-    public static let whisper = whisperLargeV3TurboQ5
+    public static var whisper: PesoDeModelo { ModeloWhisper.escolhido().peso }
     public static let nomesObsoletosDeWhisper: [String] = ["ggml-large-v3.bin"]
 
     public static let qwen35_9B = PesoDeModelo(

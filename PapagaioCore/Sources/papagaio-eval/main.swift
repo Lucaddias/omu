@@ -35,6 +35,7 @@ func uso() {
       papagaio-eval run          qualidade do pipeline: WER, DER e resumo
                                 [--dados <dir>] [--modelos <dir>] [--saida <json>]
                                 [--limite N] [--somente transcricao,falantes,resumo]
+                                [--whisper tiny|base|small|turbo]
                                 dados: Scripts/avaliacao/preparar-dados.py
       papagaio-eval transcrever  <audio> [--modelo <arquivo> | --modelos <dir>]
       papagaio-eval resolver     diagnóstico da atribuição de falantes:
@@ -775,6 +776,13 @@ case "run":
             opcoesDeAvaliacao.modelos = URL(fileURLWithPath: argumentos[i + 1]); i += 2
         case "--saida" where i + 1 < argumentos.count:
             opcoesDeAvaliacao.saida = URL(fileURLWithPath: argumentos[i + 1]); i += 2
+        case "--whisper" where i + 1 < argumentos.count:
+            guard let modelo = ModeloWhisper(rawValue: argumentos[i + 1]) else {
+                FileHandle.standardError.write(Data("Modelo inválido. Use tiny, base, small ou turbo.\n".utf8))
+                exit(2)
+            }
+            opcoesDeAvaliacao.modeloWhisper = modelo
+            i += 2
         case "--limite" where i + 1 < argumentos.count:
             opcoesDeAvaliacao.limite = Int(argumentos[i + 1]); i += 2
         case "--somente" where i + 1 < argumentos.count:

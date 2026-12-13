@@ -59,7 +59,7 @@ private actor ContadorDeCleanup {
 // a mecânica da fila (entrar, virar ativo, terminar, chamar o próximo).
 
 @MainActor
-private func bibliotecaDeTeste() throws -> (Biblioteca, URL) {
+private func bibliotecaDeTeste(motor: MotorDeTranscricao? = nil) throws -> (Biblioteca, URL) {
     let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
 
@@ -70,7 +70,7 @@ private func bibliotecaDeTeste() throws -> (Biblioteca, URL) {
                 nome: UUID().uuidString, emMemoria: true
             )
         ),
-        espaco: EspacoID()
+        espaco: EspacoID(), motor: motor
     )
     return (biblioteca, raiz)
 }
@@ -1179,7 +1179,7 @@ func filaPersistidaGuardaPedidos() throws {
 @MainActor
 @Test("Pedido recusado por falta de modelos continua pendente e não é repetido às cegas")
 func pedidoSemModelosContinuaPendente() async throws {
-    let (biblioteca, raiz) = try bibliotecaDeTeste()
+    let (biblioteca, raiz) = try bibliotecaDeTeste(motor: .whisper)
     defer { try? FileManager.default.removeItem(at: raiz) }
     let fila = FilaDeProcessamentoPersistida(
         url: raiz.appendingPathComponent("Processamento/fila-pendente.json")

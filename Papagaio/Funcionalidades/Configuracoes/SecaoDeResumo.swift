@@ -32,13 +32,6 @@ struct SecaoDeResumo: View {
                     .foregroundStyle(PapagaioTema.textoSecundario)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if modelos.nuvemAtivadaAutomaticamente {
-                    Text("Ativada automaticamente porque o modelo local (Qwen) não está baixado. Alterne para “Neste Mac” se preferir baixar o modelo e rodar tudo localmente.".localized)
-                        .font(PapagaioTema.Tipo.apoio)
-                        .foregroundStyle(PapagaioTema.textoSecundario)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
                 if modelos.modo == .nuvemPrivada {
                     estadoDaCota
                     remocaoDoModeloLocal
@@ -52,6 +45,18 @@ struct SecaoDeResumo: View {
                     .font(PapagaioTema.Tipo.apoio)
                     .foregroundStyle(PapagaioTema.textoSecundario)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if modelos.modo == .local, !modelos.qwenBaixado {
+                Text("O resumo local é opcional. Você pode transcrever sem baixar o Qwen.".localized)
+                    .font(PapagaioTema.Tipo.apoio)
+                if modelos.baixando {
+                    if modelos.baixandoResumo { ProgressoDeModelo(modelos: modelos) }
+                } else if modelos.pastaEscolhida == nil {
+                    Button("Baixar Qwen (%@)".localized(
+                        ModelosViewModel.formatarTamanho(Pesos.qwen35_9B.bytes)
+                    ), action: modelos.baixarResumo)
+                }
             }
 
             if let erro = modelos.erro {
@@ -75,7 +80,7 @@ struct SecaoDeResumo: View {
     private var explicacao: String {
         switch modelos.modo {
         case .local:
-            "Transcrição e resumo rodam inteiramente neste Mac. Exige o modelo de 6,2 GB em disco e 18 GB de memória.".localized
+            "Para gerar resumos neste Mac, o Qwen exige 6,2 GB em disco e 18 GB de memória.".localized
         case .nuvemPrivada:
             "A transcrição continua neste Mac. Para gerar o resumo, o texto da conversa é enviado ao Private Cloud Compute da Apple, que não o armazena. Sem internet ou com o limite diário atingido, o resumo espera e é gerado sozinho depois.".localized
         }

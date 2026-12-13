@@ -191,7 +191,7 @@ enum IdiomaDaTranscricao {
     }
 }
 
-/// A engine de transcrição do Papagaio. Não existe segunda (D-0.5).
+/// Motor opcional de transcrição local com modelos Whisper.
 ///
 /// Chama o `whisper.cpp` **in-process**, pela biblioteca linkada no Passo 3.
 /// Nenhum `Process()`, nenhum binário do Homebrew — é o que permite manter
@@ -200,19 +200,26 @@ public struct WhisperEngine: TranscriptionEngine {
     /// Um só lugar para o identificador: ele vai para `Arquivo.engineTranscricao`
     /// e para o registro no `CicloDeVidaDeModelos`, e os três divergirem seria
     /// um bug silencioso nos metadados.
-    public static let identificador = "whisper-large-v3-turbo-q5_0"
+    public static var identificador: String { identificador(de: Pesos.whisper.nomeArquivo) }
 
-    public let identifier = WhisperEngine.identificador
+    fileprivate static func identificador(de arquivo: String) -> String {
+        guard arquivo.hasPrefix("ggml-"), arquivo.hasSuffix(".bin") else {
+            return "whisper-large-v3-turbo-q5_0"
+        }
+        return "whisper-" + arquivo.dropFirst(5).dropLast(4)
+    }
+
+    public var identifier: String { contexto.identificador }
 
     private let contexto: ContextoWhisper
 
-    /// - Parameter modelo: caminho do `ggml-large-v3-turbo-q5_0.bin`.
+    /// - Parameter modelo: caminho do arquivo GGML selecionado.
     public init(modelo: URL) {
         self.contexto = ContextoWhisper(modelo: modelo)
     }
 
     /// Reaproveita o contexto residente entre transcrições e evita recarregar
-    /// o arquivo de ~574 MB.
+    /// o arquivo a cada chamada.
     public init(contexto: ContextoWhisper) {
         self.contexto = contexto
     }
@@ -379,5 +386,7 @@ public struct WhisperEngine: TranscriptionEngine {
 }
 
 extension ContextoWhisper: CicloDeVidaDeModelos.Residente {
-    public nonisolated var identificador: String { WhisperEngine.identificador }
+    public nonisolated var identificador: String {
+        WhisperEngine.identificador(de: caminhoDoModelo.lastPathComponent)
+    }
 }

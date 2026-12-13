@@ -102,7 +102,7 @@ public actor ContextoWhisper {
 
     private var caixa = Caixa()
     private var contexto: OpaquePointer? { caixa.ponteiro }
-    private let caminhoDoModelo: URL
+    package nonisolated let caminhoDoModelo: URL
 #if OMU_PERF
     private let registrarEventoPerf: RegistradorDeEventoPerf?
 #endif

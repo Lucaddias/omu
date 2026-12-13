@@ -27,6 +27,7 @@ enum Avaliacao {
         var saida: URL
         /// Teto de itens por suíte, para uma rodada rápida de conferência.
         var limite: Int?
+        var modeloWhisper: ModeloWhisper = .turbo
         var suites: Set<Suite> = Set(Suite.allCases)
     }
 
@@ -145,11 +146,11 @@ enum Avaliacao {
         var relatorio = Relatorio(
             data: Date(),
             maquina: HostInfo.descricao,
-            modelos: [Pesos.whisper.nomeArquivo, Pesos.qwen35_9B.nomeArquivo, GerenciadorDeModelosDeDiarizacao.identificador],
+            modelos: [opcoes.modeloWhisper.peso.nomeArquivo, Pesos.qwen35_9B.nomeArquivo, GerenciadorDeModelosDeDiarizacao.identificador],
             fontes: manifesto.fontes
         )
 
-        let whisper = WhisperEngine(modelo: opcoes.modelos.appendingPathComponent(Pesos.whisper.nomeArquivo))
+        let whisper = WhisperEngine(modelo: opcoes.modelos.appendingPathComponent(opcoes.modeloWhisper.peso.nomeArquivo))
         let carga = try await cronometrar { try await whisper.preaquecer() }.segundos
 
         if opcoes.suites.contains(.transcricao) {
