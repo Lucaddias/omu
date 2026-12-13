@@ -1135,3 +1135,106 @@ func payloadCompactadoValidaCabecalho() throws {
         try PayloadDeConversaCloudKit.decodificar(PayloadDeConversaCloudKit.marcaCompactada + Data([1, 0, 0, 0]))
     }
 }
+
+/// Simulação local: o app reabre com dez conversas da equipe já baixadas e a
+/// zona devolve todas de novo, como depois de um marcador expirado. Uma delas
+/// recebeu uma revisão de um colega. A referência baixa todos os anexos; a
+/// proposta reconhece as nove revisões guardadas em disco.
+@MainActor
+@Test("ABR reabre o app e recebe a zona inteira sem baixar revisões já guardadas")
+func simularZonaInteiraAposReabrirABR() async throws {
+    let espaco = EspacoID()
+    let equipe = equipeCloudKitDeTeste(espaco: espaco)
+    let texto = "A equipe vai apresentar os resultados do projeto na próxima reunião"
+    let trechos = (0..<12).map { indice -> Trecho in
+        let inicio = Double(indice) * 5
+        let palavras = texto.split(separator: " ").enumerated().map { posicao, palavra in
+            Palavra(start: inicio + Double(posicao) * 0.4, end: inicio + Double(posicao) * 0.4 + 0.35, texto: String(palavra))
+        }
+        return Trecho(start: inicio, end: inicio + 5, texto: texto, speaker: "eu", palavras: palavras)
+    }
+    let revisao = Date(timeIntervalSinceReferenceDate: 800_000_000.123_456)
+    let conversas = (0..<10).map { indice in
+        Arquivo(titulo: "Conversa \(indice)", criadoEm: revisao, duracao: 60, pastaRelativa: "",
+                espaco: espaco, trechos: trechos)
+    }
+    let iniciais = try conversas.map {
+        try PayloadDeConversaCloudKit(arquivo: $0, atualizadoEm: revisao).codificar()
+    }
+    var alterada = conversas[3]
+    alterada.titulo = "Alterada por um colega"
+    let depois = try iniciais.enumerated().map { indice, dados in
+        indice == 3
+            ? try PayloadDeConversaCloudKit(arquivo: alterada, atualizadoEm: revisao.addingTimeInterval(60)).codificar()
+            : dados
+    }
+
+    func executar(referencia: Bool) async throws -> (rx: Int, tx: Int) {
+        let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: raiz) }
+        let repositorio = SwiftDataRepository(
+            modelContainer: try SwiftDataRepository.containerLocal(nome: UUID().uuidString, emMemoria: true)
+        )
+        let transporte = TransporteDeConversasFake(paginas: [iniciais])
+        await transporte.emularReferencia(referencia)
+        func abrir() async -> Biblioteca {
+            let biblioteca = Biblioteca(
+                armazenamento: Armazenamento(raiz: raiz),
+                repositorio: repositorio,
+                espaco: espaco,
+                sincronizadorCloudKit: SincronizadorDaBibliotecaCloudKit(transporte: transporte),
+                filaCloudKit: FilaPersistenteCloudKit(url: raiz.appendingPathComponent("fila.json"))
+            )
+            biblioteca.intervaloDeAtualizacaoDaEquipe = .seconds(3600)
+            await biblioteca.usarEspaco(espaco, equipeCloudKit: equipe)
+            return biblioteca
+        }
+        let primeira = await abrir()
+        #expect(primeira.arquivos.count == 10)
+        await transporte.preparar(paginas: [])
+        let antes = await transporte.bytesBaixados
+        let reaberta = await abrir()
+        await transporte.preparar(paginas: [depois])
+        await reaberta.atualizarEquipeEmSegundoPlano()
+        await reaberta.carregar()
+        #expect(reaberta.arquivos.count == 10)
+        #expect(reaberta.arquivos.contains { $0.titulo == "Alterada por um colega" })
+        let pulados = await transporte.puladosNasBaixas.count
+        #expect(pulados == (referencia ? 0 : 9))
+        return (await transporte.bytesBaixados - antes, await transporte.enviados.map(\.count).reduce(0, +))
+    }
+
+    let ref = try await executar(referencia: true)
+    let nova = try await executar(referencia: false)
+    print("ABR equipe zona inteira conversas=10 alteradas=1 rxAntes=\(ref.rx) txAntes=\(ref.tx) rxDepois=\(nova.rx) txDepois=\(nova.tx)")
+    #expect(nova.rx == depois[3].count)
+    #expect(ref.rx == depois.map(\.count).reduce(0, +))
+}
+
+@Test("Revisões guardadas acompanham o marcador e arquivos antigos continuam legíveis")
+func marcadoresGuardamRevisoes() async throws {
+    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    let url = raiz.appendingPathComponent("marcadores.json")
+    let equipe = equipeCloudKitDeTeste(espaco: EspacoID())
+    // Formato anterior, sem revisões.
+    try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+    let referencia = [equipe.bancoCloudKit, equipe.donoDaZonaCloudKit, equipe.zonaCloudKit]
+        .map { $0 ?? "" }.joined(separator: "\u{1F}")
+    let antigo: [[String: String]] = [["equipeID": equipe.id, "referencia": referencia, "marcador": "AQ=="]]
+    try JSONSerialization.data(withJSONObject: antigo).write(to: url)
+    let marcadores = MarcadoresDeSincronizacaoCloudKit(url: url)
+    #expect(await marcadores.marcador(para: equipe) == Data([1]))
+    #expect(await marcadores.revisoes(para: equipe).isEmpty)
+
+    let id = ArquivoID()
+    let datas = (0..<6).map { Date(timeIntervalSinceReferenceDate: Double($0)) }
+    try await marcadores.guardar(Data([2]), revisoes: [id: Set(datas)], para: equipe)
+    #expect(await MarcadoresDeSincronizacaoCloudKit(url: url).revisoes(para: equipe)[id] == Set(datas.suffix(4)))
+    // Sem novas revisões, as anteriores permanecem; sem marcador, tudo sai.
+    try await marcadores.guardar(Data([3]), para: equipe)
+    #expect(await marcadores.revisoes(para: equipe)[id] == Set(datas.suffix(4)))
+    try await marcadores.guardar(nil, para: equipe)
+    #expect(await marcadores.revisoes(para: equipe).isEmpty)
+}

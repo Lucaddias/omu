@@ -2015,8 +2015,16 @@ final class Biblioteca {
             // Revisões que este Mac já tem: o próprio envio que volta pela zona
             // e o remoto já aplicado a uma conversa local. O conteúdo delas não
             // é baixado; a decisão abaixo as ignoraria de qualquer forma.
-            var conhecidas = await filaCloudKit.revisoesEntregues(equipeID: equipeCloudKit.id)
+            // As guardadas em disco valem depois de reabrir o app, mas só para
+            // conversas que ainda existem aqui. A sincronização completa, pedida
+            // para recuperar uma cópia local, não as usa.
             let idsLocais = Set((arquivos + arquivosNaLixeira).map(\.id))
+            let guardadas = await marcadoresCloudKit.revisoes(para: equipeCloudKit)
+                .filter { idsLocais.contains($0.key) }
+            var conhecidas = completa ? [:] : guardadas
+            for (id, revisoes) in await filaCloudKit.revisoesEntregues(equipeID: equipeCloudKit.id) {
+                conhecidas[id, default: []].formUnion(revisoes)
+            }
             for (id, revisao) in revisoesRemotasAplicadas where idsLocais.contains(id) {
                 conhecidas[id, default: []].insert(revisao)
             }
@@ -2093,7 +2101,22 @@ final class Biblioteca {
             }
             // Só depois de tudo aplicado: se algo acima falhar, a próxima
             // baixa recebe as mesmas alterações outra vez.
-            try await marcadoresCloudKit.guardar(baixado.marcador, para: equipeCloudKit)
+            // Guarda o que já está neste Mac: aplicado agora ou antes, e o que
+            // a fila entregou. Conversas que saíram daqui deixam o mapa.
+            var paraGuardar = guardadas
+            for (id, revisoes) in await filaCloudKit.revisoesEntregues(equipeID: equipeCloudKit.id) {
+                paraGuardar[id, default: []].formUnion(revisoes)
+            }
+            for (id, revisao) in revisoesRemotasAplicadas {
+                paraGuardar[id, default: []].insert(revisao)
+            }
+            let idsAtuais = Set((arquivos + arquivosNaLixeira).map(\.id))
+                .union(baixado.conversas.map(\.arquivo.id))
+            try await marcadoresCloudKit.guardar(
+                baixado.marcador,
+                revisoes: paraGuardar.filter { idsAtuais.contains($0.key) && !baixado.removidas.contains($0.key) },
+                para: equipeCloudKit
+            )
             guard contexto == contextoDoEspaco, !Task.isCancelled else { return }
             if mudouAlgo || !discreta {
                 // A lixeira da equipe só é expurgada com o estado dos colegas

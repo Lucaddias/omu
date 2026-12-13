@@ -92,6 +92,7 @@ ABR equipe versao=producao edicoes=1 rxAntes=200 txAntes=100 rxDepois=100 txDepo
 ABR equipe versao=laboratorio edicoes=1 rxAntes=200 txAntes=100 rxDepois=20 txDepois=20
 ABR equipe versao=producao edicoes=10 rxAntes=200 txAntes=1000 rxDepois=100 txDepois=100
 ABR equipe versao=laboratorio edicoes=10 rxAntes=200 txAntes=1000 rxDepois=20 txDepois=21
+ABR equipe zona inteira conversas=10 alteradas=1 rxAntes=1000 txAntes=0 rxDepois=100 txDepois=0
 ** TEST SUCCEEDED **
 """
 
@@ -115,6 +116,9 @@ ABR equipe versao=laboratorio edicoes=10 rxAntes=200 txAntes=1000 rxDepois=20 tx
         self.assertEqual((dez["base"], dez["proposta"]), (4905 + 8364 + 1200, 2090 + 5916 + 200))
         self.assertFalse(dez["atingiu_80"])
         self.assertIn("laboratorio_10_edicoes", resultado["recorrente"])
+        self.assertEqual(resultado["cenarios"]["zona_inteira_10_conversas_1_alteradas"],
+                         dict(base=1000, proposta=100, reducao=0.9))
+        self.assertNotIn("zona_inteira", " ".join(resultado["recorrente"]))
         self.assertEqual(resultado["primeiro_uso"]["proposta"], 0)
         self.assertIn("whisper_small", resultado["downloads_opcionais"])
 
