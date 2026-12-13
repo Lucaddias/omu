@@ -53,9 +53,8 @@ struct SecaoDeResumo: View {
                 if modelos.baixando {
                     if modelos.baixandoResumo { ProgressoDeModelo(modelos: modelos) }
                 } else if modelos.pastaEscolhida == nil {
-                    Button("Baixar Qwen (%@)".localized(
-                        ModelosViewModel.formatarTamanho(Pesos.qwen35_9B.bytes)
-                    ), action: modelos.baixarResumo)
+                    let tamanho = ModelosViewModel.formatarTamanho(Pesos.qwen35_9B.bytes)
+                    Button("Baixar Qwen (%@)".localized(tamanho)) { modelos.baixarResumo() }
                 }
             }
 

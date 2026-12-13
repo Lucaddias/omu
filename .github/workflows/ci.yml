@@ -48,7 +48,7 @@ jobs:
           set -o pipefail
           xcodebuild -version
           log="$RUNNER_TEMP/omu-test.log"
-          trap 'grep -E "error:|recorded an issue|fatal error|Stack dump" "$log" | tail -40 || true' ERR
+          trap 'grep -E "error:|recorded an issue|fatal error|Stack dump|While |Swift version|Compiling with|Assertion failed|LLVM ERROR" "$log" | tail -40 || true' ERR
           xcodebuild test \
             -project Loro.xcodeproj \
             -scheme Loro \
