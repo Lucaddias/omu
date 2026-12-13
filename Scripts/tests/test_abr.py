@@ -83,3 +83,74 @@ class MatrizGlobal(unittest.TestCase):
         base["macOS"]["gravacao"][0]["segundos"] = 20
         with self.assertRaises(ValueError):
             avaliar_global(base, nova)
+
+
+class SimulacaoLocal(unittest.TestCase):
+    LOG = """ABR Calendar URL + JSON (bytes) 4905 → 2090􁁙 Test "x" passed
+ABR Granola JSON ida e volta: 8364 → 5916
+ABR equipe versao=producao edicoes=1 rxAntes=200 txAntes=100 rxDepois=100 txDepois=100
+ABR equipe versao=laboratorio edicoes=1 rxAntes=200 txAntes=100 rxDepois=20 txDepois=20
+ABR equipe versao=producao edicoes=10 rxAntes=200 txAntes=1000 rxDepois=100 txDepois=100
+ABR equipe versao=laboratorio edicoes=10 rxAntes=200 txAntes=1000 rxDepois=20 txDepois=21
+** TEST SUCCEEDED **
+"""
+
+    def modulo(self):
+        import importlib.util
+        from pathlib import Path
+        caminho = Path(__file__).resolve().parents[1] / "avaliacao" / "simulacao-local.py"
+        spec = importlib.util.spec_from_file_location("simulacao_local", caminho)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo
+
+    def test_consolida_medianas_e_separa_primeiro_uso(self):
+        sim = self.modulo()
+        resultado = sim.consolidar([sim.ler(self.LOG)] * 3)
+        self.assertFalse(resultado["trafego_real"])
+        self.assertEqual(resultado["cenarios"]["equipe_laboratorio_10_edicoes"],
+                         dict(base=1200, proposta=41, reducao=0.9658))
+        self.assertEqual(resultado["padrao_de_producao"], "producao")
+        dez = resultado["recorrente"]["producao_10_edicoes"]
+        self.assertEqual((dez["base"], dez["proposta"]), (4905 + 8364 + 1200, 2090 + 5916 + 200))
+        self.assertFalse(dez["atingiu_80"])
+        self.assertIn("laboratorio_10_edicoes", resultado["recorrente"])
+        self.assertEqual(resultado["primeiro_uso"]["proposta"], 0)
+        self.assertIn("whisper_small", resultado["downloads_opcionais"])
+
+    def test_incremental_opcional_e_casos_separados(self):
+        sim = self.modulo()
+        extra = ("ABR equipe versao=incremental edicoes=1 rxAntes=200 txAntes=100 rxDepois=4750 txDepois=218\n"
+                 "ABR incremental caso=eco rx=53 tx=4\n")
+        log = self.LOG.replace("** TEST SUCCEEDED **", extra + "** TEST SUCCEEDED **")
+        resultado = sim.consolidar([sim.ler(log)] * 3)
+        anterior = sim.consolidar([sim.ler(self.LOG)] * 3)
+        for chave in ("cenarios", "recorrente"):
+            for nome, valor in anterior[chave].items():
+                self.assertEqual(resultado[chave][nome], valor)
+        um = resultado["recorrente"]["incremental_1_edicoes"]
+        self.assertEqual(um["proposta"], 2090 + 5916 + 4750 + 218)
+        self.assertEqual(resultado["casos_incrementais"], {"eco": dict(rx=53, tx=4)})
+        self.assertNotIn("caso_eco", resultado["cenarios"])
+        self.assertEqual(resultado["padrao_de_producao"], "producao")
+        with self.assertRaises(ValueError):
+            sim.ler(log.replace("** TEST SUCCEEDED **", "ABR incremental caso=eco rx=1 tx=1\n** TEST SUCCEEDED **"))
+
+    def test_rejeita_log_incompleto_ou_falho(self):
+        sim = self.modulo()
+        for texto in (self.LOG.replace("** TEST SUCCEEDED **", "** TEST FAILED **"),
+                      self.LOG.replace("ABR Granola", "Outro"),
+                      self.LOG.replace("versao=laboratorio", "versao=outra"),
+                      self.LOG + "ABR Calendar URL + JSON (bytes) 1 → 1\n"):
+            with self.assertRaises(ValueError):
+                sim.ler(texto)
+        with self.assertRaises(ValueError):
+            sim.consolidar([sim.ler(self.LOG)] * 2)
+
+    def test_abr_recusa_simulacao_como_real(self):
+        sim = self.modulo()
+        resultado = sim.consolidar([sim.ler(self.LOG)] * 3)
+        with self.assertRaises(ValueError):
+            comparar(resultado, resultado)
+        with self.assertRaises(ValueError):
+            avaliar_global(resultado, resultado)
