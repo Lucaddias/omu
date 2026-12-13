@@ -115,6 +115,29 @@ O reconhecimento usa SpeechAnalyzer se o idioma já está instalado. Caso contr�
 
 No mesmo M5, o SpeechAnalyzer pt_BR obteve WER de **8,4%** nas duas execuções das 100 falas. Na primeira houve 226 substituições, 51 remoções e 37 inserções em 3.728 palavras. O CER foi 3,1%. A avaliação inclui a preparação do analisador no tempo de processamento. Não houve pré-carga separada. O sistema já tinha o idioma instalado e o app não precisou baixar um peso do catálogo. O nettop não listou o PID do avaliador na tentativa de coleta. O tráfego desse ensaio ficou sem medida.
 
+### Leitura, transcrição e primeiro uso
+
+Validação funcional local, sem microfone, sem som e sem contas. Usa só a voz pt-BR e o idioma pt_BR do Speech já instalados no sistema. Nenhum teste baixa voz, idioma ou peso.
+
+- A leitura em voz alta escolhia a voz pelo idioma do sistema. Num Mac em `en_BR`, `AVSpeechSynthesisVoice.currentLanguageCode()` devolve `en-US`, e uma transcrição em português saía com pronúncia inglesa. Agora a voz segue o idioma detectado no texto (`NLLanguageRecognizer`, local), de preferência na região do sistema, e cai na voz do sistema se não houver voz instalada no idioma.
+- A voz pt-BR sintetiza em memória com `AVSpeechSynthesizer.write`, sem reprodução: PCM Float32 a 22.050 Hz, pico acima de 0,05 e RMS acima de 0,005 numa frase de mais de 1 s. Parar no primeiro buffer encerra a síntese antes do fim.
+- Com um sintetizador de teste, `lendo` fica falso com texto vazio, só termina na última fala, volta a falso ao parar, e o cancelamento atrasado de uma leitura anterior não encerra a nova.
+- Ida e volta: a fala sintetizada em pt-BR é reconhecida pelo SpeechAnalyzer pt_BR com as palavras esperadas.
+- Primeiro uso pelo caminho do app (`Biblioteca.registrar` → fila → pipeline): preferências novas escolhem Apple, o modo de resumo começa local, a pasta de modelos começa e termina vazia, a fixture sintética `fala_ola_mundo.wav` é transcrita com `apple-speech-local`, a transcrição fica no repositório e o estado é "transcrito", sem resumo.
+
+Comandos, numa cópia isolada da ponta:
+
+```sh
+OMU_TESTAR_SPEECH=1 swift test --filter "LeituraEmVozAltaTests|TranscricaoAppleTests|ReproducaoTests"   # em PapagaioCore
+./Scripts/testa-papagaio-core.sh
+PAPAGAIO_TEST_MODE=1 TEST_RUNNER_OMU_TESTAR_SPEECH=1 xcodebuild -project Loro.xcodeproj -scheme Loro -destination platform=macOS test
+xcodebuild -project Loro.xcodeproj -scheme OmuIOS -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+Resultado num Mac com macOS 27.2: 21 testes no filtro, 306 + 20 no PapagaioCore e 202 no app passaram, e o build iOS genérico concluiu. Sem `OMU_TESTAR_SPEECH=1`, os testes que dependem do Speech ficam desligados, como na CI. Os testes de voz ficam desligados quando não há voz pt instalada.
+
+Não verificado: a leitura audível de ponta a ponta (`speak`), a escolha de voz no iPhone, a primeira abertura da interface, permissões do sistema numa conta nova e o comportamento sem o idioma pt_BR instalado. Neste último caso o código tenta o SFSpeechRecognizer local, que pede autorização. Não foi executado para não alterar permissões do sistema.
+
 ### Prévia em tempo real
 
 O gerador usa a voz Luciana para produzir 12 frases com palavras finais distintas. O fim de cada frase corresponde à última amostra com amplitude absoluta acima de 100 em PCM Int16. A reprodução grava 20 ms por vez em um WAV aberto, na velocidade da fala. O teste usa o mesmo leitor da gravação e mede a primeira hipótese que contém a palavra final no MainActor. Uma marca anterior ao fim da palavra conta como atraso zero. O teste falha se faltar uma marca ou o atraso ultrapassar dois segundos.
@@ -243,6 +266,60 @@ Com a identidade pela etiqueta, as linhas de produção ficaram iguais às anter
 
 O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. No padrão de produção, ele passa de 80% apenas com 10 edições agrupadas e não chega a 90%. Com 1 edição, a conversa recebida e o único envio somam 28.661 bytes de JSON que clientes anteriores precisam ler. Mesmo com Calendar e Granola em zero, a redução ficaria em 59,4%. O laboratório mostra o efeito da compressão, que depende de uma negociação de formato inexistente e não conta como resultado do app.
 
+### Snapshot e deltas no laboratório
+
+Esta seção é só simulação local. O app, o formato gravado, o esquema do CloudKit, os serviços e as contas não mudaram.
+
+`ClienteIncrementalABR`, em `PapagaioTests/EquipesCloudKitTests.swift`, ocupa o lugar do transporte. A biblioteca, a fila e o sincronizador continuam os reais e entregam o mesmo JSON de produção. O cliente transmite outra coisa:
+
+| Peça | Conteúdo | Bytes contados |
+|---|---|---|
+| Snapshot | `OMS1`, versão (UInt32), resumo SHA-256 de 16 bytes do JSON canônico e o `OMZ1` do app | 24 + `OMZ1` |
+| Delta | `OMD1`, versão base, versão nova, resumo do resultado, indicador e operações JSON por campo, em LZFSE quando diminui | 29 + operações |
+| Listagem | Nome do registro, versão, versão do snapshot, versão do JSON e exclusão | 49 por registro, mais 4 do marcador |
+| Pedidos e respostas | Nome do registro em cada pedido, confirmações e versão atual no conflito | Todos |
+
+O servidor simulado só aceita um delta sobre a versão atual. Outro dispositivo que envia sobre uma versão antiga recebe conflito, baixa os deltas que faltam e mescla em três vias. Num campo alterado dos dois lados vence a revisão mais nova. Cada delta traz o resumo do resultado. Um resumo divergente descarta a cópia local e recomeça do snapshot. Quando os deltas passam de um quarto do snapshot, quem envia grava um snapshot novo e os anteriores são descartados. O protocolo conta nomes de registro, versões, pedidos e confirmações que a referência e a produção não contam. A comparação favorece a referência.
+
+Mesma conversa, mesma sequência e mesma referência do teste `simularTrafegoDeEdicoesABR`. Na leitura inicial fria o cliente não tem cache e baixa o snapshot. A consulta periódica devolve só a própria versão, reconhecida sem conteúdo. Um terceiro cliente sem cache reconstitui o JSON do último envio byte a byte. Medianas de três execuções completas dos testes do app com Xcode 27.2 no M5, em bytes:
+
+| Recorrente | Referência | Produção | Laboratório `OMZ1` | Laboratório incremental | Redução incremental |
+|---:|---:|---:|---:|---:|---:|
+| 1 edição | 70.591 | 36.667 | 17.256 | 12.971 | 81,6% |
+| 3 edições | 127.969 | 36.667 | 17.254 | 12.971 | 89,9% |
+| 10 edições | 328.801 | 36.668 | 17.254 | 12.972 | 96,0% |
+
+A equipe contribui com 4.965 bytes na mediana. São 4.633 do snapshot, 106 das duas listagens, 174 do delta com o nome do registro e 52 de pedidos e confirmações. O snapshot varia algumas dezenas de bytes entre execuções, como o `OMZ1`. Calendar e Granola mantêm 2.090 e 5.916 bytes. A produção reproduz os valores do #69 e do #70. A referência com 10 edições variou 4 bytes em relação ao lote do #70, pelas datas no JSON, e a redução arredondada não mudou.
+
+| Caso, `protocoloIncrementalABRCasos` | RX + TX | Verificação |
+|---|---:|---|
+| Leitura inicial quente, cache da sessão anterior | 296 | Só listagens e o delta, sem snapshot |
+| Conflito em campos diferentes | 508 | Os dois clientes chegam ao mesmo JSON |
+| Mesmo campo, envio mais antigo | Sem envio | Fica a revisão mais nova |
+| Delta recebido de outro cliente | 214 | JSON igual ao do remetente |
+| Eco do próprio envio | 57 | Sem conteúdo |
+| Cache corrompido | 5.327 | Resumo diverge, volta ao snapshot e reconstitui |
+| Perda de cache | 5.181 | Snapshot e deltas, mesmo JSON |
+| 40 envios separados | 20.539 | Compactação; a leitura fria seguinte custa 5.253 |
+| Cliente antigo grava JSON | 28.709 | O cliente novo baixa o JSON inteiro e passa a gravar JSON |
+| Exclusão | 57 | Chega como remoção e limpa o cache |
+
+```sh
+python3 Scripts/avaliacao/simulacao-local.py --markdown /tmp/abr-sim-{1,2,3}.log
+```
+
+O script aceita logs sem a versão incremental e mantém os resultados anteriores. As linhas incrementais ficam fora de `padrao_de_producao`.
+
+#### Limites observados
+
+- 80% foi alcançado nas três intensidades. 90% só com 10 edições.
+- Com 1 edição, 90% exigiria no máximo 7.059 bytes. Só Calendar e Granola já somam 8.006.
+- Com 3 edições, 90% exigiria no máximo 12.796 bytes. Faltam 175. O snapshot frio é 93% dos bytes da equipe e já é o `OMZ1` do app.
+- A leitura quente daria 88,2%, 93,5% e 97,5%, mas a referência foi medida a frio. Não entra na conta.
+- Um cliente antigo na equipe obriga a voltar ao JSON. Nesse caso o custo é o da produção. Sem um registro de capacidades por participante no esquema, o protocolo não pode ser ativado.
+- Operações por campo substituem uma lista inteira quando o tamanho muda. Inserir ou remover um trecho reenvia todos os trechos.
+- No CloudKit real, a versão condicional exigiria registros novos e `savePolicy` com `recordChangeTag`. Isso não foi modelado nem medido, assim como metadados de registro, TLS e cabeçalhos.
+
 ### Primeiro uso e downloads opcionais
 
 Na referência o Whisper Turbo, com 574.041.195 bytes, era obrigatório para transcrever, mesmo no modo de resumo pela nuvem privada. Com o resumo local o Qwen somava mais 6.169.341.984 bytes. A proposta usa por padrão o reconhecimento da Apple e não baixa pesos quando o pt_BR já está instalado no sistema. Pela contagem do catálogo, o download do app no primeiro uso cai de 574.041.195 para 0 bytes. Essa redução vem de tamanhos declarados, não de captura. Ela não inclui cabeçalhos, chamadas de autenticação, recursos de idioma baixados pelo sistema, nem o tráfego da nuvem privada.
@@ -262,8 +339,9 @@ Na referência o Whisper Turbo, com 574.041.195 bytes, era obrigatório para tra
 | Meta global | 80% de RX+TX, objetivo de 90%, por plataforma, com a matriz completa medida em tráfego real | Sem comprovação. Não há captura |
 | Primeiro uso com Apple já presente | Bytes de pesos do catálogo que o app baixa para transcrever, com o pt_BR já instalado no sistema | 574.041.195 para 0 pela contagem do catálogo. Não é captura e exclui o que o sistema baixa |
 | Recorrente com 1, 3 e 10 edições | Conteúdo JSON e anexos no transporte simulado, mais Calendar e Granola | 48,1%, 71,4% e 88,8% no padrão de produção |
+| Recorrente no laboratório incremental | Snapshot `OMZ1` frio e deltas versionados, mesma base | 81,6%, 89,9% e 96,0%. Simulado, fora do app |
 
-O primeiro uso não compensa o recorrente nem prova a meta global. No recorrente com uma edição restam a conversa recebida e um envio em JSON, que clientes anteriores precisam ler. Reduzir esses bytes exigiria outro formato no anexo, que depende de negociação de capacidades e de esquema novo, ou de enviar só a diferença, que também muda o esquema. Nenhum dos dois foi feito.
+O primeiro uso não compensa o recorrente nem prova a meta global. No recorrente com uma edição restam a conversa recebida e um envio em JSON, que clientes anteriores precisam ler. Reduzir esses bytes exigiria outro formato no anexo, que depende de negociação de capacidades e de esquema novo, ou de enviar só a diferença, que também muda o esquema. Os dois foram simulados juntos em "Snapshot e deltas no laboratório". Nenhum foi implementado no app.
 
 ### Lacunas
 

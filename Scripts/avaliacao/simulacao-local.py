@@ -22,13 +22,17 @@ OPCIONAIS = {"whisper_tiny": 32_152_673, "whisper_base": 59_707_625,
 PADROES = {
     "calendar": re.compile(r"ABR Calendar URL \+ JSON \(bytes\) (\d+) → (\d+)"),
     "granola": re.compile(r"ABR Granola JSON ida e volta: (\d+) → (\d+)"),
-    "equipe": re.compile(r"ABR equipe versao=(producao|laboratorio) edicoes=(\d+) "
+    "equipe": re.compile(r"ABR equipe versao=(producao|laboratorio|incremental) edicoes=(\d+) "
                          r"rxAntes=(\d+) txAntes=(\d+) rxDepois=(\d+) txDepois=(\d+)"),
+    "caso": re.compile(r"ABR incremental caso=(\w+) rx=(\d+) tx=(\d+)"),
 }
 
 # Produção grava JSON compatível com clientes anteriores. O laboratório usa OMZ1,
 # que essas versões não leem, e não pode ser somado ao uso recorrente do app.
 VERSOES = ("producao", "laboratorio")
+# Snapshot OMZ1 versionado e deltas por campo, só nos testes. Opcional para que
+# os logs anteriores a ele continuem válidos com os mesmos resultados.
+OPCIONAIS_DE_LABORATORIO = ("incremental",)
 
 
 def ler(texto):
@@ -42,7 +46,9 @@ def ler(texto):
             if not achado:
                 continue
             grupos = achado.groups()
-            if nome == "equipe":
+            if nome == "caso":
+                chave, (antes, depois) = f"caso_{grupos[0]}", (int(grupos[1]), int(grupos[2]))
+            elif nome == "equipe":
                 valores = [int(v) for v in grupos[1:]]
                 chave = f"equipe_{grupos[0]}_{valores[0]}_edicoes"
                 antes, depois = valores[1] + valores[2], valores[3] + valores[4]
@@ -71,13 +77,16 @@ def consolidar(execucoes):
         raise ValueError("Use ao menos três execuções")
     if len({frozenset(e) for e in execucoes}) != 1:
         raise ValueError("Execuções com cenários diferentes")
-    cenarios = {}
-    for nome in sorted(execucoes[0]):
+    cenarios, casos = {}, {}
+    for nome in sorted(n for n in execucoes[0] if n.startswith("caso_")):
+        casos[nome[len("caso_"):]] = dict(rx=statistics.median(e[nome][0] for e in execucoes),
+                                          tx=statistics.median(e[nome][1] for e in execucoes))
+    for nome in sorted(n for n in execucoes[0] if not n.startswith("caso_")):
         antes = statistics.median(e[nome][0] for e in execucoes)
         depois = statistics.median(e[nome][1] for e in execucoes)
         cenarios[nome] = dict(base=antes, proposta=depois, reducao=reducao(antes, depois))
     recorrente = {}
-    for versao in VERSOES:
+    for versao in VERSOES + OPCIONAIS_DE_LABORATORIO:
         intensidades = sorted(int(n.split("_")[2]) for n in cenarios if n.startswith(f"equipe_{versao}_"))
         for edicoes in intensidades:
             partes = ["calendar", "granola", f"equipe_{versao}_{edicoes}_edicoes"]
@@ -93,6 +102,9 @@ def consolidar(execucoes):
         recorrente=recorrente,
         padrao_de_producao="producao",
         laboratorio="OMZ1 ilegível por clientes anteriores; sem negociação de formato, fora do padrão",
+        incremental=("laboratório: snapshot OMZ1 versionado e deltas por campo, leitura inicial fria; "
+                     "exige negociação e esquema inexistentes, fora do padrão"),
+        casos_incrementais=casos,
         primeiro_uso=dict(
             base=TURBO, proposta=0, reducao=reducao(TURBO, 0),
             origem="catálogo: Turbo obrigatório em a5bd6b2; Apple pt_BR já instalado na proposta",
@@ -117,6 +129,8 @@ def tabela(resultado):
         linhas.append(f"| {nome} | {n(c['base'])} | {n(c['proposta'])} | {pct(c['reducao'])} |")
     for nome, c in resultado["recorrente"].items():
         linhas.append(f"| recorrente ({nome}) | {n(c['base'])} | {n(c['proposta'])} | {pct(c['reducao'])} |")
+    for nome, c in resultado.get("casos_incrementais", {}).items():
+        linhas.append(f"| incremental, {nome} (rx + tx) | | {n(c['rx'] + c['tx'])} | |")
     p = resultado["primeiro_uso"]
     linhas.append(f"| primeiro uso (catálogo) | {n(p['base'])} | {n(p['proposta'])} | {pct(p['reducao'])} |")
     return "\n".join(linhas)
