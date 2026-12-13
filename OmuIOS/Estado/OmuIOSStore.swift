@@ -1,5 +1,7 @@
+import CoreData
 import Foundation
 import Observation
+import os
 import PapagaioCore
 import SwiftData
 import UIKit
@@ -113,8 +115,22 @@ final class OmuIOSStore {
     private let cicloDeVida: CicloDeVidaDeModelos
     private let motoresLocais: MotoresLocais
     private let diarizador: GerenciadorDeModelosDeDiarizacao
-    private let espacoPessoal: EspacoID
+    private var espacoPessoal: EspacoID
     private var repositorio: SwiftDataRepository?
+
+    // MARK: - iCloud pessoal
+
+    /// Mesmo container das equipes do Mac: a biblioteca pessoal é espelhada
+    /// no banco privado e o áudio sobe à parte, baixado só ao abrir.
+    static let containerDoICloud = "iCloud.com.papagaio.Papagaio"
+    private static let chaveDoEspacoPessoal = "omu.ios.espacoPessoal"
+    private static let logger = Logger(subsystem: "com.papagaio.Papagaio", category: "icloud")
+    private let audioNoICloud: SincronizadorDeAudioNoICloud
+    /// Conversas cujo áudio está vindo do iCloud agora.
+    private(set) var baixandoAudioDoICloud: Set<ArquivoID> = []
+    @ObservationIgnored private var tarefaDeEnvioDeAudio: Task<Void, Never>?
+    @ObservationIgnored private var recargaPorMudancaRemota: Task<Void, Never>?
+    @ObservationIgnored private var observadorDeMudancasRemotas: (any NSObjectProtocol)?
 
     // MARK: - Estado do modelo Whisper
 
@@ -174,6 +190,10 @@ final class OmuIOSStore {
         )
         self.diarizador = GerenciadorDeModelosDeDiarizacao.embutido()
         self.espacoPessoal = Self.espacoPessoalPadrao()
+        self.audioNoICloud = .padrao(
+            armazenamento: armazenamento,
+            identificadorDoContainer: Self.containerDoICloud
+        )
 
         atualizarEstadoDoModelo()
         observadorDeMemoria = NotificationCenter.default.addObserver(
@@ -193,6 +213,9 @@ final class OmuIOSStore {
         if let observadorDeMemoria {
             NotificationCenter.default.removeObserver(observadorDeMemoria)
         }
+        if let observadorDeMudancasRemotas {
+            NotificationCenter.default.removeObserver(observadorDeMudancasRemotas)
+        }
     }
 
     func inicializar() async {
@@ -203,14 +226,97 @@ final class OmuIOSStore {
         await cicloDeVida.registrar(diarizador)
 
         do {
-            let container = try SwiftDataRepository.containerLocal(nome: "Papagaio")
+            let container = try SwiftDataRepository.containerLocal(
+                nome: "Papagaio",
+                containerDoICloud: Self.containerDoICloud
+            )
             self.repositorio = SwiftDataRepository(modelContainer: container)
         } catch {
             erroGeral = "Não foi possível abrir o banco local: \(error.localizedDescription)"
         }
 
         atualizarEstadoDoModelo()
+        observarMudancasRemotas()
         await carregar()
+        await sincronizarComICloud()
+    }
+
+    // MARK: - iCloud pessoal
+
+    /// O espelho do iCloud grava no banco o que chegou de outro aparelho; a
+    /// lista é recarregada pouco depois, uma vez por rajada.
+    private func observarMudancasRemotas() {
+        guard observadorDeMudancasRemotas == nil else { return }
+        observadorDeMudancasRemotas = NotificationCenter.default.addObserver(
+            forName: .NSPersistentStoreRemoteChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.agendarRecargaPorMudancaRemota() }
+        }
+    }
+
+    private func agendarRecargaPorMudancaRemota() {
+        recargaPorMudancaRemota?.cancel()
+        recargaPorMudancaRemota = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self else { return }
+            await self.carregar()
+        }
+    }
+
+    /// Combina com os outros aparelhos da conta qual é o espaço pessoal e
+    /// sobe o áudio pendente. Roda ao abrir e ao voltar para o app.
+    func sincronizarComICloud() async {
+        guard let repositorio else { return }
+        let local = espacoPessoal
+        switch EspacoPessoalNoICloud.decidir(
+            local: local,
+            compartilhado: EspacoPessoalNoICloud.lerCompartilhado()
+        ) {
+        case .manter:
+            break
+        case .publicar(let espacoPublicado):
+            EspacoPessoalNoICloud.publicar(espacoPublicado)
+        case .adotar(let comum):
+            do {
+                try await repositorio.moverArquivos(doEspaco: local, para: comum)
+                UserDefaults.standard.set(comum.rawValue.uuidString, forKey: Self.chaveDoEspacoPessoal)
+                espacoPessoal = comum
+                await carregar()
+            } catch {
+                Self.logger.error("espaço pessoal do iCloud não adotado: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        agendarEnvioDeAudioNoICloud()
+    }
+
+    /// Sobe em segundo plano o áudio que ainda não está no iCloud.
+    func agendarEnvioDeAudioNoICloud() {
+        let candidatos = arquivos
+        let audioNoICloud = audioNoICloud
+        let anterior = tarefaDeEnvioDeAudio
+        tarefaDeEnvioDeAudio = Task(priority: .utility) {
+            await anterior?.value
+            await audioNoICloud.enviarPendentes(candidatos)
+        }
+    }
+
+    /// Traz do iCloud o áudio de uma conversa gravada em outro aparelho.
+    /// `true` quando, ao final, o áudio está aqui.
+    @discardableResult
+    func baixarAudioDoICloudSeNecessario(_ arquivo: Arquivo) async -> Bool {
+        guard !arquivo.semAudio else { return false }
+        if SincronizadorDeAudioNoICloud.audioPresente(arquivo, em: armazenamento) { return true }
+        guard !baixandoAudioDoICloud.contains(arquivo.id) else { return false }
+        baixandoAudioDoICloud.insert(arquivo.id)
+        defer { baixandoAudioDoICloud.remove(arquivo.id) }
+        do {
+            return try await audioNoICloud.baixarSeNecessario(arquivo)
+        } catch {
+            Self.logger.error("áudio não baixado do iCloud: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
     }
 
     // MARK: - Nuvem privada (Apple Private Cloud Compute)
@@ -368,6 +474,7 @@ final class OmuIOSStore {
         do {
             let lista = try await repositorio.listarParaBiblioteca(espaco: espacoPessoal)
             arquivos = lista.sorted { $0.entradaNaBiblioteca > $1.entradaNaBiblioteca }
+            agendarEnvioDeAudioNoICloud()
         } catch {
             erroGeral = "Não foi possível carregar as conversas: \(error.localizedDescription)"
         }
@@ -397,6 +504,8 @@ final class OmuIOSStore {
             try await repositorio.moverParaLixeira(arquivo.id)
             try await repositorio.apagar(arquivo.id, em: armazenamento)
             arquivos.removeAll { $0.id == arquivo.id }
+            let audioNoICloud = audioNoICloud
+            Task { await audioNoICloud.remover(arquivo.id) }
         } catch {
             erroGeral = "Não foi possível apagar a conversa: \(error.localizedDescription)"
         }
@@ -880,12 +989,14 @@ final class OmuIOSStore {
             arquivos[indice] = atualizado
         } else {
             arquivos.insert(atualizado, at: 0)
+            // Conversa nova (gravada ou importada): o áudio sobe ao iCloud.
+            agendarEnvioDeAudioNoICloud()
         }
         arquivos.sort { $0.entradaNaBiblioteca > $1.entradaNaBiblioteca }
     }
 
     private static func espacoPessoalPadrao() -> EspacoID {
-        let chave = "omu.ios.espacoPessoal"
+        let chave = chaveDoEspacoPessoal
         if let texto = UserDefaults.standard.string(forKey: chave),
            let uuid = UUID(uuidString: texto) {
             return EspacoID(rawValue: uuid)

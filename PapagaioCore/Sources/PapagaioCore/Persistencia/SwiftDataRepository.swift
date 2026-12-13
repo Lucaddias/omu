@@ -23,11 +23,36 @@ public actor SwiftDataRepository: ArquivoRepository {
     }
 
     /// Container local, com o schema completo do app.
+    ///
+    /// Com `containerDoICloud`, o mesmo arquivo do banco passa a ser espelhado
+    /// no banco privado do iCloud da pessoa (`NSPersistentCloudKitContainer`),
+    /// e a biblioteca aparece no iPhone, no iPad e no Mac da mesma conta. O
+    /// áudio não entra no espelho: fica no disco e vai pelo
+    /// `SincronizadorDeAudioNoICloud`, sob demanda.
+    ///
+    /// Sem conta do iCloud o espelho fica parado e o banco funciona como antes.
+    /// Se o container não puder ser aberto com o espelho (build sem os
+    /// entitlements, como os testes e a CI), o banco abre só local.
     public static func containerLocal(
         nome: String = "Papagaio",
-        emMemoria: Bool = false
+        emMemoria: Bool = false,
+        containerDoICloud: String? = nil
     ) throws -> ModelContainer {
         let schema = esquemaLocal()
+        if let containerDoICloud, !emMemoria {
+            let espelhada = ModelConfiguration(
+                nome,
+                schema: schema,
+                cloudKitDatabase: .private(containerDoICloud)
+            )
+            do {
+                return try ModelContainer(for: schema, configurations: [espelhada])
+            } catch {
+                logger.error(
+                    "Banco sem espelho no iCloud: \(error.localizedDescription, privacy: .public)"
+                )
+            }
+        }
         let configuracao = ModelConfiguration(
             nome,
             schema: schema,
@@ -92,6 +117,12 @@ public actor SwiftDataRepository: ArquivoRepository {
 
         let existente = try buscarPersistido(id: a.id)
         let persistido = existente ?? ArquivoPersistido(id: a.id.rawValue)
+        // Com o banco espelhado no iCloud, cada filho regravado vira registros
+        // apagados e criados de novo em todos os aparelhos. Renomear uma
+        // conversa não pode reenviar a transcrição inteira, e duas edições
+        // concorrentes não podem somar dois conjuntos de trechos. Só o que
+        // mudou é regravado; na dúvida (comparação diferente), regrava.
+        let atual = existente.map { Self.paraDominio($0) }
 
         persistido.titulo = a.titulo
         persistido.criadoEm = a.criadoEm
@@ -109,20 +140,34 @@ public actor SwiftDataRepository: ArquivoRepository {
         if existente == nil || a.apagadoEm != nil {
             persistido.apagadoEm = a.apagadoEm
         }
-        persistido.espaco = try espacoPersistido(a.espaco)
+        if persistido.espaco?.id != a.espaco.rawValue {
+            persistido.espaco = try espacoPersistido(a.espaco)
+        }
 
         if existente == nil { modelContext.insert(persistido) }
 
-        // Trechos, insights e notas são reescritos por inteiro. Eles chegam
-        // como valores no `Arquivo` de domínio, e reconciliar item a item
-        // custaria mais que regravar. `ordem` preserva a sequência de notas
-        // quando duas compartilham o mesmo timestamp.
-        regravarTrechos(a.trechos, em: persistido)
-        regravarResumo(a.resumo, em: persistido)
+        // Trechos, insights e notas que mudaram são reescritos por inteiro.
+        // Eles chegam como valores no `Arquivo` de domínio, e reconciliar item
+        // a item custaria mais que regravar. `ordem` preserva a sequência de
+        // notas quando duas compartilham o mesmo timestamp.
+        if atual?.trechos != a.trechos {
+            regravarTrechos(a.trechos, em: persistido)
+        }
+        if atual?.resumo != a.resumo {
+            regravarResumo(a.resumo, em: persistido)
+        }
 
+        if atual?.notas != a.notas {
+            regravarNotas(a.notas, em: persistido)
+        }
+
+        try salvarContexto()
+    }
+
+    private func regravarNotas(_ notas: [NotaDaConversa], em persistido: ArquivoPersistido) {
         for antiga in persistido.notas ?? [] { modelContext.delete(antiga) }
         persistido.notas = []
-        for (ordem, nota) in a.notas.enumerated() {
+        for (ordem, nota) in notas.enumerated() {
             let persistida = NotaPersistida(id: nota.id)
             persistida.texto = nota.texto
             persistida.start = nota.start
@@ -132,8 +177,6 @@ public actor SwiftDataRepository: ArquivoRepository {
             persistida.arquivo = persistido
             modelContext.insert(persistida)
         }
-
-        try salvarContexto()
     }
 
     /// Ver `ArquivoRepository.salvarResultadoDoProcessamento`.
@@ -494,6 +537,29 @@ public actor SwiftDataRepository: ArquivoRepository {
     /// Esta operação é idempotente: depois da primeira execução, todos os
     /// arquivos já apontam para `destino` e nenhum espaço antigo resta para
     /// remover.
+    /// Passa os registros de `origem` para `destino`, ativos e na lixeira.
+    ///
+    /// Usado quando aparelhos da mesma conta do iCloud combinam qual é o
+    /// espaço pessoal: as conversas deste aparelho entram no espaço comum e
+    /// aparecem nos outros. O espaço de origem fica vazio e não é apagado (a
+    /// regra de exclusão em cascata não alcança nada).
+    @discardableResult
+    public func moverArquivos(doEspaco origem: EspacoID, para destino: EspacoID) throws -> Int {
+        guard origem != destino else { return 0 }
+        let alvo = origem.rawValue
+        let descritor = FetchDescriptor<ArquivoPersistido>(
+            predicate: #Predicate { $0.espaco?.id == alvo }
+        )
+        let arquivos = try modelContext.fetch(descritor)
+        guard !arquivos.isEmpty else { return 0 }
+        let espacoDestino = try espacoPersistido(destino)
+        for arquivo in arquivos {
+            arquivo.espaco = espacoDestino
+        }
+        try salvarContexto()
+        return arquivos.count
+    }
+
     public func migrarTodosOsEspacos(para destino: EspacoID) throws {
         let idDoDestino = destino.rawValue
         let espacoDestino = try espacoPersistido(destino)
