@@ -34,7 +34,15 @@ def medir(pid, segundos):
     return dict(rx=rx, tx=tx, segundos=segundos)
 
 
+def rejeitar_simulacao(*dados):
+    """Resultados de Scripts/avaliacao/simulacao-local.py não são tráfego medido."""
+    for item in dados:
+        if isinstance(item, dict) and (item.get("tipo") == "simulacao_local" or item.get("trafego_real") is False):
+            raise ValueError("Simulação local não substitui captura de tráfego real")
+
+
 def comparar(base, nova):
+    rejeitar_simulacao(base, nova)
     if not base or base.keys() != nova.keys():
         raise ValueError("Cenários diferentes ou ausentes")
     totais = [0, 0]
@@ -72,6 +80,7 @@ CENARIOS = {"macOS": COMUNS | {"calendar", "equipes", "mcp"}, "iOS": COMUNS}
 
 def avaliar_global(base, proposta):
     """Exige pares por plataforma, incluindo bytes delegados já deduplicados."""
+    rejeitar_simulacao(base, proposta)
     if set(base) != set(CENARIOS) or set(proposta) != set(CENARIOS):
         raise ValueError("A validação global exige macOS e iOS em ambas as versões")
     relatorios = {}
