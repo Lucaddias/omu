@@ -73,7 +73,31 @@ A prévia de voz usa o microfone e o reconhecimento local da Apple, mesmo quando
 log stream --info --predicate 'subsystem == "PapagaioCore" AND category == "TranscricaoAoVivo"'
 ```
 
-A WER da Apple e o limite de dois segundos ainda dependem de um teste autorizado de reconhecimento e captura. A leitura em voz alta usa o sintetizador da Apple sob demanda.
+## Apple no dispositivo
+
+O reconhecimento usa SpeechAnalyzer se o idioma já está instalado. Caso contrário, tenta o reconhecimento local do SFSpeechRecognizer com autorização, sem solicitar modelos remotos. A leitura em voz alta usa o sintetizador da Apple sob demanda.
+
+No mesmo M5, o SpeechAnalyzer pt_BR obteve WER de **8,4%** nas duas execuções das 100 falas. Na primeira houve 226 substituições, 51 remoções e 37 inserções em 3.728 palavras. O CER foi 3,1%. A avaliação inclui a preparação do analisador no tempo de processamento. Não houve pré-carga separada. O sistema já tinha o idioma instalado e o app não precisou baixar um peso do catálogo. O nettop não listou o PID do avaliador na tentativa de coleta. O tráfego desse ensaio ficou sem medida.
+
+### Prévia em tempo real
+
+O gerador usa a voz Luciana para produzir 12 frases com palavras finais distintas. O fim de cada frase corresponde à última amostra com amplitude absoluta acima de 100 em PCM Int16. A reprodução grava 20 ms por vez em um WAV aberto, na velocidade da fala. O teste usa o mesmo leitor da gravação e mede a primeira hipótese que contém a palavra final no MainActor. Uma marca anterior ao fim da palavra conta como atraso zero. O teste falha se faltar uma marca ou o atraso ultrapassar dois segundos.
+
+| Execução | Palavras finais reconhecidas | Mediana inferior | Máximo |
+|---|---:|---:|---:|
+| 1 | 12 de 12 | 436 ms | 973 ms |
+| 2 | 12 de 12 | 496 ms | 945 ms |
+| 3 | 12 de 12 | 483 ms | 945 ms |
+
+As 36 observações tiveram mediana de 502 ms e p95 de 945 ms. O teste não cobre todas as palavras, captura física, desenho do quadro, pausa, sotaques ou ruído. O limite de dois segundos foi observado nesse recorte. A validação completa requer a medição ponta a ponta descrita acima.
+
+```sh
+python3 Scripts/avaliacao/previa-apple.py /tmp/abr-previa
+cd PapagaioCore
+swift run papagaio-eval run --apple pt_BR --somente transcricao --limite 100 --saida /tmp/abr-apple.json
+swift run papagaio-eval previa-apple /tmp/abr-previa
+OMU_TESTAR_SPEECH=1 swift test --filter reconhecerFixtureComSpeechAnalyzer
+```
 
 ## Edições rápidas no CloudKit
 
