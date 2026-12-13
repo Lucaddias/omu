@@ -373,6 +373,11 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     private(set) var puladosNasBaixas: [String] = []
     /// Emula a5bd6b2, que pedia o registro inteiro sem olhar a revisão.
     var ignorarRevisoesConhecidas = false
+    /// Emula a5bd6b2, que buscava o registro com `record(for:)` antes de
+    /// salvar e recebia o anexo anterior junto.
+    var baixarAnexoAntesDeSalvar = false
+    /// Último conteúdo de cada registro na zona simulada.
+    private var zona: [String: Data] = [:]
 
     init(
         paginas: [[Data]],
@@ -398,6 +403,8 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         tamanhosEnviados.append(dados.count)
         enviados.append(dados)
         arquivoSalvo = dados
+        if baixarAnexoAntesDeSalvar, let anterior = zona[id] { bytesBaixados += anterior.count }
+        zona[id] = dados
     }
 
     func alteracoes(
@@ -415,6 +422,11 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         indiceDaPagina += 1
         let ultima = indiceDaPagina == paginas.count
         bytesBaixados += paginas[atual].map(\.count).reduce(0, +)
+        for dados in paginas[atual] {
+            if let payload = try? PayloadDeConversaCloudKit.decodificar(dados) {
+                zona[payload.arquivo.id.rawValue.uuidString] = dados
+            }
+        }
         return AlteracoesDeConversasCloudKit(
             registros: paginas[atual],
             removidos: ultima ? removidos : [],
@@ -454,7 +466,10 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         return resultado
     }
 
-    func definirIgnorarRevisoesConhecidas(_ valor: Bool) { ignorarRevisoesConhecidas = valor }
+    func emularReferencia(_ valor: Bool) {
+        ignorarRevisoesConhecidas = valor
+        baixarAnexoAntesDeSalvar = valor
+    }
 
     func remover(id: String, equipe: EquipeDisponivel) {}
 
@@ -936,7 +951,8 @@ func agruparEdicoesDaMesmaConversa() async throws {
 
 /// Simulação local com três versões e a mesma conversa:
 /// - referência (a5bd6b2): JSON, cada revisão enviada antes da edição seguinte,
-///   baixa o registro inteiro, inclusive o eco do próprio envio;
+///   `record(for:)` com o anexo anterior antes de cada envio, e o registro
+///   inteiro nas baixas, inclusive o eco do próprio envio;
 /// - produção: JSON compatível, revisões agrupadas, eco reconhecido pela data;
 /// - laboratório: como a produção, com o conteúdo `OMZ1`, que clientes
 ///   anteriores não leem. Não é o padrão do app.
@@ -971,7 +987,7 @@ func simularTrafegoDeEdicoesABR() async throws {
         let formato: PayloadDeConversaCloudKit.Formato = versao == .laboratorio ? .compactadoOMZ1 : .json
         let entrada = try payload.codificar(formato: formato)
         let transporte = TransporteDeConversasFake(paginas: [[entrada]])
-        await transporte.definirIgnorarRevisoesConhecidas(versao == .referencia)
+        await transporte.emularReferencia(versao == .referencia)
         let biblioteca = Biblioteca(
             armazenamento: Armazenamento(raiz: raiz),
             repositorio: SwiftDataRepository(

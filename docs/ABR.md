@@ -139,6 +139,22 @@ A opção `--longa` acrescenta 24 frases (36 no total, cerca de 88 s de fala) e 
 
 As 105 marcas reconhecidas tiveram mediana de 483 ms, p95 de 942 ms e máximo de 979 ms. A palavra "pão" ("Ela saiu para comprar pão") não apareceu em nenhuma das três execuções, então o comando terminou com código 1. A omissão conta contra a qualidade e não entra nas latências. Nenhuma palavra reconhecida passou de dois segundos.
 
+##### Omissão de "pão"
+
+Uma quarta execução registrou todas as hipóteses, sem alterar corpus nem critério: 35 de 36, máximo de 948 ms. As 45 hipóteses com a frase traziam "comprar Pelo", inclusive a frase final do SpeechAnalyzer. Não é perda de hipótese nem falha da medição. O texto foi reconhecido com outra palavra.
+
+| Verificação | Resultado |
+|---|---|
+| Formato entregue ao analisador | Igual a `bestAvailableAudioFormat`: 1 canal, 16 kHz, Int16 |
+| Corte do fim da fala no gerador | 0,19 s descartados após a última amostra acima de 100; havia pico de 12.076 nos 100 ms anteriores |
+| Sem `.fastResults` | Continuou "Pelo"; 31 de 36 e máximo de 11,1 s. Descartado |
+| Transcrição em lote do mesmo áudio | "comprar panlo" |
+| Só as frases 28 a 30, em tempo real | "Pelo", "Pan", "Plo"; 2 de 3 |
+| Frases 24 a 30, em tempo real | Uma hipótese com "pão" em 295 ms, depois "Ple" e "panle"; 7 de 7 |
+| Frases 13 a 30, em tempo real | "Ple" e "Pan"; "pão" só numa revisão a 6.001 ms; 18 de 18, código 1 |
+
+O reconhecedor do sistema alterna entre "pão" e formas como "Pelo" conforme o contexto, também no lote. O app não controla esse modelo. Não foi encontrada causa no leitor do WAV, no formato ou no relógio da medição. Usar `contextualStrings` com a palavra esperada mascararia a omissão e não foi feito. Os recortes são execuções únicas e não substituem o roteiro de 36 frases.
+
 ```sh
 python3 Scripts/avaliacao/previa-apple.py /tmp/abr-previa
 python3 Scripts/avaliacao/previa-apple.py --longa /tmp/abr-longa
@@ -177,19 +193,21 @@ O teste `simularTrafegoDeEdicoesABR` usa a mesma conversa de 60 s, com 12 trecho
 
 | Versão | Formato | Envio | Eco |
 |---|---|---|---|
-| Referência (a5bd6b2) | JSON | Cada revisão antes da edição seguinte | Baixa o anexo inteiro |
-| Produção | JSON | Revisões agrupadas na fila | Reconhecido pela revisão, sem anexo |
-| Laboratório | `OMZ1` | Revisões agrupadas na fila | Reconhecido pela revisão, sem anexo |
+| Referência (a5bd6b2) | JSON | Cada revisão antes da edição seguinte, depois de `record(for:)` com o anexo anterior | Baixa o anexo inteiro |
+| Produção | JSON | Revisões agrupadas na fila, depois de `records(for:desiredKeys: [])` sem anexo | Reconhecido pela revisão, sem anexo |
+| Laboratório | `OMZ1` | Como a produção | Reconhecido pela revisão, sem anexo |
 
-O teste confere o título final, os trechos transmitidos, o número de envios e, na produção, que cada envio é JSON decodificável sem o leitor novo. rx soma os anexos entregues pelo transporte, inclusive o eco. tx soma os anexos enviados. Medianas de três execuções, em bytes:
+Em a5bd6b2, `salvar` buscava o registro com `banco.record(for:)`, sem `desiredKeys`, para obter a versão antes de substituir o anexo. Essa busca traz todos os campos, inclusive o `CKAsset` anterior. Desde ed0f979 a busca pede `desiredKeys: []`. O transporte simulado da referência soma o anexo anterior da zona a cada envio. A troca de busca é anterior a este PR e não altera o formato gravado.
+
+O teste confere o título final, os trechos transmitidos, o número de envios e, na produção, que cada envio é JSON decodificável sem o leitor novo. rx soma os anexos entregues pelo transporte, inclusive o eco e o anexo trazido antes de salvar. tx soma os anexos enviados. Medianas de três execuções, em bytes:
 
 | Edições | Referência | Produção | Redução | Laboratório | Redução |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 43.006 | 28.661 | 33,4% | 9.237 | 78,5% |
-| 3 | 71.696 | 28.661 | 60,0% | 9.236 | 87,1% |
-| 10 | 172.110 | 28.661 | 83,4% | 9.237 | 94,6% |
+| 1 | 57.322 | 28.661 | 50,0% | 9.255 | 83,9% |
+| 3 | 114.702 | 28.661 | 75,0% | 9.254 | 91,9% |
+| 10 | 315.528 | 28.662 | 90,9% | 9.254 | 97,1% |
 
-A versão anterior desta tabela não incluía o eco na referência e usava `OMZ1` como proposta. Os números não incluem metadados do registro, a requisição extra de conteúdo, protocolo, TLS nem eventual compressão do próprio CloudKit.
+As versões anteriores desta tabela não incluíam o eco nem a busca antes de salvar na referência, e a primeira usava `OMZ1` como proposta. Sem esses dois custos da referência, a produção reduziria 0%, 50,0% e 81,8% com 1, 3 e 10 edições, apenas pelo agrupamento. Os números não incluem metadados do registro, a requisição extra de conteúdo, protocolo, TLS nem eventual compressão do próprio CloudKit.
 
 ## Simulação local consolidada
 
@@ -208,14 +226,14 @@ Resultado com Xcode 27.2 no M5, três execuções, em bytes:
 |---|---:|---:|---:|
 | Calendar, URL + JSON de 8 eventos | 4.905 | 2.090 | 57,4% |
 | Granola, JSON de 20 reuniões | 8.364 | 5.916 | 29,3% |
-| Recorrente com 1 edição, produção | 56.275 | 36.667 | 34,8% |
-| Recorrente com 3 edições, produção | 84.965 | 36.667 | 56,8% |
-| Recorrente com 10 edições, produção | 185.379 | 36.667 | 80,2% |
-| Recorrente com 1 edição, laboratório `OMZ1` | 56.275 | 17.243 | 69,4% |
-| Recorrente com 3 edições, laboratório `OMZ1` | 84.965 | 17.242 | 79,7% |
-| Recorrente com 10 edições, laboratório `OMZ1` | 185.379 | 17.243 | 90,7% |
+| Recorrente com 1 edição, produção | 70.591 | 36.667 | 48,1% |
+| Recorrente com 3 edições, produção | 127.971 | 36.667 | 71,4% |
+| Recorrente com 10 edições, produção | 328.797 | 36.668 | 88,8% |
+| Recorrente com 1 edição, laboratório `OMZ1` | 70.591 | 17.261 | 75,5% |
+| Recorrente com 3 edições, laboratório `OMZ1` | 127.971 | 17.260 | 86,5% |
+| Recorrente com 10 edições, laboratório `OMZ1` | 328.797 | 17.260 | 94,8% |
 
-O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. No padrão de produção, ele passa de 80% apenas com 10 edições agrupadas e não chega a 90%. O laboratório mostra o efeito da compressão, que depende de uma negociação de formato inexistente e não conta como resultado do app.
+O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. No padrão de produção, ele passa de 80% apenas com 10 edições agrupadas e não chega a 90%. Com 1 edição, a conversa recebida e o único envio somam 28.661 bytes de JSON que clientes anteriores precisam ler. Mesmo com Calendar e Granola em zero, a redução ficaria em 59,4%. O laboratório mostra o efeito da compressão, que depende de uma negociação de formato inexistente e não conta como resultado do app.
 
 ### Primeiro uso e downloads opcionais
 
