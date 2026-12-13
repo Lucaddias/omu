@@ -24,6 +24,8 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>O Ōmu reconhece a fala no dispositivo para transcrever gravações e mostrar uma prévia ao vivo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Ōmu grava o áudio das reuniões para gerar transcrições e resumos.</string>
 	<key>UIBackgroundModes</key>

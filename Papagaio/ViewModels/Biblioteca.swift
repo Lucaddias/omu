@@ -296,7 +296,8 @@ final class Biblioteca {
         espaco: EspacoID,
         salvarArquivo: (@Sendable (Arquivo) async throws -> Void)? = nil,
         sincronizadorCloudKit: SincronizadorDaBibliotecaCloudKit? = nil,
-        filaCloudKit: FilaPersistenteCloudKit? = nil
+        filaCloudKit: FilaPersistenteCloudKit? = nil,
+        motor: MotorDeTranscricao? = nil
     ) {
         self.armazenamento = armazenamento
         self.pastaDeModelos = armazenamento.pastaDeModelos
@@ -304,6 +305,7 @@ final class Biblioteca {
         self.salvarReuniaoNoRepositorio = salvarArquivo ?? { arquivo in
             try await repositorio.salvar(arquivo)
         }
+        self.motorInjetado = motor
         self.sincronizadorCloudKitArmazenado = sincronizadorCloudKit
         self.filaCloudKit = filaCloudKit ?? FilaPersistenteCloudKit(
             url: armazenamento.raiz
@@ -935,6 +937,8 @@ final class Biblioteca {
 
         do {
             var editado = try await exigirArquivoCompleto(arquivo.id)
+            guard editado.tituloManual != true || editado.titulo != tituloLimpo
+                || (editado.resumo?.titulo ?? tituloLimpo) != tituloLimpo else { return }
             editado.titulo = tituloLimpo
             editado.tituloManual = true
             if let resumo = editado.resumo {
@@ -969,12 +973,15 @@ final class Biblioteca {
             // Só vira "título da pessoa" quando ela de fato o trocou: salvar
             // a ficha sem mexer no título não congela o provisório.
             let tituloExibido = editado.resumo?.titulo ?? editado.titulo
+            let duracaoValida = duracao.isFinite ? max(0, duracao) : 0
+            guard tituloLimpo != tituloExibido || criadoEm != editado.criadoEm
+                || duracaoValida != editado.duracao else { return }
             if tituloLimpo != tituloExibido {
                 editado.tituloManual = true
             }
             editado.titulo = tituloLimpo
             editado.criadoEm = criadoEm
-            editado.duracao = duracao.isFinite ? max(0, duracao) : 0
+            editado.duracao = duracaoValida
             if let resumo = editado.resumo {
                 editado.resumo = Resumo(
                     titulo: tituloLimpo,
@@ -1018,6 +1025,7 @@ final class Biblioteca {
 
         do {
             var editado = try await exigirArquivoCompleto(arquivo.id)
+            guard editado.trechos != trechos else { return }
             editado.trechos = trechos
             try await repositorio.salvar(editado)
             await publicar(editado)
@@ -1183,15 +1191,26 @@ final class Biblioteca {
         }
     }
 
-    /// O preflight do que este pedido vai de fato carregar.
+    private var motorInjetado: MotorDeTranscricao?
+    private var motorDeTranscricao: MotorDeTranscricao {
+#if OMU_PERF
+        if PerfProbe.ativada { return .whisper }
+#endif
+        return motorInjetado ?? MotorDeTranscricao.escolhido()
+    }
+
+    /// Transcrever independe do resumo. Só um pedido explícito de resumo
+    /// local precisa aguardar o download do Qwen.
     private func preflight(para modo: ModoDeProcessamento) -> ResultadoPreflight {
         let preflight = Preflight(pastaDeModelos: pastaDeModelos)
-        // Resumir pela nuvem uma transcrição que já existe não carrega
-        // modelo nenhum: nem peso em disco, nem piso de memória.
-        if modoDeResumo == .nuvemPrivada, modo == .somenteResumo {
-            return preflight.avaliar(pesos: [], ramMinima: 0)
+        if modo == .somenteResumo {
+            return modoDeResumo == .nuvemPrivada
+                ? preflight.avaliar(pesos: [], ramMinima: 0)
+                : preflight.avaliar(pesos: [Pesos.qwen35_9B])
         }
-        return preflight.avaliar(para: modoDeResumo)
+        return motorDeTranscricao == .apple
+            ? preflight.avaliar(pesos: [], ramMinima: 0)
+            : preflight.avaliar(pesos: [Pesos.whisper], ramMinima: Preflight.ramMinimaNaNuvem)
     }
 
     /// O Qwen está em disco e cabe na memória: é o plano B do resumo pela
@@ -1384,7 +1403,11 @@ final class Biblioteca {
         guard arquivoEmProcessamento == nil, operacoesAvulsasComModelos == 0 else {
             throw ErroDeDitado.modelosOcupados
         }
-        // O ditado só usa o Whisper, em qualquer modo de resumo: não exige
+        if motorDeTranscricao == .apple {
+            return try await TranscricaoApple.transcrever(audio, locale: LocalizacaoDoApp.localeAtual)
+                .map(\.texto).joined(separator: " ")
+        }
+        // O ditado com Whisper, em qualquer modo de resumo, não exige
         // o Qwen em disco nem a memória que ele pede.
         let preflight = Preflight(pastaDeModelos: pastaDeModelos).avaliar(
             pesos: [Pesos.whisper],
@@ -1478,6 +1501,8 @@ final class Biblioteca {
         // elegível para execução em segundo plano sem depender do App Nap;
         // o defer libera a asserção também em erro, retorno antecipado ou
         // cancelamento, depois da descarga garantida dos modelos.
+        let motor = motorDeTranscricao
+        let idiomaDaFala = LocalizacaoDoApp.localeAtual
         let atividadeDeProcessamento = ProcessInfo.processInfo.beginActivity(
             options: .userInitiated,
             reason: "Processando uma reunião solicitada pelo usuário"
@@ -1490,7 +1515,8 @@ final class Biblioteca {
             termosSinteticos: PerfProbe.termosDeEntidades
         )
 #else
-        let promptDeEntidades = await PromptDeEntidades.construir(para: arquivoCompleto)
+        let promptDeEntidades = motor == .whisper
+            ? await PromptDeEntidades.construir(para: arquivoCompleto) : nil
 #endif
         // Criado por execução, e descarregado no fim: os dois modelos somam
         // Eles não podem ficar residentes entre gravações num Mac de 18 GB.
@@ -1508,6 +1534,7 @@ final class Biblioteca {
         // diária. O pipeline local é o mesmo de sempre — e o plano B quando
         // a nuvem falha com o Qwen em disco.
         let resumoNaNuvem = modoDeResumo == .nuvemPrivada
+        let gerarResumo = resumoNaNuvem || modeloLocalPronto
         let resumirNaNuvem = self.resumirNaNuvem
         let armazenamento = self.armazenamento
         let repositorio = self.repositorio
@@ -1515,10 +1542,13 @@ final class Biblioteca {
             PipelineDeArquivo(
                 armazenamento: armazenamento,
                 repositorio: repositorio,
-                idTranscricao: WhisperEngine.identificador,
+                idTranscricao: motor == .apple ? TranscricaoApple.identificador : WhisperEngine.identificador,
                 idResumo: naNuvem ? NuvemPrivadaEngine.identificador : QwenEngine.identificador,
                 transcrever: { [motores, promptDeEntidades] url, speaker in
-                    try await motores.transcrever(
+                    if motor == .apple {
+                        return try await TranscricaoApple.transcrever(url, speaker: speaker, locale: idiomaDaFala)
+                    }
+                    return try await motores.transcrever(
                         url,
                         speaker: speaker,
                         initialPrompt: promptDeEntidades
@@ -1538,6 +1568,7 @@ final class Biblioteca {
                     try await diarizacao.diarizar(url)
                 },
                 resolverFalantes: { [motores] arquivo in
+                    if !gerarResumo { return arquivo }
                     if naNuvem { return try await ResolvedorDeFalantesNoDispositivo.resolver(arquivo) }
                     return try await motores.resolverFalantes(arquivo)
                 },
@@ -1564,7 +1595,9 @@ final class Biblioteca {
                 do {
                     switch modo {
                     case .completo:
-                        try await pipeline.processar(arquivoCompleto, aoProgredir: aoProgredir)
+                        try await pipeline.processar(
+                            arquivoCompleto, gerarResumoAutomatico: gerarResumo, aoProgredir: aoProgredir
+                        )
                     case .somenteResumo:
                         try await pipeline.resumirExistente(arquivoCompleto, aoProgredir: aoProgredir)
                     }
@@ -1617,7 +1650,7 @@ final class Biblioteca {
                     if final.espaco != espaco, final.apagadoEm == nil {
                         aoNotificar?(
                             "Transcrição concluída".localized,
-                            "%@ já está com transcrição e resumo prontos.".localized(final.resumo?.titulo ?? final.titulo),
+                            "A transcrição de %@ está pronta.".localized(final.resumo?.titulo ?? final.titulo),
                             .sucesso
                         )
                     }
@@ -1635,7 +1668,7 @@ final class Biblioteca {
                 } else {
                     aoNotificar?(
                         "Transcrição concluída".localized,
-                        "%@ já está com transcrição e resumo prontos.".localized(final.resumo?.titulo ?? final.titulo),
+                        "A transcrição de %@ está pronta.".localized(final.resumo?.titulo ?? final.titulo),
                         .sucesso
                     )
                 }
@@ -1713,6 +1746,7 @@ final class Biblioteca {
         // diferentes (o mesmo modelo do resumo, carregado e descarregado aqui)
         // — ou, com o resumo na nuvem privada, o modelo on-device da Apple.
         let resumoNaNuvem = modoDeResumo == .nuvemPrivada
+        let podeResolverLocalmente = modeloLocalPronto
         let motores = criarMotoresLocais()
         let pipeline = PipelineDeArquivo(
             armazenamento: armazenamento,
@@ -1730,6 +1764,7 @@ final class Biblioteca {
             },
             resolverFalantes: { [motores] arquivo in
                 if resumoNaNuvem { return try await ResolvedorDeFalantesNoDispositivo.resolver(arquivo) }
+                guard podeResolverLocalmente else { return arquivo }
                 return try await motores.resolverFalantes(arquivo)
             }
         )
@@ -1810,7 +1845,7 @@ final class Biblioteca {
         estadoDaSincronizacaoCloudKit = .enviando
         do {
             try await filaCloudKit.agendarEnvio(arquivo, para: equipeCloudKit)
-            dispararEnvioCloudKit()
+            dispararEnvioCloudKit(agruparEdicoes: true)
         } catch {
             let mensagem = "Não foi possível guardar a sincronização pendente de %@: %@".localized(arquivo.titulo, error.localizedDescription)
             estadoDaSincronizacaoCloudKit = .falhou(mensagem)
@@ -1826,12 +1861,18 @@ final class Biblioteca {
     /// "Salvando…" no ritmo do iCloud. A operação já está gravada na fila
     /// durável; o envio é uma tarefa única que se repete se algo novo chegar
     /// enquanto ela roda.
-    private func dispararEnvioCloudKit() {
+    private func dispararEnvioCloudKit(agruparEdicoes: Bool = false) {
         guard tarefaDeEnvioCloudKit == nil else {
             haEnvioCloudKitAguardando = true
             return
         }
         tarefaDeEnvioCloudKit = Task { @MainActor [weak self] in
+            // A fila já persistiu a edição. Espere uma janela fixa antes da
+            // primeira leitura para enviar só a última revisão de cada conversa.
+            // Novas edições não estendem a janela nem adiam indefinidamente o envio.
+            if agruparEdicoes {
+                try? await Task.sleep(for: .milliseconds(350))
+            }
             repeat {
                 self?.haEnvioCloudKitAguardando = false
                 await self?.retomarSincronizacaoCloudKit()
@@ -1971,9 +2012,20 @@ final class Biblioteca {
             let marcador = completa || semBaseLocal
                 ? nil
                 : await marcadoresCloudKit.marcador(para: equipeCloudKit)
+            // Revisões que este Mac já tem: o próprio envio que volta pela zona
+            // e o remoto já aplicado a uma conversa local. O conteúdo só deixa
+            // de ser baixado quando o transporte também comprova, pela etiqueta
+            // do registro, que a versão no servidor é a que ele salvou ou leu
+            // com exatamente essa revisão; a decisão abaixo a ignoraria.
+            var conhecidas = await filaCloudKit.revisoesEntregues(equipeID: equipeCloudKit.id)
+            let idsLocais = Set((arquivos + arquivosNaLixeira).map(\.id))
+            for (id, revisao) in revisoesRemotasAplicadas where idsLocais.contains(id) {
+                conhecidas[id, default: []].insert(revisao)
+            }
             let baixado = try await sincronizadorCloudKit.baixarAlteracoes(
                 da: equipeCloudKit,
-                desde: marcador
+                desde: marcador,
+                revisoesConhecidas: conhecidas
             )
             // Lidas depois da rede: um envio concluído durante a baixa já
             // conta como entregue, e o eco dele não volta por cima do local.

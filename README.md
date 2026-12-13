@@ -25,12 +25,9 @@ compartilhado para sincronizar os dados textuais das conversas.
 ## Recursos
 
 - Gravação de microfone e áudio do sistema, com importação de arquivos de áudio.
-- Transcrição local com Whisper, segmentação, timestamps e diarização.
-- Resumo com temas, citações e próximos passos: local com Qwen ou pela nuvem
-  privada da Apple (Private Cloud Compute, macOS 27+), ativada automaticamente
-  quando o modelo Qwen local não está baixado e dispensando o download de
-  6,2 GB (é possível alternar para o resumo local nas Configurações ou no cartão
-  de modelos quando preferir baixar o Qwen).
+- Reconhecimento local da Apple por padrão, prévia ao vivo do microfone e leitura da transcrição em voz alta. O idioma precisa estar disponível no dispositivo.
+- Whisper opcional com quatro tamanhos de download. Veja os [testes de precisão e tráfego](docs/ABR.md).
+- Resumo opcional no Mac com Qwen ou pela nuvem privada da Apple quando habilitada. No iOS, o resumo em nuvem é solicitado por conversa.
 - Biblioteca pesquisável, favoritos, pastas, tarefas, anexos e lixeira com restauração.
 - Perfil com Sign in with Apple e preferências visuais.
 - Equipes CloudKit: criação de workspace, convite via `CKShare`, aceite de convite e entrada por código de seis caracteres.
@@ -109,7 +106,7 @@ completo, item por item, está em
 ./Scripts/bootstrap-runtimes.sh
 ./Scripts/avaliacao/preparar-dados.py          # ~150 MB em ~/OmuPerf/fixtures/avaliacao
 cd PapagaioCore
-swift run -c release papagaio-eval run --modelos <pasta com ggml-large-v3.bin e Qwen_Qwen3.5-9B-Q4_K_M.gguf>
+swift run -c release papagaio-eval run --modelos <pasta com ggml-large-v3-turbo-q5_0.bin e Qwen_Qwen3.5-9B-Q4_K_M.gguf>
 ```
 
 Os pesos são os mesmos que o app baixa; as URLs e os SHA-256 fixados estão em
@@ -134,9 +131,9 @@ SwiftData; cada equipe recebe uma custom zone CloudKit compartilhada por
 O resumo tem duas engines atrás do mesmo contrato (`SummarizationEngine`):
 `QwenEngine`, local, e `NuvemPrivadaEngine`, que usa o
 `PrivateCloudComputeLanguageModel` do FoundationModels. A transcrição é sempre
-local. Quando o Qwen não está baixado e a nuvem privada está disponível, ela é
-ativada automaticamente; quem já tem o Qwen ou prefere baixar o modelo local
-pode alternar nas Configurações ou no cartão de modelos. No modo nuvem, a
+local. No Mac, a pessoa pode escolher a nuvem privada nas Configurações.
+Sem o Qwen instalado e sem essa escolha, o app salva a transcrição sem gerar
+resumo. No modo nuvem, a
 resolução de falantes usa o modelo on-device da Apple para não gastar o limite
 diário, e um resumo que não sai por falta de rede, de cota ou de serviço fica
 em disco e é refeito sozinho — ou cai no Qwen, se ele estiver instalado. Tudo
@@ -152,15 +149,15 @@ bundle, não `CFBundleDisplayName`, que o Finder e o Dock exibem no macOS.
 
 - macOS 26 ou posterior, em Apple Silicon.
 - Xcode compatível com o SDK do macOS 26 e Swift 6.
-- Tudo neste Mac: 18 GB de memória e 6,7 GB de modelos (Whisper 574 MB +
-  Qwen 6,2 GB).
-- Resumo pela nuvem privada da Apple: macOS 27, Apple Intelligence ativo,
-  8 GB de memória e 574 MB de modelos (só o Whisper). Exige o entitlement
+- A transcrição padrão dispensa o download de pesos pelo app. A Apple precisa de
+  autorização e suporte local ao idioma. O áudio não é enviado para reconhecimento remoto.
+- No Mac, o Whisper opcional requer 8 GB de memória. Tiny, Base, Small e Large v3 Turbo
+  ocupam cerca de 32, 60, 190 e 574 MB, respectivamente.
+- O resumo local com Qwen requer 18 GB de memória e um download de 6,2 GB.
+- A nuvem privada requer macOS 27, Apple Intelligence e o entitlement
   gerenciado `com.apple.developer.private-cloud-compute`, concedido pela Apple
   e válido só em builds distribuídos pela App Store ou TestFlight.
 - Conta iCloud ativa no Mac para criar, aceitar ou usar equipes.
-
-O arquivo de transcrição ativo nos dois modos é `ggml-large-v3-turbo-q5_0.bin`.
 
 Os frameworks de runtime não ficam versionados no Git. Isso reduz o tamanho do
 repositório e mantém o clone reproduzível: o bootstrap baixa versões fixadas e
@@ -204,9 +201,9 @@ xcodebuild build \
 ```
 
 O GitHub Actions configura o bootstrap, os testes dos scripts
-(`python3 -m unittest Scripts/tests/test_scripts.py`), os testes do
+(`python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr`), os testes do
 `PapagaioCore`, os testes do app com `PAPAGAIO_TEST_MODE=1` e o build para pull
-requests direcionados a `main`. No modo de teste, o lançamento usa um host vazio; os testes continuam
+requests direcionados a `main` ou a uma branch `abr/**`. No modo de teste, o lançamento usa um host vazio; os testes continuam
 responsáveis por injetar armazenamento temporário e serviços falsos.
 
 ## Limites conhecidos

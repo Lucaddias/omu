@@ -297,11 +297,11 @@ final class SessaoOAuthGoogle: Sendable {
         var corpo = URLComponents()
         corpo.queryItems = [URLQueryItem(name: "token", value: token)]
         pedido.httpBody = corpo.query?.data(using: .utf8)
-        _ = try? await sessao.data(for: pedido)
+        _ = try? await sessao.dadosMedidos(for: pedido, canal: .oauthGoogle)
     }
 
     private func responderComToken(_ pedido: URLRequest) async throws -> CredenciaisDeToken {
-        let (dados, resposta) = try await sessao.data(for: pedido)
+        let (dados, resposta) = try await sessao.dadosMedidos(for: pedido, canal: .oauthGoogle)
         guard let http = resposta as? HTTPURLResponse else {
             throw ErroOAuthGoogle.respostaInvalida
         }
@@ -369,7 +369,7 @@ final class SessaoOAuthGoogle: Sendable {
         var pedido = URLRequest(url: userinfoEndpoint)
         pedido.timeoutInterval = 15
         pedido.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        let (dados, _) = try await sessao.data(for: pedido)
+        let (dados, _) = try await sessao.dadosMedidos(for: pedido, canal: .oauthGoogle)
         let json = try corpoJSON(dados)
         let email = (json["email"] as? String) ?? ""
         let nome = json["name"] as? String

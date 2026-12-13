@@ -168,7 +168,17 @@ public enum DecodificadorDeAudio {
         return true
     }
 
-    private static func analisarCabecalhoWAVCanonico(_ arquivo: FileHandle) -> CabecalhoWAVCanonico? {
+    /// O gravador grava o tamanho definitivo do chunk data somente ao encerrar.
+    /// No arquivo em andamento só precisamos do deslocamento, nunca do tamanho.
+    static func inicioDoMicrofoneEmGravacao(_ arquivo: FileHandle) -> UInt64? {
+        guard let cabecalho = analisarCabecalhoWAVCanonico(arquivo, gravando: true),
+              case .pcmInt16 = cabecalho.formato else { return nil }
+        return cabecalho.inicioDosDados
+    }
+
+    private static func analisarCabecalhoWAVCanonico(
+        _ arquivo: FileHandle, gravando: Bool = false
+    ) -> CabecalhoWAVCanonico? {
         guard let tamanhoArquivo = try? arquivo.seekToEnd(), tamanhoArquivo >= 12 else { return nil }
         guard (try? arquivo.seek(toOffset: 0)) != nil,
               let inicio = try? arquivo.read(upToCount: 12),
@@ -222,6 +232,11 @@ public enum DecodificadorDeAudio {
                     return nil
                 }
             } else if id.elementsEqual("data".utf8) {
+                if gravando, let formato {
+                    return CabecalhoWAVCanonico(
+                        formato: formato, inicioDosDados: inicioConteudo, tamanhoDosDados: 0
+                    )
+                }
                 guard tamanhoChunk > 0,
                       inicioConteudo + UInt64(tamanhoChunk) <= tamanhoArquivo
                 else { return nil }

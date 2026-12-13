@@ -14,66 +14,78 @@ struct ConfiguracoesIOSView: View {
     var body: some View {
         NavigationStack {
             Form {
-                // MARK: - Transcrição local (Whisper)
                 Section {
-                    LabeledContent("Modelo") {
-                        Text(Pesos.whisper.nomeArquivo)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(OmuIOSTema.textoSecundario)
+                    Picker("Reconhecimento de fala", selection: $store.motor) {
+                        Text("Apple").tag(MotorDeTranscricao.apple)
+                        Text("Whisper").tag(MotorDeTranscricao.whisper)
                     }
-
-                    LabeledContent("Tamanho") {
-                        Text(store.tamanhoWhisperTexto)
-                    }
-
-                    LabeledContent("Status em disco") {
-                        if store.whisperBaixado {
-                            SeloDeStatusIOS(texto: "Instalado", simbolo: "checkmark.circle.fill", estilo: .sucesso)
-                        } else if store.baixandoModelo {
-                            let pct = Int((store.progressoDownload * 100).rounded())
-                            SeloDeStatusIOS(texto: "Baixando \(pct)%", simbolo: "arrow.down.circle", estilo: .destaque)
-                        } else {
-                            SeloDeStatusIOS(texto: "Não baixado", simbolo: "arrow.down.circle", estilo: .aviso)
-                        }
-                    }
-
-                    if store.baixandoModelo {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ProgressView(value: store.progressoDownload)
-                                .tint(OmuIOSTema.destaqueEscuro)
-                            Text(
-                                ByteCountFormatter.string(fromByteCount: store.bytesBaixados, countStyle: .file)
-                                    + " de "
-                                    + ByteCountFormatter.string(fromByteCount: store.bytesTotais, countStyle: .file)
-                            )
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(OmuIOSTema.textoSecundario)
-                        }
-
-                        Button("Cancelar download", role: .destructive) {
-                            store.cancelarDownload()
-                        }
-                    } else if store.whisperBaixado {
-                        Button("Remover modelo Whisper", role: .destructive) {
-                            confirmandoRemocao = true
-                        }
-                    } else {
-                        Button {
-                            store.baixarWhisper()
-                        } label: {
-                            Label("Baixar Whisper (\(store.tamanhoWhisperTexto))", systemImage: "arrow.down.circle.fill")
-                        }
-                    }
-
-                    if let erro = store.erroDownload {
-                        Text(erro)
-                            .font(.caption)
-                            .foregroundStyle(OmuIOSTema.perigo)
-                    }
-                } header: {
-                    Text("Transcrição local (Whisper)")
+                    .disabled(store.baixandoModelo || store.temProcessamentoAtivo || store.gravando)
                 } footer: {
-                    Text("A transcrição roda 100% no dispositivo com whisper.cpp e aceleração Metal.")
+                    Text("A Apple usa o idioma disponível no dispositivo. A prévia ao vivo usa o microfone e o reconhecimento local da Apple.")
+                }
+                if store.motor == .whisper {
+                    Section {
+                        Picker("Modelo", selection: $store.modelo) {
+                            ForEach(ModeloWhisper.allCases, id: \.self) { modelo in
+                                Text(modelo.nome).tag(modelo)
+                            }
+                        }
+                        .disabled(store.baixandoModelo || store.temProcessamentoAtivo || store.gravando)
+
+                        LabeledContent("Tamanho") {
+                            Text(store.tamanhoWhisperTexto)
+                        }
+
+                        LabeledContent("Status em disco") {
+                            if store.whisperBaixado {
+                                SeloDeStatusIOS(texto: "Instalado", simbolo: "checkmark.circle.fill", estilo: .sucesso)
+                            } else if store.baixandoModelo {
+                                let pct = Int((store.progressoDownload * 100).rounded())
+                                SeloDeStatusIOS(texto: "Baixando \(pct)%", simbolo: "arrow.down.circle", estilo: .destaque)
+                            } else {
+                                SeloDeStatusIOS(texto: "Não baixado", simbolo: "arrow.down.circle", estilo: .aviso)
+                            }
+                        }
+
+                        if store.baixandoModelo {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ProgressView(value: store.progressoDownload)
+                                    .tint(OmuIOSTema.destaqueEscuro)
+                                Text(
+                                    ByteCountFormatter.string(fromByteCount: store.bytesBaixados, countStyle: .file)
+                                        + " de "
+                                        + ByteCountFormatter.string(fromByteCount: store.bytesTotais, countStyle: .file)
+                                )
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(OmuIOSTema.textoSecundario)
+                            }
+
+                            Button("Cancelar download", role: .destructive) {
+                                store.cancelarDownload()
+                            }
+                        } else if store.whisperBaixado {
+                            Button("Remover modelo Whisper", role: .destructive) {
+                                confirmandoRemocao = true
+                            }
+                            .disabled(store.temProcessamentoAtivo || store.gravando)
+                        } else {
+                            Button {
+                                store.baixarWhisper()
+                            } label: {
+                                Label("Baixar Whisper (\(store.tamanhoWhisperTexto))", systemImage: "arrow.down.circle.fill")
+                            }
+                        }
+
+                        if let erro = store.erroDownload {
+                            Text(erro)
+                                .font(.caption)
+                                .foregroundStyle(OmuIOSTema.perigo)
+                        }
+                    } header: {
+                        Text("Transcrição local (Whisper)")
+                    } footer: {
+                        Text("A transcrição roda 100% no dispositivo com whisper.cpp e aceleração Metal.")
+                    }
                 }
 
                 // MARK: - Resumo na nuvem (Apple Private Cloud Compute)
@@ -117,7 +129,7 @@ struct ConfiguracoesIOSView: View {
                 } header: {
                     Text("Resumo na nuvem (Apple Private Cloud Compute)")
                 } footer: {
-                    Text("No iOS, o resumo usa automaticamente o Apple Private Cloud Compute, dispensando o download do modelo Qwen de 6,2 GB. Se a nuvem não estiver disponível, as transcrições continuam sendo salvas localmente.")
+                    Text("O resumo usa o Apple Private Cloud Compute quando você solicita. A transcrição é salva no dispositivo.")
                 }
 
                 // MARK: - Diagnóstico

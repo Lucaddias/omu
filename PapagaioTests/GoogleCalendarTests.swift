@@ -157,6 +157,77 @@ func falhaDePersistenciaFazRollbackDaMidia() async throws {
 
 @Suite("Transporte do Google Calendar")
 struct TransporteGoogleCalendarTests {
+    private static let campos = "id,summary,description,start(date,dateTime),attendees(email,displayName,self,organizer,responseStatus)"
+
+    @Test("Detalhes pedem gzip e apenas os campos importados, inclusive em eventos de dia inteiro")
+    func detalhesCompactos() async throws {
+        let evento = """
+        {"id":"um","summary":"Planejamento","description":"Pauta","start":{"date":"2026-08-27"},
+         "attendees":[{"email":"bia@example.com","displayName":"Bia","organizer":true,"self":true,"responseStatus":"accepted"}]}
+        """
+        let transporte = TransporteCalendarFake(respostas: [evento, evento])
+        let fonte = FonteGoogleCalendarAPI(
+            transportar: { pedido in
+                #expect(pedido.value(forHTTPHeaderField: "Accept-Encoding") == "gzip")
+                #expect(pedido.value(forHTTPHeaderField: "User-Agent")?.contains("gzip") == true)
+                return try await transporte.enviar(pedido)
+            },
+            obterToken: { _ in "token-fake" }
+        )
+        let reuniao = try await fonte.obterReuniao(id: "um", incluirTranscricao: false)
+        let detalhe = try #require(try await fonte.obterEventoDetalhado(id: "um"))
+        #expect(reuniao.notas == "Pauta")
+        #expect(reuniao.data == ReuniaoExterna.parseDate("2026-08-27"))
+        #expect(reuniao.participantes == [ParticipanteDaReuniao(
+            nome: "Bia", email: "bia@example.com", isSelf: true, isOrganizer: true, responseStatus: "accepted"
+        )])
+        #expect(detalhe.participantes == reuniao.participantes)
+        for url in await transporte.urlsRecebidas() {
+            let itens = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(itens.contains(URLQueryItem(name: "fields", value: Self.campos)))
+            #expect(itens.contains(URLQueryItem(name: "prettyPrint", value: "false")))
+        }
+    }
+
+    @Test("ABR mede URL e JSON sem compressão de uma agenda sintética com oito eventos")
+    func orcamentoDeBytesCalendar() async throws {
+        let agora = try #require(ReuniaoExterna.parseDateTime("2026-08-27T12:00:00Z"))
+        let eventos = (0..<8).map { indice in
+            """
+            {"id":"evento\(indice)","eventType":"default","summary":"Reunião \(indice)","description":"Revisão da pauta semanal","start":{"dateTime":"2026-08-27T\(12 + indice):00:00Z"},"attendees":[{"email":"bia@example.com","responseStatus":"accepted"}]}
+            """
+        }
+        let completos = eventos.enumerated().map { indice, evento in
+            """
+            \(evento.dropLast()),"kind":"calendar#event","status":"confirmed","htmlLink":"https://www.google.com/calendar/event?eid=evento\(indice)","created":"2026-08-20T12:00:00Z","updated":"2026-08-22T12:00:00Z","creator":{"email":"ana@example.com"},"organizer":{"email":"ana@example.com"},"end":{"dateTime":"2026-08-27T\(13 + indice):00:00Z"},"iCalUID":"evento\(indice)@google.com","sequence":0,"reminders":{"useDefault":true}}
+            """
+        }
+        let antes = #"{"items":[\#(completos.joined(separator: ","))]}"#
+        let depois = #"{"items":[\#(eventos.joined(separator: ","))]}"#
+        let transporte = TransporteCalendarFake(respostas: [antes, depois])
+        let fonte = FonteGoogleCalendarAPI(
+            agora: { agora },
+            transportar: { pedido in try await transporte.enviar(pedido) },
+            obterToken: { _ in "token-fake" }
+        )
+        let original = try await fonte.listarEventos()
+        let compacto = try await fonte.listarEventos()
+        #expect(original.count == 8)
+        #expect(original == compacto)
+        let urls = await transporte.urlsRecebidas()
+        let atual = try #require(urls.last)
+        var anterior = try #require(URLComponents(url: atual, resolvingAgainstBaseURL: false))
+        anterior.queryItems?.removeAll { ["fields", "prettyPrint", "eventTypes"].contains($0.name) }
+        anterior.queryItems?.append(URLQueryItem(name: "maxResults", value: "250"))
+        anterior.queryItems?.append(URLQueryItem(name: "showDeleted", value: "false"))
+        let urlAnterior = try #require(anterior.url)
+        // Proxy determinístico. Não inclui cabeçalhos, TLS nem a economia de gzip.
+        let totalAntes = urlAnterior.absoluteString.utf8.count + antes.utf8.count
+        let totalDepois = atual.absoluteString.utf8.count + depois.utf8.count
+        print("ABR Calendar URL + JSON (bytes) \(totalAntes) → \(totalDepois)")
+        #expect(totalDepois * 100 <= totalAntes * 60)
+    }
+
     @Test("Lista todas as páginas dentro da mesma janela de 24 horas")
     func paginacao() async throws {
         let agora = try #require(ReuniaoExterna.parseDateTime("2026-08-27T12:00:00Z"))
@@ -178,7 +249,13 @@ struct TransporteGoogleCalendarTests {
         let urls = await transporte.urlsRecebidas()
 
         #expect(eventos.map(\.id) == ["um", "dois"])
-        #expect(urls.count == 2)
+        try #require(urls.count == 2)
+        for url in urls {
+            let itens = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(itens.contains(URLQueryItem(name: "eventTypes", value: "default")))
+            #expect(itens.contains(URLQueryItem(name: "fields", value: "nextPageToken,items(eventType,\(Self.campos))")))
+            #expect(itens.contains(URLQueryItem(name: "prettyPrint", value: "false")))
+        }
         #expect(URLComponents(url: urls[0], resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "pageToken" }) == nil)
         #expect(URLComponents(url: urls[1], resolvingAgainstBaseURL: false)?
@@ -362,4 +439,139 @@ func transcricaoDoGranolaSemRotulos() {
     #expect(segmentos.first?.falante == nil)
     #expect(segmentos.first?.texto == "Apenas um texto corrido, sem viradas.")
     #expect(FonteGranola.segmentosDeTranscricao("   ").isEmpty)
+}
+
+/// Transporte exclusivamente em memória. Inclui a inicialização MCP e o texto
+/// serializado nos dois sentidos, sem consultar contas ou enviar credenciais.
+private actor ServidorGranolaABR {
+    enum Resposta { case normal, parcial, rejeitarLote, indisponivel }
+    let modo: Resposta
+    private(set) var pedidos: [[String]] = []
+    private(set) var transcricoes: [String] = []
+    private(set) var bytes = 0
+
+    init(_ modo: Resposta = .normal) { self.modo = modo }
+
+    nonisolated func fonte() -> Papagaio.FonteGranola {
+        Papagaio.FonteGranola(cliente: Papagaio.ClienteMCP(
+            url: URL(string: "https://granola.invalid/mcp")!,
+            transportar: { try await self.responder($0) },
+            token: { _ in "teste-local" }
+        ))
+    }
+
+    func responder(_ pedido: URLRequest) throws -> (Data, URLResponse) {
+        let corpo = try #require(pedido.httpBody)
+        let json = try #require(try JSONSerialization.jsonObject(with: corpo) as? [String: Any])
+        let params = json["params"] as? [String: Any]
+        let argumentos = params?["arguments"] as? [String: Any]
+        var resultado: [String: Any] = ["result": [:] as [String: String]]
+        if params?["name"] as? String == "get_meetings" {
+            let ids = try #require(argumentos?["meeting_ids"] as? [String])
+            pedidos.append(ids)
+            if modo == .indisponivel { throw URLError(.notConnectedToInternet) }
+            if modo == .rejeitarLote && ids.count > 1 {
+                resultado = ["error": ["code": -32602, "message": "invalid params"]]
+            } else {
+                var itens = ids.reversed().filter { modo != .parcial || ($0 != "ausente" && ($0 != "solo" || ids.count == 1)) }
+                if modo == .parcial { itens.insert("outra-conta", at: 0) }
+                let reunioes = itens.map { ["id": $0, "title": "Sessão " + $0, "manual_notes": "Notas " + $0] }
+                resultado = ["result": ["meetings": reunioes]]
+            }
+        } else if params?["name"] as? String == "get_meeting_transcript" {
+            let id = try #require(argumentos?["meeting_id"] as? String)
+            transcricoes.append(id)
+            resultado = ["result": ["transcript": "Me: fala " + id]]
+        }
+        let resposta = try JSONSerialization.data(withJSONObject: resultado)
+        bytes += corpo.count + resposta.count
+        return (resposta, HTTPURLResponse(url: pedido.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+@MainActor
+@Test("ABR Granola agrupa pedidos sem trocar notas nem transcrições de reuniões")
+func granolaAgrupaDetalhes() async throws {
+    let ids = (0..<20).map { "reuniao-\($0)" }
+    let original = ServidorGranolaABR()
+    let individual = original.fonte()
+    for id in ids { _ = try await individual.obterReuniao(id: id, incluirTranscricao: true) }
+
+    let servidor = ServidorGranolaABR()
+    var recebidas: [String] = []
+    try await servidor.fonte().importar(ids: ids) { id, resultado in
+        guard case .success(let reuniao) = resultado else {
+            Issue.record("Falha inesperada no lote")
+            return
+        }
+        #expect(reuniao.id == id)
+        #expect(reuniao.notas == "Notas " + id)
+        #expect(reuniao.transcricao?.first?.texto == "fala " + id)
+        recebidas.append(id)
+    }
+    #expect(recebidas == ids)
+    #expect(await servidor.transcricoes == ids)
+    #expect(await servidor.pedidos.map(\.count) == [10, 10])
+    let antes = await original.bytes
+    let depois = await servidor.bytes
+    print("ABR Granola JSON ida e volta: \(antes) → \(depois)")
+    #expect(depois < antes)
+}
+
+@MainActor
+@Test("Granola recupera somente os detalhes omitidos e rejeita IDs alheios")
+func granolaRecuperaOmitidas() async throws {
+    let servidor = ServidorGranolaABR(.parcial)
+    let ids = ["um", "solo", "ausente"]
+    var falhas: [String] = []
+    try await servidor.fonte().importar(ids: ids) { id, resultado in
+        if case .failure = resultado { falhas.append(id) }
+    }
+    #expect(await servidor.pedidos == [ids, ["solo"], ["ausente"]])
+    #expect(await servidor.transcricoes == ["um", "solo"])
+    #expect(falhas == ["ausente"])
+}
+
+@MainActor
+@Test("Granola limita a recuperação individual à rejeição de parâmetros e respeita cancelamento")
+func granolaFalhasDeLote() async throws {
+    let ids = ["a", "b", "c"]
+    let legado = ServidorGranolaABR(.rejeitarLote)
+    try await legado.fonte().importar(ids: ids) { _, _ in }
+    #expect(await legado.pedidos == [ids, ["a"], ["b"], ["c"]])
+    let offline = ServidorGranolaABR(.indisponivel)
+    var falhas: [String] = []
+    try await offline.fonte().importar(ids: ids) { id, resultado in
+        if case .failure = resultado { falhas.append(id) }
+    }
+    #expect(falhas == ids)
+    #expect(await offline.pedidos == [ids])
+    let servidor = ServidorGranolaABR()
+    let tarefa = Task {
+        try await servidor.fonte().importar(ids: ids) { _, _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+    }
+    await #expect(throws: CancellationError.self) { try await tarefa.value }
+    #expect(await servidor.transcricoes == ["a"])
+}
+
+@MainActor
+@Test("Granola não pede detalhes novamente para itens locais, na lixeira ou repetidos")
+func granolaIgnoraJaImportadas() async throws {
+    let reunioes = ["a", "b", "c", "c", "d"].map { ReuniaoExterna(id: $0, titulo: $0, data: Date()) }
+    let ids: Set<String> = ["a", "b", "c"]
+    let novas = GranolaViewModel.pendentes(
+        reunioes, ids: ids, identificador: "granola",
+        existentes: ["granola:a", "granola:b", "google-calendar-api:c"]
+    )
+    #expect(novas.map(\.id) == ["c"])
+    let repetidas = GranolaViewModel.pendentes(
+        reunioes, ids: ids, identificador: "granola", existentes: ["granola:a", "granola:b", "granola:c"]
+    )
+    let servidor = ServidorGranolaABR()
+    try await servidor.fonte().importar(ids: repetidas.map(\.id)) { _, _ in
+        Issue.record("Uma seleção já importada não deve gerar resultados")
+    }
+    #expect(await servidor.bytes == 0)
 }

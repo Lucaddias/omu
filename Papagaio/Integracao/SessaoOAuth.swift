@@ -127,7 +127,7 @@ final class SessaoOAuth: Sendable {
         )
 
         let descubravel = base.appendingPathComponent(".well-known/oauth-authorization-server")
-        guard let (dados, resposta) = try? await sessao.data(for: pedido(descubravel)),
+        guard let (dados, resposta) = try? await sessao.dadosMedidos(for: pedido(descubravel), canal: .oauthGranola),
               let http = resposta as? HTTPURLResponse, http.statusCode == 200,
               let json = try? JSONSerialization.jsonObject(with: dados) as? [String: Any]
         else { return configuracao }
@@ -211,7 +211,7 @@ final class SessaoOAuth: Sendable {
         pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
         pedido.httpBody = try JSONSerialization.data(withJSONObject: parametros)
 
-        let (dados, resposta) = try await sessao.data(for: pedido)
+        let (dados, resposta) = try await sessao.dadosMedidos(for: pedido, canal: .oauthGranola)
         guard let http = resposta as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             registro.fault(
                 "Registro de cliente falhou — status \(String(describing: (resposta as? HTTPURLResponse)?.statusCode))"
@@ -325,11 +325,11 @@ final class SessaoOAuth: Sendable {
         var corpo = URLComponents()
         corpo.queryItems = [URLQueryItem(name: "token", value: token)]
         pedido.httpBody = corpo.query?.data(using: .utf8)
-        _ = try? await sessao.data(for: pedido)
+        _ = try? await sessao.dadosMedidos(for: pedido, canal: .oauthGranola)
     }
 
     private func responderComToken(_ pedido: URLRequest) async throws -> CredenciaisDeToken {
-        let (dados, _) = try await sessao.data(for: pedido)
+        let (dados, _) = try await sessao.dadosMedidos(for: pedido, canal: .oauthGranola)
         let json = try corpoJSON(dados)
         if let erro = json["error"] as? String {
             let descricao = json["error_description"] as? String ?? erro

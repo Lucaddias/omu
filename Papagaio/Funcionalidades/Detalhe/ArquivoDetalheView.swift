@@ -38,6 +38,7 @@ struct ArquivoDetalheView: View {
     /// Refina com o Whisper local o trecho ditado numa nota.
     let aoDitar: (URL) async throws -> String
 
+    @State private var leitura = LeituraEmVozAlta()
     @State private var reprodutor: ReprodutorDeArquivo?
     @State private var secaoSelecionada: SecaoDoDetalhe = .resumo
     @State private var mostrandoPlayer = false
@@ -532,7 +533,11 @@ struct ArquivoDetalheView: View {
                 dataDaConversa: arquivo.criadoEm
             )
         }
+        .onChange(of: reprodutor?.tocando) { _, tocando in
+            if tocando == true { leitura.parar() }
+        }
         .onDisappear {
+            leitura.parar()
             // Sem isto o observador periódico sobrevive à view — critério de
             // aceite do Passo 10.
             tarefaDeSalvamentoDasNotas?.cancel()
@@ -1002,6 +1007,16 @@ struct ArquivoDetalheView: View {
                 Spacer(minLength: PapagaioTema.Espaco.medio)
                 if secaoSelecionada == .transcricao && !trechos.isEmpty && !mostrandoBuscaTranscricao {
                     HStack(spacing: PapagaioTema.Espaco.medio) {
+                        Button(leitura.lendo ? "Parar leitura" : "Ler transcrição", systemImage: leitura.lendo ? "stop.fill" : "speaker.wave.2") {
+                            if leitura.lendo {
+                                leitura.parar()
+                            } else {
+                                reprodutor?.pausar()
+                                leitura.ler(trechos)
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                        .help(leitura.lendo ? "Parar leitura" : "Ler transcrição")
                         Toggle("Mostrar confiança".localized, isOn: $mostrarConfianca)
                             .font(.caption)
                             .toggleStyle(.switch)
@@ -1045,6 +1060,15 @@ struct ArquivoDetalheView: View {
             // Atalho para quem quer tudo: selecionar a conversa inteira à mão
             // dá trabalho, e é o caso mais comum depois de copiar uma frase.
             .contextMenu {
+                Button(leitura.lendo ? "Parar leitura" : "Ler transcrição", systemImage: leitura.lendo ? "stop.fill" : "speaker.wave.2") {
+                    if leitura.lendo {
+                        leitura.parar()
+                    } else {
+                        reprodutor?.pausar()
+                        leitura.ler(trechos)
+                    }
+                }
+                .disabled(trechos.isEmpty)
                 Button("Copiar conversa inteira".localized, systemImage: "doc.on.doc") {
                     let texto = DossieDaConversa.gerar(arquivo: arquivo)
                     NSPasteboard.general.clearContents()

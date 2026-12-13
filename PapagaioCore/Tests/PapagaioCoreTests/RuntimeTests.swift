@@ -281,3 +281,21 @@ func pesosApontamParaUmCommit() {
         #expect(partes.last == peso.nomeArquivo)
     }
 }
+
+@Test("Perfis Whisper são multilíngues, imutáveis e ordenados por tamanho")
+func perfisWhisper() {
+    let pesos = ModeloWhisper.allCases.map(\.peso)
+    #expect(pesos.map(\.bytes) == [32_152_673, 59_707_625, 190_085_487, 574_041_195])
+    #expect(Set(pesos.map(\.nomeArquivo)).count == pesos.count)
+    for peso in pesos {
+        #expect(!peso.nomeArquivo.contains(".en-"))
+        #expect(peso.url.lastPathComponent == peso.nomeArquivo)
+        #expect(peso.url.scheme == "https")
+        #expect(peso.url.deletingLastPathComponent().lastPathComponent.count == 40)
+        #expect(peso.sha256.count == 64)
+        #expect(peso.sha256.allSatisfy { $0.isHexDigit })
+        let engine = WhisperEngine(modelo: peso.url)
+        #expect(engine.identifier == "whisper-" + peso.nomeArquivo.dropFirst(5).dropLast(4))
+    }
+    #expect(pesos.last == Pesos.whisperLargeV3TurboQ5)
+}

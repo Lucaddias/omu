@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'abr/**']
   push:
     branches: [main]
 
@@ -18,7 +18,7 @@ jobs:
         run: gem install --user-install xcodeproj
 
       - name: unittest
-        run: python3 -m unittest Scripts/tests/test_scripts.py
+        run: python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr
 
   test-papagaio-core:
     name: Testes do PapagaioCore (SPM)
@@ -31,6 +31,9 @@ jobs:
 
       - name: swift test
         run: ./Scripts/testa-papagaio-core.sh
+
+      - name: Validar contagem HTTP com origem local
+        run: python3 Scripts/avaliacao/trafego-http.py --skip-build
 
   build-app:
     name: Build do app (Loro.xcodeproj)
@@ -45,6 +48,10 @@ jobs:
         env:
           PAPAGAIO_TEST_MODE: "1"
         run: |
+          set -o pipefail
+          xcodebuild -version
+          log="$RUNNER_TEMP/omu-test.log"
+          trap 'grep -E "error:|recorded an issue|fatal error|Stack dump|While |Swift version|Compiling with|Assertion failed|LLVM ERROR" "$log" | tail -40 || true' ERR
           xcodebuild test \
             -project Loro.xcodeproj \
             -scheme Loro \
@@ -52,7 +59,7 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            -derivedDataPath /private/tmp/papagaio-ci-app-tests
+            -derivedDataPath /private/tmp/papagaio-ci-app-tests 2>&1 | tee "$log"
 
       - name: xcodebuild build
         run: |

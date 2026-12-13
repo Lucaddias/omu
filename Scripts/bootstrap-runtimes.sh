@@ -49,7 +49,11 @@ WHISPER_SHA="8c3ecbe73f48b0cb9318fc3058264f951ab336fd530e82c4ccdd2298d1311a4c"
 # ONNX Runtime (M.1) e modelo do Silero VAD: pod archive oficial do
 # onnxruntime.ai e o `silero_vad.onnx` fixado num commit do snakers4/silero-vad
 # (a tag de release não cobre o artefato do modelo).
+# download.onnxruntime.ai apresenta certificado de outro domínio (curl 60).
+# O espelho distribui o mesmo ZIP da Microsoft. Validamos o SHA-256 original
+# antes de extrair, inclusive nos clones limpos do Actions e do Xcode Cloud.
 ONNX_TAG="1.24.2"
+ONNX_URL="https://github.com/ArietidsZ/onnxruntime-swift-package-manager/releases/download/$ONNX_TAG/pod-archive-onnxruntime-c-$ONNX_TAG.zip"
 ONNX_SHA="f7100a992d2a8135168c8afd831e6a58b465349101982aa58b3e11d36e600b54"
 SILERO_SHA="1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
 
@@ -306,7 +310,7 @@ baixar "whisper" \
     "$WHISPER_SHA" "whisper.xcframework"
 
 baixar "onnxruntime" \
-    "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-$ONNX_TAG.zip" \
+    "$ONNX_URL" \
     "$ONNX_SHA" "onnxruntime.xcframework"
 patchear_module_map_do_onnx
 

@@ -2,19 +2,19 @@ import Foundation
 import Observation
 import PapagaioCore
 
-/// Estado dos pesos dos modelos para a interface: o que falta, quanto já baixou, o que
-/// impede.
-///
-/// O `DownloadDeModelos` e o `Preflight` são do Passo 3 e já existiam — o que
-/// faltava era alguém no app chamá-los. Sem isso o container nasce vazio e
-/// nenhuma transcrição é possível.
+/// Controla os downloads opcionais de transcrição e resumo separadamente.
 @MainActor
 @Observable
 final class ModelosViewModel {
     private(set) var resultado: ResultadoPreflight?
     private(set) var progresso: ProgressoDownload?
     private(set) var erro: String?
-    private(set) var baixando = false
+    private(set) var pesoEmDownload: PesoDeModelo?
+    var baixando: Bool { pesoEmDownload != nil }
+    var baixandoResumo: Bool { pesoEmDownload == Pesos.qwen35_9B }
+    private(set) var motor: MotorDeTranscricao
+    private(set) var modeloWhisper: ModeloWhisper
+    private var idDoDownload: UUID?
 
     /// Pasta escolhida pelo usuário, quando houver. `nil` significa "usar a do
     /// container", que é onde o download deposita.
@@ -24,8 +24,7 @@ final class ModelosViewModel {
     /// por eles (a fila de processamento) pode continuar.
     var aoFicarPronto: (@MainActor () -> Void)?
 
-    /// Onde o resumo é gerado. Decide quais pesos são exigidos — e baixados:
-    /// na nuvem privada da Apple, só o Whisper.
+    /// O modelo de resumo é opcional para a transcrição.
     private(set) var modo: ModoDeResumo
     /// Chamado quando a escolha muda: quem processa (a `Biblioteca`) acompanha.
     var aoMudarModo: (@MainActor (ModoDeResumo) -> Void)?
@@ -52,10 +51,9 @@ final class ModelosViewModel {
             return PastaDeModelosDoUsuario.resolver()
         }
         self.esquecerPastaEscolhida = { PastaDeModelosDoUsuario.esquecer() }
-        let pastaInicial = pastaEscolhida ?? pastaDoContainer
-        let qwenPresente = Preflight(pastaDeModelos: pastaInicial).pesoValido(Pesos.qwen35_9B, verificarChecksum: false)
-        // A medição de desempenho é a do pipeline local.
-        self.modo = PerfProbe.ativada ? .local : PreferenciaDeResumo.modoAtivo(qwenBaixado: qwenPresente)
+        self.motor = PerfProbe.ativada ? .whisper : .escolhido()
+        self.modeloWhisper = .escolhido()
+        self.modo = PerfProbe.ativada ? .local : PreferenciaDeResumo.modoAtivo()
     }
 #else
     init(
@@ -77,11 +75,10 @@ final class ModelosViewModel {
         self.disponibilidadeDaNuvem = disponibilidadeDaNuvem
         self.guardarPastaEscolhida = guardarPastaEscolhida
         self.esquecerPastaEscolhida = esquecerPastaEscolhida
-        let pastaInicial = pastaEscolhida ?? pastaDoContainer
-        let qwenPresente = Preflight(pastaDeModelos: pastaInicial).pesoValido(Pesos.qwen35_9B, verificarChecksum: false)
+        self.motor = .escolhido(em: preferencias)
+        self.modeloWhisper = .escolhido(em: preferencias)
         self.modo = PreferenciaDeResumo.modoAtivo(
             em: preferencias,
-            qwenBaixado: qwenPresente,
             disponibilidade: disponibilidadeDaNuvem()
         )
     }
@@ -110,26 +107,12 @@ final class ModelosViewModel {
     /// Verificação barata: tamanho em disco, não SHA-256 dos pesos (ver a nota
     /// em `Preflight.pesoValido`).
     func verificar() {
-        let atualizarAutomaticamente: Bool
-#if OMU_PERF
-        atualizarAutomaticamente = !PerfProbe.ativada && PreferenciaDeResumo.escolha(em: preferencias) == nil
-#else
-        atualizarAutomaticamente = PreferenciaDeResumo.escolha(em: preferencias) == nil
-#endif
-        if atualizarAutomaticamente {
-            let modoAtualizado = PreferenciaDeResumo.modoAtivo(
-                em: preferencias,
-                qwenBaixado: qwenBaixado,
-                disponibilidade: disponibilidadeDaNuvem()
-            )
-            if modoAtualizado != modo {
-                modo = modoAtualizado
-                aoMudarModo?(modoAtualizado)
-            }
-        }
-        resultado = Preflight(pastaDeModelos: pasta).avaliar(para: modo)
+        resultado = Preflight(pastaDeModelos: pasta).avaliar(
+            pesos: motor == .apple ? [] : [modeloWhisper.peso],
+            ramMinima: motor == .apple ? 0 : Preflight.ramMinimaNaNuvem
+        )
         if pastaEscolhida == nil,
-           Preflight(pastaDeModelos: pastaDoContainer).pesoValido(Pesos.whisper, verificarChecksum: false) {
+           Preflight(pastaDeModelos: pastaDoContainer).pesoValido(modeloWhisper.peso, verificarChecksum: false) {
             limparPesosObsoletosDoContainer()
         }
     }
@@ -153,17 +136,25 @@ final class ModelosViewModel {
     /// A nuvem privada da Apple pode ser oferecida neste Mac, neste build.
     var nuvemDisponivel: Bool { disponibilidadeDaNuvem() == .disponivel }
 
-    /// Verdadeiro quando a nuvem privada está ativa automaticamente por não
-    /// haver Qwen baixado nem escolha explícita salva.
-    var nuvemAtivadaAutomaticamente: Bool {
-#if OMU_PERF
-        if PerfProbe.ativada { return false }
-#endif
-        return PreferenciaDeResumo.ativadoAutomaticamente(
-            em: preferencias,
-            qwenBaixado: qwenBaixado,
-            disponibilidade: disponibilidadeDaNuvem()
-        )
+    func escolherMotor(_ novo: MotorDeTranscricao) {
+        guard motor != novo else { return }
+        novo.guardar(em: preferencias)
+        motor = novo
+        atualizarTranscricao()
+    }
+
+    func escolherModelo(_ novo: ModeloWhisper) {
+        guard modeloWhisper != novo else { return }
+        novo.guardar(em: preferencias)
+        modeloWhisper = novo
+        atualizarTranscricao()
+    }
+
+    private func atualizarTranscricao() {
+        if !baixandoResumo { cancelar() }
+        erro = nil
+        verificar()
+        if pronto { aoFicarPronto?() }
     }
 
     /// Por que a nuvem privada não pode ser oferecida, quando não pode.
@@ -175,7 +166,7 @@ final class ModelosViewModel {
         // Um download em curso foi pedido para o modo anterior: seguiria
         // baixando o Qwen em segundo plano depois de a pessoa dispensá-lo.
         // O que já desceu fica em disco e é retomado se voltar a ser pedido.
-        if baixando { cancelar() }
+        if baixandoResumo { cancelar() }
         PreferenciaDeResumo.guardar(novo, em: preferencias)
         modo = novo
         verificar()
@@ -240,6 +231,21 @@ final class ModelosViewModel {
     }
 
     func baixar() {
+        guard let peso = faltando.first else { return }
+        baixar(peso)
+    }
+
+    func baixarResumo() {
+        guard modo == .local, !qwenBaixado else { return }
+        let resultado = Preflight(pastaDeModelos: pasta).avaliar(pesos: [Pesos.qwen35_9B])
+        guard case .pesosFaltando = resultado else {
+            erro = resultado.mensagem
+            return
+        }
+        baixar(Pesos.qwen35_9B)
+    }
+
+    private func baixar(_ peso: PesoDeModelo) {
         guard !baixando else { return }
         // O downloader escreve no container. Baixar enquanto uma pasta do
         // usuário está ativa deixaria um peso em cada lugar, e os motores só
@@ -248,35 +254,34 @@ final class ModelosViewModel {
             erro = "Falta um modelo na pasta escolhida. Complete a pasta ou volte a usar a pasta do app para baixar.".localized
             return
         }
-        let pesos = faltando
-        guard !pesos.isEmpty else { return }
 
-        baixando = true
+        let id = UUID()
+        idDoDownload = id
+        pesoEmDownload = peso
         erro = nil
         amostrasDeVelocidade.removeAll()
         ultimaLeitura = nil
         restanteDoDownload = nil
         tarefa = Task {
-            for peso in pesos {
-                do {
-                    _ = try await download.baixar(peso) { andamento in
-                        Task { @MainActor in
-                            self.registrarVelocidade(de: andamento)
-                            self.progresso = andamento
-                        }
+            do {
+                _ = try await download.baixar(peso) { andamento in
+                    Task { @MainActor in
+                        guard self.idDoDownload == id else { return }
+                        self.registrarVelocidade(de: andamento)
+                        self.progresso = andamento
                     }
-                    if peso == Pesos.whisper {
-                        limparPesosObsoletosDoContainer()
-                    }
-                } catch is CancellationError {
-                    break
-                } catch {
-                    erro = "\(error)"
-                    break
                 }
+            } catch is CancellationError {
+                // A troca de perfil preserva o parcial para a próxima tentativa.
+            } catch {
+                guard idDoDownload == id else { return }
+                erro = "\(error)"
             }
+            guard idDoDownload == id else { return }
+            idDoDownload = nil
+            tarefa = nil
             progresso = nil
-            baixando = false
+            pesoEmDownload = nil
             verificar()
             if pronto { aoFicarPronto?() }
         }
@@ -317,9 +322,10 @@ final class ModelosViewModel {
     }
 
     func cancelar() {
+        idDoDownload = nil
         tarefa?.cancel()
         tarefa = nil
-        baixando = false
+        pesoEmDownload = nil
         progresso = nil
     }
 

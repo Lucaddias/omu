@@ -116,13 +116,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ōmu uses speech recognition to show dictated notes while you speak. The final text is refined on your Mac and does not leave it."
+            "value" : "Ōmu recognizes speech in recordings, files and dictated notes on your Mac without sending audio to servers."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Ōmu usa o reconhecimento de fala para mostrar a nota ditada enquanto você fala. O texto final é refinado no seu Mac, sem sair dele."
+            "value" : "O Ōmu reconhece no Mac a fala de gravações, arquivos e notas para mostrar a transcrição, sem enviar o áudio a servidores."
           }
         }
       }

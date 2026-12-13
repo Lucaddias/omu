@@ -168,6 +168,10 @@ struct ConfiguracoesView: View {
 
             SeparadorPapagaio()
 
+            if let modelos {
+                ConfiguracaoDaFala(modelos: modelos)
+            }
+
             Toggle(isOn: processamentoPausado) {
                 VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
                     Text("Pausar transcrições e resumos automáticos".localized)

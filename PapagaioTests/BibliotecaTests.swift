@@ -59,7 +59,7 @@ private actor ContadorDeCleanup {
 // a mecânica da fila (entrar, virar ativo, terminar, chamar o próximo).
 
 @MainActor
-private func bibliotecaDeTeste() throws -> (Biblioteca, URL) {
+private func bibliotecaDeTeste(motor: MotorDeTranscricao? = nil) throws -> (Biblioteca, URL) {
     let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
 
@@ -70,7 +70,7 @@ private func bibliotecaDeTeste() throws -> (Biblioteca, URL) {
                 nome: UUID().uuidString, emMemoria: true
             )
         ),
-        espaco: EspacoID()
+        espaco: EspacoID(), motor: motor
     )
     return (biblioteca, raiz)
 }
@@ -1179,7 +1179,7 @@ func filaPersistidaGuardaPedidos() throws {
 @MainActor
 @Test("Pedido recusado por falta de modelos continua pendente e não é repetido às cegas")
 func pedidoSemModelosContinuaPendente() async throws {
-    let (biblioteca, raiz) = try bibliotecaDeTeste()
+    let (biblioteca, raiz) = try bibliotecaDeTeste(motor: .whisper)
     defer { try? FileManager.default.removeItem(at: raiz) }
     let fila = FilaDeProcessamentoPersistida(
         url: raiz.appendingPathComponent("Processamento/fila-pendente.json")
@@ -1233,4 +1233,76 @@ func anexosDeConversaSemAudioSaemComAConversa() async throws {
 
     #expect(!fm.fileExists(atPath: pasta.path))
     #expect(!fm.fileExists(atPath: legado.path))
+}
+
+// MARK: - Primeiro uso sem pesos
+
+/// Preferências novas, pasta vazia e áudio de fixture: o caminho do app
+/// (`registrar` → fila → pipeline) transcreve com a Apple sem nenhum peso
+/// do app, guarda a transcrição e não inventa resumo. Usa só o idioma pt_BR já
+/// instalado no sistema; sem ele o teste falha no `#require` em vez de pedir
+/// permissão, instalar ou baixar. Liga com OMU_TESTAR_SPEECH=1 (no xcodebuild,
+/// TEST_RUNNER_OMU_TESTAR_SPEECH=1).
+@MainActor
+@Test("Primeiro uso: Apple é o padrão e transcreve sem baixar pesos nem resumir",
+      .enabled(if: ProcessInfo.processInfo.environment["OMU_TESTAR_SPEECH"] == "1"),
+      .timeLimit(.minutes(2)))
+func primeiroUsoTranscreveComAppleSemPesos() async throws {
+    let suite = "PrimeiroUsoTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    #expect(defaults.string(forKey: "motorDeTranscricao") == nil)
+    let motor = MotorDeTranscricao.escolhido(em: defaults)
+    #expect(motor == .apple)
+
+    _ = try #require(
+        await TranscricaoApple.idiomaInstalado(LocalizacaoDoApp.localeAtual),
+        "o reconhecimento local precisa do idioma \(LocalizacaoDoApp.localeAtual.identifier) já instalado"
+    )
+
+    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    let armazenamento = Armazenamento(raiz: raiz)
+    let repositorio = SwiftDataRepository(
+        modelContainer: try SwiftDataRepository.containerLocal(nome: UUID().uuidString, emMemoria: true)
+    )
+    let biblioteca = Biblioteca(
+        armazenamento: armazenamento, repositorio: repositorio, espaco: EspacoID(), motor: motor
+    )
+    #expect(biblioteca.modoDeResumo == .local)
+    let modelosAntes = (try? FileManager.default.contentsOfDirectory(atPath: armazenamento.pastaDeModelos.path)) ?? []
+    #expect(modelosAntes.isEmpty)
+
+    // Fixture sintética (voz Luciana, gerada por `say`): sem microfone e sem dados reais.
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appendingPathComponent("PapagaioCore/Tests/PapagaioCoreTests/Fixtures/fala_ola_mundo.wav")
+    let id = UUID()
+    let destino = try armazenamento.criarArquivoDeAudio(id: id, nome: Armazenamento.Nome.microfone)
+    try FileManager.default.copyItem(at: fixture, to: destino)
+
+    let registrado = try #require(await biblioteca.registrar(
+        titulo: "Primeiro uso", pastaRelativa: Armazenamento.caminhoRelativo(id: id), duracao: 4
+    ))
+    let terminou = await aguardar(ate: 90) {
+        guard let atual = biblioteca.arquivo(id: registrado.id.rawValue) else { return false }
+        switch biblioteca.estado(de: atual) {
+        case .transcrito, .transcritoEResumido, .falhou: return !biblioteca.processando
+        default: return false
+        }
+    }
+    #expect(terminou)
+
+    let atual = try #require(biblioteca.arquivo(id: registrado.id.rawValue))
+    #expect(biblioteca.estado(de: atual) == .transcrito, "\(biblioteca.estado(de: atual))")
+    let salvo = try #require(await repositorio.buscarCompleto(id: registrado.id))
+    let texto = salvo.trechos.map(\.texto).joined(separator: " ").lowercased()
+    #expect(texto.contains("teste") || texto.contains("reconhecimento"), "transcrito: \(texto)")
+    #expect(salvo.engineTranscricao == TranscricaoApple.identificador)
+    #expect(salvo.resumo == nil)
+    #expect(salvo.engineResumo == nil)
+
+    let modelosDepois = (try? FileManager.default.contentsOfDirectory(atPath: armazenamento.pastaDeModelos.path)) ?? []
+    #expect(modelosDepois.isEmpty, "nenhum peso pode aparecer: \(modelosDepois)")
 }
