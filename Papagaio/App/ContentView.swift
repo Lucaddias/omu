@@ -252,6 +252,7 @@ struct ContentView: View {
             // app estava na frente, sem aguardar a próxima consulta periódica.
             guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
             Task { await biblioteca?.atualizarEquipeEmSegundoPlano() }
+            Task { await biblioteca?.sincronizarComICloud() }
         }
         .task {
             await abrir()
@@ -472,7 +473,9 @@ struct ContentView: View {
     private func abrir() async {
         guard biblioteca == nil else { return }
         do {
-            let nova = try Biblioteca()
+            let nova = try Biblioteca(
+                sincronizarComICloud: politicaDeInicializacaoExterna.permiteServicosExternos
+            )
             nova.processamentoAutomatico = processamentoAutomatico
             if politicaDeInicializacaoExterna.permiteServicosExternos {
                 nova.aoNotificar = { titulo, mensagem, tipo in
@@ -636,6 +639,7 @@ struct ContentView: View {
             // responder ou expirar.
             if politicaDeInicializacaoExterna.permiteServicosExternos {
                 Task { await reconciliarEquipesExcluidas() }
+                Task { await nova.sincronizarComICloud() }
             }
 #if OMU_PERF
             if PerfProbe.ativada {
@@ -689,6 +693,16 @@ struct ContentView: View {
         if let biblioteca, biblioteca.arquivo(id: id) != nil {
             ArquivoCompletoCarregado(id: id, biblioteca: biblioteca) { arquivo in
                 self.detalheDaConversa(arquivo, na: biblioteca)
+                    // O player é montado de novo quando o áudio chega do iCloud.
+                    .id(biblioteca.versaoDoAudio[arquivo.id, default: 0])
+                    .safeAreaInset(edge: .top) {
+                        if biblioteca.baixandoAudioDoICloud.contains(arquivo.id) {
+                            AvisoDeAudioDoICloud()
+                        }
+                    }
+                    .task(id: arquivo.id) {
+                        await biblioteca.baixarAudioDoICloudSeNecessario(arquivo)
+                    }
             }
         }
     }
@@ -1095,6 +1109,10 @@ struct ContentView: View {
         // espaço vazio impede que a interface continue exibindo a equipe que
         // estava ativa e simula corretamente o próximo relançamento do app.
         await biblioteca?.usarEspaco(Biblioteca.espacoPessoal())
+        // Os outros aparelhos da conta passam a usar o espaço novo.
+        if politicaDeInicializacaoExterna.permiteServicosExternos {
+            EspacoPessoalNoICloud.publicar(Biblioteca.espacoPessoal())
+        }
     }
 
     /// A raiz do app: biblioteca, em "Todas", sem conversa aberta e fora da
@@ -1339,4 +1357,23 @@ private struct ArquivoCompletoCarregado<Conteudo: View>: View {
 
 #Preview {
     ContentView(gravador: GravadorViewModel())
+}
+
+/// Faixa discreta enquanto o áudio de uma conversa gravada em outro aparelho
+/// chega do iCloud.
+private struct AvisoDeAudioDoICloud: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+            Text("Baixando o áudio do iCloud…")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.top, 8)
+        .accessibilityElement(children: .combine)
+    }
 }

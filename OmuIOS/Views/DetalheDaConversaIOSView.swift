@@ -100,6 +100,16 @@ struct DetalheDaConversaIOSView: View {
                     .padding(.horizontal, OmuIOSTema.Espaco.largo)
                     .padding(.top, OmuIOSTema.Espaco.curto)
                     .padding(.bottom, OmuIOSTema.Espaco.medio)
+            } else if store.baixandoAudioDoICloud.contains(arquivo.id) {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Baixando o áudio do iCloud…")
+                        .font(.footnote)
+                        .foregroundStyle(OmuIOSTema.textoSecundario)
+                }
+                .accessibilityElement(children: .combine)
+                .padding(.top, OmuIOSTema.Espaco.curto)
+                .padding(.bottom, OmuIOSTema.Espaco.medio)
             }
 
             Picker("Seção", selection: $abaSelecionada) {
@@ -626,6 +636,10 @@ struct DetalheDaConversaIOSView: View {
             notasAlteradas = false
         }
 
+        // Conversa gravada em outro aparelho: o áudio vem do iCloud agora.
+        if reprodutor == nil, !arquivo.semAudio, store.urlDeAudio(de: arquivo) == nil {
+            await store.baixarAudioDoICloudSeNecessario(arquivo)
+        }
         if reprodutor == nil, let url = store.urlDeAudio(de: arquivo) {
             let secundario = store.urlDeAudioSecundario(de: arquivo)
             let novo = ReprodutorDeArquivo(

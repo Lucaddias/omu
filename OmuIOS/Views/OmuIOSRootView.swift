@@ -8,6 +8,7 @@ enum AbaOmuIOS: Hashable {
 
 struct OmuIOSRootView: View {
     @Bindable var store: OmuIOSStore
+    @Environment(\.scenePhase) private var fase
     @State private var abaSelecionada: AbaOmuIOS = .conversas
 
     private var atividadeVisivel: String? {
@@ -56,6 +57,12 @@ struct OmuIOSRootView: View {
         }
         .task {
             await store.inicializar()
+        }
+        .onChange(of: fase) { _, nova in
+            // Ao voltar para o app, o que mudou nos outros aparelhos e o
+            // áudio que ficou para subir.
+            guard nova == .active else { return }
+            Task { await store.sincronizarComICloud() }
         }
     }
 

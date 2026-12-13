@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Foundation
 import Observation
+import os
 import PapagaioCore
 
 enum EstadoDaSincronizacaoCloudKit: Equatable {
@@ -215,6 +216,25 @@ final class Biblioteca {
     /// perfil excluído é aposentado e não deve voltar a receber dados.
     private var espacosExcluidos: Set<EspacoID> = []
 
+    // MARK: iCloud pessoal
+
+    /// Áudio da biblioteca pessoal no iCloud, sob demanda. `nil` nos testes,
+    /// no perf e quando o app abre sem serviços externos.
+    @ObservationIgnored
+    private var audioNoICloud: SincronizadorDeAudioNoICloud?
+    @ObservationIgnored
+    private var tarefaDeEnvioDeAudio: Task<Void, Never>?
+    /// Conversas cujo áudio está vindo do iCloud agora.
+    private(set) var baixandoAudioDoICloud: Set<ArquivoID> = []
+    /// Sobe quando o áudio de uma conversa chega do iCloud, para o detalhe
+    /// montar o player de novo.
+    private(set) var versaoDoAudio: [ArquivoID: Int] = [:]
+    @ObservationIgnored
+    private var observadorDeMudancasRemotas: (any NSObjectProtocol)?
+    @ObservationIgnored
+    private var recargaPorMudancaRemota: Task<Void, Never>?
+    private static let logger = Logger(subsystem: "com.papagaio.Papagaio", category: "icloud")
+
     private func criarMotoresLocais() -> MotoresLocais {
 #if OMU_PERF
         if PerfProbe.ativada {
@@ -228,7 +248,10 @@ final class Biblioteca {
         return MotoresLocais(pastaDeModelos: pastaDeModelos, ciclo: ciclo)
     }
 
-    init() throws {
+    /// - Parameter sincronizarComICloud: espelha a biblioteca no banco
+    ///   privado do iCloud e leva o áudio pessoal para lá. Desligado no host
+    ///   de testes.
+    init(sincronizarComICloud: Bool = false) throws {
 #if OMU_PERF
         if let configuracao = PerfProbe.configuracao {
             try FileManager.default.createDirectory(
@@ -264,9 +287,20 @@ final class Biblioteca {
         }
 #endif
         let armazenamento = try Armazenamento.padrao()
+        let containerDoICloud = sincronizarComICloud
+            ? ServicoDeEquipesCloudKit.identificadorDoContainer
+            : nil
         let repositorio = SwiftDataRepository(
-            modelContainer: try SwiftDataRepository.containerLocal()
+            modelContainer: try SwiftDataRepository.containerLocal(
+                containerDoICloud: containerDoICloud
+            )
         )
+        if let containerDoICloud {
+            self.audioNoICloud = .padrao(
+                armazenamento: armazenamento,
+                identificadorDoContainer: containerDoICloud
+            )
+        }
         self.armazenamento = armazenamento
         self.pastaDeModelos = armazenamento.pastaDeModelos
         self.repositorio = repositorio
@@ -285,6 +319,9 @@ final class Biblioteca {
                 .appendingPathComponent("marcadores-de-sincronizacao.json")
         )
         self.espaco = Self.espacoPessoal()
+        if audioNoICloud != nil {
+            observarMudancasRemotas()
+        }
     }
 
     /// Injeção para testes: container em memória, armazenamento temporário e
@@ -438,6 +475,7 @@ final class Biblioteca {
             arquivosNaLixeira = excluidos
             espacoDaListaCarregada = espacoDaCarga
             erroDeCarregamento = nil
+            agendarEnvioDeAudioNoICloud()
             // Numa equipe, o estado da lixeira só vale depois de baixar o que
             // os colegas fizeram: uma conversa restaurada por alguém ainda
             // apareceria aqui como "vencida" e seria removida para todos.
@@ -550,13 +588,21 @@ final class Biblioteca {
             relativa.precomposedStringWithCanonicalMapping.lowercased()
         }
         let ocupadas = Set(conhecidas.map(chave)).union(pastasEmUso.map(chave))
+        // Com a biblioteca no iCloud, uma conversa apagada em outro aparelho
+        // some daqui e deixa a pasta do áudio. Ela não é uma gravação
+        // interrompida: uma pasta que já teve registro não volta como
+        // "recuperada". Fica no disco, porque o registro também some quando a
+        // pessoa sai do iCloud e volta quando ela entra de novo.
+        let jaRegistradas = registrarPastasConhecidas(conhecidas.map(chave))
 
         var recuperadas: [Arquivo] = []
         for pasta in pastas {
             let valores = try? pasta.resourceValues(forKeys: [.isDirectoryKey, .creationDateKey])
             guard valores?.isDirectory == true else { continue }
             let relativa = "\(Armazenamento.pastaGravacoes)/\(pasta.lastPathComponent)"
-            guard !ocupadas.contains(chave(relativa)) else { continue }
+            guard !ocupadas.contains(chave(relativa)),
+                  !jaRegistradas.contains(chave(relativa))
+            else { continue }
 
             let conteudo = (try? fm.contentsOfDirectory(atPath: pasta.path)) ?? []
             let microfone = pasta.appendingPathComponent(Armazenamento.Nome.microfone)
@@ -791,6 +837,9 @@ final class Biblioteca {
         do {
             try await repositorio.apagar(arquivo.id, em: armazenamento)
             removerPastaDeAnexos(de: arquivo)
+            if equipeCloudKit == nil, let audioNoICloud {
+                Task { await audioNoICloud.remover(arquivo.id) }
+            }
             if let equipeCloudKit {
                 do {
                     try await filaCloudKit.agendarRemocao(arquivo.id, da: equipeCloudKit)
@@ -878,6 +927,12 @@ final class Biblioteca {
         // registros ainda no banco — e a exclusão da conta nunca concluía.
         try await repositorio.apagarTodosOsDados(espaco: espacoExcluido)
         filaPersistida.removerTodas(do: espacoExcluido)
+        if let audioNoICloud {
+            let ids = arquivosDaConta.map(\.id)
+            Task {
+                for id in ids { await audioNoICloud.remover(id) }
+            }
+        }
         arquivosDaConta.forEach(removerPastaDeAnexos)
         var pastasQueSobraram = 0
         for pastaRelativa in pastasDaConta {
@@ -2172,6 +2227,116 @@ final class Biblioteca {
                 .appendingPathComponent("MidiaIndisponivel", isDirectory: true)
                 .appendingPathComponent(id.uuidString, isDirectory: true)
         )
+    }
+
+    // MARK: - iCloud pessoal
+
+    private var urlDasPastasRegistradas: URL {
+        armazenamento.raiz
+            .appendingPathComponent("iCloud", isDirectory: true)
+            .appendingPathComponent("pastas-registradas.json")
+    }
+
+    /// Acrescenta `atuais` às pastas que já tiveram registro e devolve o
+    /// conjunto anterior. Sem o iCloud ligado não guarda nada: sem espelho,
+    /// nenhum registro some por fora.
+    private func registrarPastasConhecidas(_ atuais: [String]) -> Set<String> {
+        guard audioNoICloud != nil else { return [] }
+        let url = urlDasPastasRegistradas
+        let anteriores = Set(
+            (try? Data(contentsOf: url))
+                .flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        )
+        let todas = anteriores.union(atuais)
+        if todas != anteriores {
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? JSONEncoder().encode(todas.sorted()).write(to: url, options: .atomic)
+        }
+        return anteriores
+    }
+
+    /// O espelho do iCloud grava no banco o que chegou de outro aparelho. A
+    /// lista em memória é recarregada pouco depois, uma vez por rajada.
+    private func observarMudancasRemotas() {
+        observadorDeMudancasRemotas = NotificationCenter.default.addObserver(
+            forName: .NSPersistentStoreRemoteChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.agendarRecargaPorMudancaRemota() }
+        }
+    }
+
+    private func agendarRecargaPorMudancaRemota() {
+        recargaPorMudancaRemota?.cancel()
+        recargaPorMudancaRemota = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self else { return }
+            await self.carregar()
+        }
+    }
+
+    /// Combina com os outros aparelhos da conta qual é o espaço pessoal e
+    /// sobe o áudio pendente. Roda ao abrir e ao voltar para o app.
+    func sincronizarComICloud() async {
+        guard audioNoICloud != nil else { return }
+        let local = Self.espacoPessoal()
+        switch EspacoPessoalNoICloud.decidir(
+            local: local,
+            compartilhado: EspacoPessoalNoICloud.lerCompartilhado(),
+            excluidos: espacosExcluidos
+        ) {
+        case .manter:
+            break
+        case .publicar(let espacoPublicado):
+            EspacoPessoalNoICloud.publicar(espacoPublicado)
+        case .adotar(let comum):
+            do {
+                try await repositorio.moverArquivos(doEspaco: local, para: comum)
+                UserDefaults.standard.set(comum.rawValue.uuidString, forKey: "espacoIndividual")
+                if espaco == local, equipeCloudKit == nil {
+                    await usarEspaco(comum)
+                }
+            } catch {
+                Self.logger.error("espaço pessoal do iCloud não adotado: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        agendarEnvioDeAudioNoICloud()
+    }
+
+    /// Sobe, em segundo plano, o áudio das conversas pessoais que ainda não
+    /// está no iCloud. Os envios entram em fila, um depois do outro.
+    func agendarEnvioDeAudioNoICloud() {
+        guard let audioNoICloud, equipeCloudKit == nil,
+              espaco == Self.espacoPessoal(), espacoDaListaCarregada == espaco
+        else { return }
+        let candidatos = arquivos
+        let anterior = tarefaDeEnvioDeAudio
+        tarefaDeEnvioDeAudio = Task(priority: .utility) {
+            await anterior?.value
+            await audioNoICloud.enviarPendentes(candidatos)
+        }
+    }
+
+    /// Traz do iCloud o áudio de uma conversa gravada em outro aparelho,
+    /// quando ela é aberta aqui.
+    func baixarAudioDoICloudSeNecessario(_ arquivo: Arquivo) async {
+        guard let audioNoICloud, !arquivo.semAudio,
+              !baixandoAudioDoICloud.contains(arquivo.id),
+              !SincronizadorDeAudioNoICloud.audioPresente(arquivo, em: armazenamento)
+        else { return }
+        baixandoAudioDoICloud.insert(arquivo.id)
+        defer { baixandoAudioDoICloud.remove(arquivo.id) }
+        do {
+            if try await audioNoICloud.baixarSeNecessario(arquivo) {
+                versaoDoAudio[arquivo.id, default: 0] += 1
+            }
+        } catch {
+            Self.logger.error("áudio não baixado do iCloud: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Canal principal para reprodução, na nova convenção: `microfone.wav`.
