@@ -9,6 +9,7 @@ enum PreviaApple {
         let palavra: String
         let inicio: Double
         let fim: Double
+        let pausaAntes: Double?
         var atrasoMS: Double?
     }
 
@@ -24,7 +25,8 @@ enum PreviaApple {
         guard !marcas.isEmpty, Set(marcas.map(\.palavra)).count == marcas.count,
               audio.count.isMultiple(of: 2),
               marcas.allSatisfy({ !$0.palavra.isEmpty && $0.inicio >= 0 && $0.fim > $0.inicio &&
-                  $0.fim <= Double(audio.count) / 32_000 }) else { throw CocoaError(.fileReadCorruptFile) }
+                  $0.fim <= Double(audio.count) / 32_000 && (0...60).contains($0.pausaAntes ?? 0) }),
+              zip(marcas, marcas.dropFirst()).allSatisfy({ $0.fim <= $1.inicio }) else { throw CocoaError(.fileReadCorruptFile) }
         let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
         var cabecalho = Data("RIFF".utf8)
         cabecalho.append(contentsOf: [0, 0, 0, 0])
@@ -38,10 +40,17 @@ enum PreviaApple {
         defer { try? arquivo.close() }
         try arquivo.seekToEnd()
         let inicio = ContinuousClock.now
+        let pausas = marcas.compactMap { marca -> (amostra: Int, segundos: Double)? in
+            guard let pausa = marca.pausaAntes, pausa > 0 else { return nil }
+            return (Int((marca.inicio * 16_000).rounded()), pausa)
+        }
+        var pausado = false
+        var tempoPausado = 0.0
         let leitura = Task {
             try await TranscricaoApple.acompanhar(url, locale: idioma) { texto, _ in
+                guard !pausado else { return }
                 let tempo = (ContinuousClock.now - inicio).components
-                let agora = Double(tempo.seconds) + Double(tempo.attoseconds) / 1e18
+                let agora = Double(tempo.seconds) + Double(tempo.attoseconds) / 1e18 - tempoPausado
                 let palavras = Set(NormalizacaoDeTexto.palavras(texto))
                 for i in marcas.indices where marcas[i].atrasoMS == nil && agora >= marcas[i].inicio {
                     if palavras.contains(marcas[i].palavra) {
@@ -53,10 +62,23 @@ enum PreviaApple {
         defer { leitura.cancel() }
         // Entrega 20 ms por vez, após o instante em que essas amostras existiriam.
         let dados = audio + Data(count: 32_000 * 3)
-        for posicao in stride(from: 0, to: dados.count, by: 640) {
-            let fim = min(posicao + 640, dados.count)
-            try await Task.sleep(until: inicio + .seconds(Double(fim) / 32_000), clock: .continuous)
-            try arquivo.write(contentsOf: dados[posicao..<fim])
+        var posicao = 0
+        for limite in pausas + [(amostra: dados.count / 2, segundos: 0)] {
+            while posicao < limite.amostra * 2 {
+                let fim = min(posicao + 640, limite.amostra * 2)
+                let instante = inicio + .seconds(Double(fim) / 32_000 + tempoPausado)
+                try await Task.sleep(until: instante, clock: .continuous)
+                try arquivo.write(contentsOf: dados[posicao..<fim])
+                posicao = fim
+            }
+            if limite.segundos > 0 {
+                pausado = true
+                let parada = ContinuousClock.now
+                try await Task.sleep(for: .seconds(limite.segundos))
+                let duracao = (ContinuousClock.now - parada).components
+                tempoPausado += Double(duracao.seconds) + Double(duracao.attoseconds) / 1e18
+                pausado = false
+            }
         }
         leitura.cancel()
         do { try await leitura.value } catch is CancellationError {}
