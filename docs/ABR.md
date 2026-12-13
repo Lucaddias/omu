@@ -142,3 +142,17 @@ O teste `agruparEdicoesDaMesmaConversa` cria uma conversa sem mídia, faz dez re
 Em três execuções do código de f565e45, a soma do tamanho dos JSONs entregues ao transporte foi 4.303, 4.301 e 4.276 bytes, com 13 envios em cada execução. Com agrupamento, a sequência foi 331, 331 e 331 bytes, com um envio por execução. A redução das medianas foi 92,3% neste cenário. Para reproduzir a comparação, registrar a soma de `transporte.tamanhosEnviados` no fim do teste em ambas as versões, mantendo o mesmo teste e substituindo as asserções de quantidade por registros na versão antiga.
 
 Essa medida cobre apenas o corpo enviado ao transporte simulado. Não mede os bytes recebidos, o protocolo CloudKit nem o tráfego global. As metas globais de 80% e 90% continuam sem comprovação.
+
+## Importação do Granola no Mac
+
+No teste `granolaAgrupaDetalhes`, o transporte em memória responde na ordem inversa e devolve notas e uma transcrição sintética por reunião. A comparação inclui as mensagens JSON de inicialização, solicitações e respostas, com a mesma seleção de 20 reuniões. Três execuções com Xcode 27.2 produziram os mesmos valores.
+
+| Medida | Individual | Agrupado |
+|---|---:|---:|
+| Consultas de detalhes | 20 | 2 |
+| Consultas de transcrição | 20 | 20 |
+| Bytes de JSON nos dois sentidos | 8.364 | 5.916 |
+
+A redução de 29,3% corresponde ao JSON desta amostra. O teste não inclui cabeçalhos, compressão, autenticação externa nem TLS. O tamanho das transcrições reais pode mudar a proporção. A consulta usa até dez IDs por lote e associa os resultados por ID. Se o serviço omitir uma reunião, só ela é consultada novamente. Erros de rede não disparam uma repetição por ID. A seleção inteiramente presente na biblioteca ou na lixeira não iniciou nenhuma transação no teste `granolaIgnoraJaImportadas`.
+
+Para reproduzir, executar os testes do app com `PAPAGAIO_TEST_MODE=1` em uma cópia de teste. O domínio `granola.invalid` é apenas o endereço simbólico do transporte em memória. Esse resultado não exige nem comprova acesso a uma conta real do Granola.
