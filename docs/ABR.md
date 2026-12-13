@@ -157,23 +157,43 @@ Em três execuções do código de f565e45, a soma do tamanho dos JSONs entregue
 
 Essa medida cobre apenas o corpo enviado ao transporte simulado. Não mede os bytes recebidos, o protocolo CloudKit nem o tráfego global. As metas globais de 80% e 90% continuam sem comprovação.
 
-### Conteúdo compactado
+### Formato do conteúdo
 
-O conteúdo da conversa no `CKAsset` passou a ser JSON com chaves ordenadas compactado com LZFSE, precedido pela marca `OMZ1` e pelo tamanho original em UInt32 little-endian. Se a compressão não reduzir o tamanho, o JSON segue sem cabeçalho. A leitura aceita os dois formatos e os registros legados com `Arquivo`. Um tamanho declarado acima de 64 MiB ou diferente do resultado descompactado invalida o registro, que é ignorado como qualquer conteúdo ilegível. Versões anteriores do app não leem o formato novo. Numa equipe com versões mistas, a versão antiga ignora essas conversas e mantém o marcador, então baixa os registros novamente a cada atualização até ser atualizada.
+Em produção, o `CKAsset` da conversa continua sendo JSON, o mesmo formato que as versões anteriores do app decodificam. Uma versão intermediária deste PR passou a gravar sempre o formato compactado `OMZ1`. Versões anteriores não o leem. Numa equipe com versões mistas, elas ignoravam essas conversas e mantinham o marcador, então baixavam os mesmos registros a cada atualização. Não existe negociação de capacidades entre os membros da equipe, então a escrita compactada ficou restrita à simulação local. Ela só é usada quando `SincronizadorDaBibliotecaCloudKit(transporte:formato:)` recebe `.compactadoOMZ1`. O app não faz isso.
 
-O teste `simularTrafegoDeEdicoesABR` compara as duas versões com a mesma conversa de 60 s, com 12 trechos e 132 palavras temporizadas. A referência baixa o JSON sem compressão e envia cada revisão antes da próxima edição, como em a5bd6b2. A proposta baixa o conteúdo compactado e agrupa as revisões na fila. Ambas usam SwiftData em memória, a fila persistente real e o transporte simulado. O teste confere o título final e os trechos transmitidos. Medianas de três execuções em bytes de payload:
+A leitura aceita JSON, `OMZ1` e os registros legados com `Arquivo`. No `OMZ1`, a marca é seguida do tamanho do JSON em UInt32 little-endian e do fluxo LZFSE. A descompressão escreve num buffer do tamanho declarado mais um byte. Um tamanho declarado acima de 64 MiB, um resultado maior ou menor que o declarado e um fluxo truncado invalidam o registro. Na escrita, um JSON acima do limite ou que não diminui com a compressão segue sem cabeçalho. O teste `payloadCompactadoLimitesEIntegridade` cobre esses casos, e `payloadPadraoEhJSONCompativel` confirma que o envio padrão decodifica com `JSONDecoder` direto, como em a5bd6b2.
 
-| Edições | Referência rx + tx | Proposta rx + tx | Redução |
-|---:|---:|---:|---:|
-| 1 | 28.661 | 9.213 | 67,9% |
-| 3 | 57.351 | 9.212 | 83,9% |
-| 10 | 157.766 | 9.209 | 94,2% |
+Para usar `OMZ1` em produção seria preciso um registro de capacidades por participante, publicado no esquema do CloudKit. Também seria preciso tratar participantes pendentes e quem entra depois com uma versão antiga. Isso não foi implementado.
 
-O tamanho compactado variou entre 4.581 e 4.648 bytes porque os identificadores da conversa são aleatórios em cada execução. Os números não incluem metadados do registro, protocolo, TLS nem eventual compressão do próprio CloudKit.
+### Eco do próprio envio
+
+Depois de um envio, a zona devolve o mesmo registro na consulta seguinte. A referência baixava o anexo inteiro e só então o descartava como eco. Agora, quando o cliente conhece revisões da conversa, a primeira leitura das alterações pede apenas o campo `atualizadoEm` do registro. São conhecidas as revisões entregues pela fila e as remotas já aplicadas a uma conversa local. O conteúdo só é pedido, em lotes de até 200 registros, para o que não corresponde a uma revisão conhecida com tolerância de 1 ms. Registros sem esse campo continuam sendo baixados. O formato gravado e a leitura por clientes anteriores não mudam. Sem revisões conhecidas, a consulta é a mesma de antes, sem a segunda requisição.
+
+O teste `ecoReconhecidoPelaRevisao` trunca a data em milissegundos, como o campo do servidor, e verifica que só o conteúdo alheio é baixado. Verifica também que um registro pulado não é tratado como removido e que o marcador avança. A segunda requisição não foi medida contra o CloudKit real.
+
+### Edições na equipe
+
+O teste `simularTrafegoDeEdicoesABR` usa a mesma conversa de 60 s, com 12 trechos e 132 palavras temporizadas, em três versões. Todas usam SwiftData em memória, a fila persistente real e o transporte simulado, e terminam com uma consulta periódica em que a zona devolve o último envio.
+
+| Versão | Formato | Envio | Eco |
+|---|---|---|---|
+| Referência (a5bd6b2) | JSON | Cada revisão antes da edição seguinte | Baixa o anexo inteiro |
+| Produção | JSON | Revisões agrupadas na fila | Reconhecido pela revisão, sem anexo |
+| Laboratório | `OMZ1` | Revisões agrupadas na fila | Reconhecido pela revisão, sem anexo |
+
+O teste confere o título final, os trechos transmitidos, o número de envios e, na produção, que cada envio é JSON decodificável sem o leitor novo. rx soma os anexos entregues pelo transporte, inclusive o eco. tx soma os anexos enviados. Medianas de três execuções, em bytes:
+
+| Edições | Referência | Produção | Redução | Laboratório | Redução |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 43.006 | 28.661 | 33,4% | 9.237 | 78,5% |
+| 3 | 71.696 | 28.661 | 60,0% | 9.236 | 87,1% |
+| 10 | 172.110 | 28.661 | 83,4% | 9.237 | 94,6% |
+
+A versão anterior desta tabela não incluía o eco na referência e usava `OMZ1` como proposta. Os números não incluem metadados do registro, a requisição extra de conteúdo, protocolo, TLS nem eventual compressão do próprio CloudKit.
 
 ## Simulação local consolidada
 
-`Scripts/avaliacao/simulacao-local.py` lê os logs de pelo menos três execuções dos testes do app, exige `TEST SUCCEEDED` e cada medida uma única vez por log, e calcula medianas. O resultado tem `tipo` igual a `simulacao_local` e `trafego_real` falso. `Scripts/abr.py comparar` e `global` recusam esse formato.
+`Scripts/avaliacao/simulacao-local.py` lê os logs de pelo menos três execuções dos testes do app, exige `TEST SUCCEEDED` e cada medida uma única vez por log, e calcula medianas. O resultado tem `tipo` igual a `simulacao_local` e `trafego_real` falso. `Scripts/abr.py comparar` e `global` recusam esse formato. O campo `padrao_de_producao` indica a versão que representa o app. O laboratório aparece separado.
 
 ```sh
 for i in 1 2 3; do
@@ -188,14 +208,14 @@ Resultado com Xcode 27.2 no M5, três execuções, em bytes:
 |---|---:|---:|---:|
 | Calendar, URL + JSON de 8 eventos | 4.905 | 2.090 | 57,4% |
 | Granola, JSON de 20 reuniões | 8.364 | 5.916 | 29,3% |
-| Equipe, 1 edição | 28.661 | 9.213 | 67,9% |
-| Equipe, 3 edições | 57.351 | 9.212 | 83,9% |
-| Equipe, 10 edições | 157.766 | 9.209 | 94,2% |
-| Recorrente com 1 edição | 41.930 | 17.219 | 58,9% |
-| Recorrente com 3 edições | 70.620 | 17.218 | 75,6% |
-| Recorrente com 10 edições | 171.035 | 17.215 | 89,9% |
+| Recorrente com 1 edição, produção | 56.275 | 36.667 | 34,8% |
+| Recorrente com 3 edições, produção | 84.965 | 36.667 | 56,8% |
+| Recorrente com 10 edições, produção | 185.379 | 36.667 | 80,2% |
+| Recorrente com 1 edição, laboratório `OMZ1` | 56.275 | 17.243 | 69,4% |
+| Recorrente com 3 edições, laboratório `OMZ1` | 84.965 | 17.242 | 79,7% |
+| Recorrente com 10 edições, laboratório `OMZ1` | 185.379 | 17.243 | 90,7% |
 
-O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. Ele só passa de 80% com 10 edições agrupadas, e não chega a 90% em nenhuma intensidade. A importação do Granola passa a ser a maior parcela da proposta e depende do formato do servidor MCP.
+O recorrente soma Calendar, Granola e equipe sem ponderação por frequência de uso. No padrão de produção, ele passa de 80% apenas com 10 edições agrupadas e não chega a 90%. O laboratório mostra o efeito da compressão, que depende de uma negociação de formato inexistente e não conta como resultado do app.
 
 ### Primeiro uso e downloads opcionais
 

@@ -1,4 +1,5 @@
 import CloudKit
+import Compression
 import Foundation
 import os
 import PapagaioCore
@@ -13,6 +14,21 @@ struct AlteracoesDeConversasCloudKit: Sendable {
     let haMais: Bool
     /// Registros que o servidor devolveu mas não puderam ser lidos.
     var ignorados: Int = 0
+    /// Registros cuja revisão já era conhecida: o conteúdo não foi baixado.
+    var pulados: [String] = []
+}
+
+/// Revisões que este cliente já tem e cujo conteúdo não precisa ser baixado
+/// de novo: envios próprios que voltam pela zona e revisões remotas aplicadas.
+enum RevisoesConhecidasCloudKit {
+    /// A revisão local tem precisão abaixo do milissegundo; o campo de data do
+    /// registro pode chegar arredondado. Uma divergência maior só faz baixar o
+    /// conteúdo como antes.
+    static let tolerancia: TimeInterval = 0.001
+
+    static func contem(_ revisoes: Set<Date>, _ data: Date) -> Bool {
+        revisoes.contains { abs($0.timeIntervalSince(data)) < tolerancia }
+    }
 }
 
 struct PayloadDeConversaCloudKit: Codable, Sendable, Equatable {
@@ -32,17 +48,29 @@ struct PayloadDeConversaCloudKit: Codable, Sendable, Equatable {
         self.midiaDisponivelNaOrigem = midiaDisponivelNaOrigem
     }
 
-    /// Cabeçalho do conteúdo compactado: marca, tamanho do JSON (UInt32 little-endian) e LZFSE.
-    /// Conteúdos sem a marca são o JSON antigo e continuam legíveis.
+    /// Formato do conteúdo gravado no `CKAsset`.
+    ///
+    /// Clientes anteriores ao ABR leem apenas o JSON. Não há negociação de
+    /// capacidades entre os membros da equipe, então a produção grava JSON. O
+    /// formato compactado só é usado quando injetado explicitamente
+    /// (simulações locais), e a leitura aceita os dois.
+    enum Formato: Sendable, Equatable {
+        case json
+        /// Experimental: `OMZ1`, tamanho do JSON (UInt32 little-endian) e LZFSE.
+        case compactadoOMZ1
+    }
+
+    /// Conteúdos sem a marca são JSON e continuam legíveis.
     static let marcaCompactada = Data("OMZ1".utf8)
     static let limiteDescompactado = 64 << 20
 
-    func codificar() throws -> Data {
+    func codificar(formato: Formato = .json, limite: Int = limiteDescompactado) throws -> Data {
         // Chaves ordenadas tornam o tamanho compactado estável entre execuções.
         let codificador = JSONEncoder()
         codificador.outputFormatting = .sortedKeys
         let json = try codificador.encode(self)
-        guard json.count <= Self.limiteDescompactado,
+        // Acima do limite, ou sem ganho, o JSON segue sem cabeçalho.
+        guard formato == .compactadoOMZ1, json.count <= limite,
               let compactado = try? (json as NSData).compressed(using: .lzfse) as Data else { return json }
         var dados = Self.marcaCompactada
         withUnsafeBytes(of: UInt32(json.count).littleEndian) { dados.append(contentsOf: $0) }
@@ -50,15 +78,28 @@ struct PayloadDeConversaCloudKit: Codable, Sendable, Equatable {
         return dados.count < json.count ? dados : json
     }
 
-    static func json(de dados: Data) throws -> Data {
+    static func json(de dados: Data, limite: Int = limiteDescompactado) throws -> Data {
         guard dados.starts(with: marcaCompactada) else { return dados }
         let cabecalho = marcaCompactada.count + 4
         guard dados.count > cabecalho else { throw CocoaError(.fileReadCorruptFile) }
         let tamanho = dados.dropFirst(marcaCompactada.count).prefix(4).enumerated()
             .reduce(0) { $0 | Int($1.element) << ($1.offset * 8) }
-        guard tamanho > 0, tamanho <= limiteDescompactado,
-              let json = try? (Data(dados.dropFirst(cabecalho)) as NSData).decompressed(using: .lzfse) as Data,
-              json.count == tamanho else { throw CocoaError(.fileReadCorruptFile) }
+        guard tamanho > 0, tamanho <= limite else { throw CocoaError(.fileReadCorruptFile) }
+        // O destino tem um byte além do declarado: saída maior ou menor que o
+        // tamanho do cabeçalho invalida o registro sem descompactar além dele.
+        let fonte = Data(dados.dropFirst(cabecalho))
+        var json = Data(count: tamanho + 1)
+        let escritos = json.withUnsafeMutableBytes { destino in
+            fonte.withUnsafeBytes { origem in
+                compression_decode_buffer(
+                    destino.bindMemory(to: UInt8.self).baseAddress!, tamanho + 1,
+                    origem.bindMemory(to: UInt8.self).baseAddress!, origem.count,
+                    nil, COMPRESSION_LZFSE
+                )
+            }
+        }
+        guard escritos == tamanho else { throw CocoaError(.fileReadCorruptFile) }
+        json.removeLast()
         return json
     }
 
@@ -181,6 +222,24 @@ protocol TransporteDeConversasCloudKit: Sendable {
         desde marcador: Data?
     ) async throws -> AlteracoesDeConversasCloudKit
     func remover(id: String, equipe: EquipeDisponivel) async throws
+    /// Como `alteracoes(da:desde:)`, mas sem baixar o conteúdo dos registros
+    /// cuja revisão (`atualizadoEm` do registro) `pular` reconhece. Esses vão
+    /// em `pulados`. Registros sem a data no registro são baixados.
+    func alteracoes(
+        da equipe: EquipeDisponivel,
+        desde marcador: Data?,
+        pular: @escaping @Sendable (String, Date) -> Bool
+    ) async throws -> AlteracoesDeConversasCloudKit
+}
+
+extension TransporteDeConversasCloudKit {
+    func alteracoes(
+        da equipe: EquipeDisponivel,
+        desde marcador: Data?,
+        pular: @escaping @Sendable (String, Date) -> Bool
+    ) async throws -> AlteracoesDeConversasCloudKit {
+        try await alteracoes(da: equipe, desde: marcador)
+    }
 }
 
 /// Implementação concreta do transporte. Todo acesso a `CKDatabase` fica
@@ -228,6 +287,22 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
         da equipe: EquipeDisponivel,
         desde marcador: Data?
     ) async throws -> AlteracoesDeConversasCloudKit {
+        try await alteracoes(da: equipe, desde: marcador, pular: nil)
+    }
+
+    func alteracoes(
+        da equipe: EquipeDisponivel,
+        desde marcador: Data?,
+        pular: @escaping @Sendable (String, Date) -> Bool
+    ) async throws -> AlteracoesDeConversasCloudKit {
+        try await alteracoes(da: equipe, desde: marcador, pular: Optional(pular))
+    }
+
+    private func alteracoes(
+        da equipe: EquipeDisponivel,
+        desde marcador: Data?,
+        pular: (@Sendable (String, Date) -> Bool)?
+    ) async throws -> AlteracoesDeConversasCloudKit {
         let banco = try bancoDaEquipe(equipe)
         let zona = try await zonaDaEquipe(equipe, no: banco)
         // Um marcador ilegível vale como "nunca sincronizei": a zona inteira
@@ -235,6 +310,10 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
         let token = marcador.flatMap {
             try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0)
         }
+        // Com revisões conhecidas, a primeira leitura traz só a data de cada
+        // registro, sem o CKAsset. O conteúdo é pedido depois, apenas para o
+        // que ainda não está neste cliente (o eco do próprio envio fica de fora).
+        let chaves = pular == nil ? [Campo.conteudo, Campo.dados] : [Campo.atualizadoEm]
 
         // A zona é lida pelas alterações, não por CKQuery: não depende de
         // índice no esquema e relata o que foi apagado. E é a API assíncrona
@@ -249,9 +328,9 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
             moreComing: Bool
         )
         do {
-            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: token, desiredKeys: [Campo.conteudo, Campo.dados])
+            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: token, desiredKeys: chaves)
         } catch let erro as CKError where erro.code == .changeTokenExpired && token != nil {
-            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: nil, desiredKeys: [Campo.conteudo, Campo.dados])
+            resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: nil, desiredKeys: chaves)
         }
 
         // A falha de um registro (ou de um anexo que não pôde ser lido) é
@@ -259,14 +338,42 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
         // conversa problemática bloqueava o download de todas.
         var registros: [Data] = []
         var ignorados = 0
+        var pulados: [String] = []
+        var pendentes: [CKRecord.ID] = []
         for (id, item) in resultado.modificationResultsByID {
             do {
-                if let dados = try Self.dados(de: item.get().record) {
+                let registro = try item.get().record
+                guard registro.recordType == Self.tipoDeRegistro else { continue }
+                if let pular {
+                    if let revisao = registro[Campo.atualizadoEm] as? Date, pular(id.recordName, revisao) {
+                        pulados.append(id.recordName)
+                    } else {
+                        pendentes.append(id)
+                    }
+                } else if let dados = try Self.dados(de: registro) {
                     registros.append(dados)
                 }
             } catch {
                 ignorados += 1
                 Self.logger.error("registro \(id.recordName, privacy: .public) ignorado no download: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        // Lotes abaixo do limite de 400 itens por operação do CloudKit.
+        for inicio in stride(from: 0, to: pendentes.count, by: 200) {
+            let lote = Array(pendentes[inicio..<min(inicio + 200, pendentes.count)])
+            let conteudos = try await banco.records(for: lote, desiredKeys: [Campo.conteudo, Campo.dados])
+            for id in lote {
+                do {
+                    guard let item = conteudos[id] else { throw CKError(.unknownItem) }
+                    if let dados = try Self.dados(de: item.get()) {
+                        registros.append(dados)
+                    }
+                } catch {
+                    // Inclui o registro apagado entre as duas leituras: o
+                    // marcador não avança e a próxima baixa relata a remoção.
+                    ignorados += 1
+                    Self.logger.error("registro \(id.recordName, privacy: .public) ignorado no download: \(error.localizedDescription, privacy: .public)")
+                }
             }
         }
         return AlteracoesDeConversasCloudKit(
@@ -279,7 +386,8 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
                 requiringSecureCoding: true
             ),
             haMais: resultado.moreComing,
-            ignorados: ignorados
+            ignorados: ignorados,
+            pulados: pulados
         )
     }
 
@@ -358,6 +466,8 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
 /// política explícita de `CKAsset`.
 actor SincronizadorDaBibliotecaCloudKit {
     private let transporte: any TransporteDeConversasCloudKit
+    /// JSON em produção; ver `PayloadDeConversaCloudKit.Formato`.
+    private let formato: PayloadDeConversaCloudKit.Formato
     private static let logger = Logger(subsystem: "com.papagaio.Papagaio", category: "cloudkit")
     /// Quantos registros o último download não conseguiu ler (payload de uma
     /// versão mais nova do app, conteúdo corrompido).
@@ -369,10 +479,15 @@ actor SincronizadorDaBibliotecaCloudKit {
         )
     ) {
         self.transporte = TransporteDeConversasCloudKitReal(container: container)
+        formato = .json
     }
 
-    init(transporte: any TransporteDeConversasCloudKit) {
+    init(
+        transporte: any TransporteDeConversasCloudKit,
+        formato: PayloadDeConversaCloudKit.Formato = .json
+    ) {
         self.transporte = transporte
+        self.formato = formato
     }
 
     func enviar(
@@ -385,7 +500,7 @@ actor SincronizadorDaBibliotecaCloudKit {
             arquivo: compartilhavel,
             atualizadoEm: revisao,
             midiaDisponivelNaOrigem: !arquivo.semAudio
-        ).codificar()
+        ).codificar(formato: formato)
         try await transporte.salvar(
             dados,
             id: arquivo.id.rawValue.uuidString,
@@ -404,21 +519,33 @@ actor SincronizadorDaBibliotecaCloudKit {
     }
 
     /// Baixa o que mudou na zona desde `marcador`. Com `nil` devolve todas as
-    /// conversas atuais e nenhuma remoção.
+    /// conversas atuais e nenhuma remoção. O conteúdo das revisões em
+    /// `revisoesConhecidas` não é baixado nem devolvido.
     func baixarAlteracoes(
         da equipe: EquipeDisponivel,
-        desde marcador: Data?
+        desde marcador: Data?,
+        revisoesConhecidas: [ArquivoID: Set<Date>] = [:]
     ) async throws -> ConversasBaixadasCloudKit {
+        let conhecidas = revisoesConhecidas.filter { !$0.value.isEmpty }
+        let pular: @Sendable (String, Date) -> Bool = { nome, revisao in
+            guard let id = UUID(uuidString: nome).map(ArquivoID.init(rawValue:)),
+                  let revisoes = conhecidas[id] else { return false }
+            return RevisoesConhecidasCloudKit.contem(revisoes, revisao)
+        }
         let espacoEsperado = try espacoDaEquipe(equipe)
         var marcadorAtual = marcador
         var conversas: [ConversaRecebidaCloudKit] = []
         var removidas: [ArquivoID] = []
         var haMais = true
         var ignoradas = 0
+        var puladas: Set<ArquivoID> = []
 
         while haMais {
-            let lote = try await transporte.alteracoes(da: equipe, desde: marcadorAtual)
+            let lote = conhecidas.isEmpty
+                ? try await transporte.alteracoes(da: equipe, desde: marcadorAtual)
+                : try await transporte.alteracoes(da: equipe, desde: marcadorAtual, pular: pular)
             ignoradas += lote.ignorados
+            puladas.formUnion(lote.pulados.compactMap { UUID(uuidString: $0).map(ArquivoID.init(rawValue:)) })
             for dados in lote.registros {
                 // Um payload que não decodifica (versão mais nova do app,
                 // campo novo obrigatório) é pulado e registrado; as outras
@@ -441,7 +568,7 @@ actor SincronizadorDaBibliotecaCloudKit {
 
         // Se o mesmo ID vier como alterado e como removido, fica a versão
         // que mantém a conversa ativa.
-        let presentes = Set(conversas.map(\.arquivo.id))
+        let presentes = Set(conversas.map(\.arquivo.id)).union(puladas)
         ignoradasNoUltimoDownload = ignoradas
         return ConversasBaixadasCloudKit(
             conversas: conversas,

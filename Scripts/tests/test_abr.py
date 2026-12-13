@@ -88,8 +88,10 @@ class MatrizGlobal(unittest.TestCase):
 class SimulacaoLocal(unittest.TestCase):
     LOG = """ABR Calendar URL + JSON (bytes) 4905 → 2090􁁙 Test "x" passed
 ABR Granola JSON ida e volta: 8364 → 5916
-ABR equipe edicoes=1 rxAntes=100 txAntes=100 rxDepois=20 txDepois=20
-ABR equipe edicoes=10 rxAntes=100 txAntes=1000 rxDepois=20 txDepois=21
+ABR equipe versao=producao edicoes=1 rxAntes=200 txAntes=100 rxDepois=100 txDepois=100
+ABR equipe versao=laboratorio edicoes=1 rxAntes=200 txAntes=100 rxDepois=20 txDepois=20
+ABR equipe versao=producao edicoes=10 rxAntes=200 txAntes=1000 rxDepois=100 txDepois=100
+ABR equipe versao=laboratorio edicoes=10 rxAntes=200 txAntes=1000 rxDepois=20 txDepois=21
 ** TEST SUCCEEDED **
 """
 
@@ -106,10 +108,13 @@ ABR equipe edicoes=10 rxAntes=100 txAntes=1000 rxDepois=20 txDepois=21
         sim = self.modulo()
         resultado = sim.consolidar([sim.ler(self.LOG)] * 3)
         self.assertFalse(resultado["trafego_real"])
-        self.assertEqual(resultado["cenarios"]["equipe_10_edicoes"], dict(base=1100, proposta=41, reducao=0.9627))
-        dez = resultado["recorrente"]["10_edicoes"]
-        self.assertEqual((dez["base"], dez["proposta"]), (4905 + 8364 + 1100, 2090 + 5916 + 41))
+        self.assertEqual(resultado["cenarios"]["equipe_laboratorio_10_edicoes"],
+                         dict(base=1200, proposta=41, reducao=0.9658))
+        self.assertEqual(resultado["padrao_de_producao"], "producao")
+        dez = resultado["recorrente"]["producao_10_edicoes"]
+        self.assertEqual((dez["base"], dez["proposta"]), (4905 + 8364 + 1200, 2090 + 5916 + 200))
         self.assertFalse(dez["atingiu_80"])
+        self.assertIn("laboratorio_10_edicoes", resultado["recorrente"])
         self.assertEqual(resultado["primeiro_uso"]["proposta"], 0)
         self.assertIn("whisper_small", resultado["downloads_opcionais"])
 
@@ -117,6 +122,7 @@ ABR equipe edicoes=10 rxAntes=100 txAntes=1000 rxDepois=20 txDepois=21
         sim = self.modulo()
         for texto in (self.LOG.replace("** TEST SUCCEEDED **", "** TEST FAILED **"),
                       self.LOG.replace("ABR Granola", "Outro"),
+                      self.LOG.replace("versao=laboratorio", "versao=outra"),
                       self.LOG + "ABR Calendar URL + JSON (bytes) 1 → 1\n"):
             with self.assertRaises(ValueError):
                 sim.ler(texto)

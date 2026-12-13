@@ -2012,9 +2012,18 @@ final class Biblioteca {
             let marcador = completa || semBaseLocal
                 ? nil
                 : await marcadoresCloudKit.marcador(para: equipeCloudKit)
+            // Revisões que este Mac já tem: o próprio envio que volta pela zona
+            // e o remoto já aplicado a uma conversa local. O conteúdo delas não
+            // é baixado; a decisão abaixo as ignoraria de qualquer forma.
+            var conhecidas = await filaCloudKit.revisoesEntregues(equipeID: equipeCloudKit.id)
+            let idsLocais = Set((arquivos + arquivosNaLixeira).map(\.id))
+            for (id, revisao) in revisoesRemotasAplicadas where idsLocais.contains(id) {
+                conhecidas[id, default: []].insert(revisao)
+            }
             let baixado = try await sincronizadorCloudKit.baixarAlteracoes(
                 da: equipeCloudKit,
-                desde: marcador
+                desde: marcador,
+                revisoesConhecidas: conhecidas
             )
             // Lidas depois da rede: um envio concluído durante a baixa já
             // conta como entregue, e o eco dele não volta por cima do local.

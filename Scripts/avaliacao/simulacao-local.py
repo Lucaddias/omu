@@ -22,8 +22,13 @@ OPCIONAIS = {"whisper_tiny": 32_152_673, "whisper_base": 59_707_625,
 PADROES = {
     "calendar": re.compile(r"ABR Calendar URL \+ JSON \(bytes\) (\d+) → (\d+)"),
     "granola": re.compile(r"ABR Granola JSON ida e volta: (\d+) → (\d+)"),
-    "equipe": re.compile(r"ABR equipe edicoes=(\d+) rxAntes=(\d+) txAntes=(\d+) rxDepois=(\d+) txDepois=(\d+)"),
+    "equipe": re.compile(r"ABR equipe versao=(producao|laboratorio) edicoes=(\d+) "
+                         r"rxAntes=(\d+) txAntes=(\d+) rxDepois=(\d+) txDepois=(\d+)"),
 }
+
+# Produção grava JSON compatível com clientes anteriores. O laboratório usa OMZ1,
+# que essas versões não leem, e não pode ser somado ao uso recorrente do app.
+VERSOES = ("producao", "laboratorio")
 
 
 def ler(texto):
@@ -36,11 +41,13 @@ def ler(texto):
             achado = padrao.search(linha)
             if not achado:
                 continue
-            valores = [int(v) for v in achado.groups()]
+            grupos = achado.groups()
             if nome == "equipe":
-                chave = f"equipe_{valores[0]}_edicoes"
+                valores = [int(v) for v in grupos[1:]]
+                chave = f"equipe_{grupos[0]}_{valores[0]}_edicoes"
                 antes, depois = valores[1] + valores[2], valores[3] + valores[4]
             else:
+                valores = [int(v) for v in grupos]
                 chave, (antes, depois) = nome, valores
             if chave in vistos:
                 raise ValueError(f"{chave} repetido no mesmo log")
@@ -49,8 +56,9 @@ def ler(texto):
     for obrigatorio in ("calendar", "granola"):
         if obrigatorio not in execucao:
             raise ValueError(f"{obrigatorio} ausente no log")
-    if not any(chave.startswith("equipe_") for chave in execucao):
-        raise ValueError("equipe ausente no log")
+    for versao in VERSOES:
+        if not any(chave.startswith(f"equipe_{versao}_") for chave in execucao):
+            raise ValueError(f"equipe ({versao}) ausente no log")
     return execucao
 
 
@@ -68,19 +76,23 @@ def consolidar(execucoes):
         antes = statistics.median(e[nome][0] for e in execucoes)
         depois = statistics.median(e[nome][1] for e in execucoes)
         cenarios[nome] = dict(base=antes, proposta=depois, reducao=reducao(antes, depois))
-    intensidades = sorted(int(n.split("_")[1]) for n in cenarios if n.startswith("equipe_"))
     recorrente = {}
-    for edicoes in intensidades:
-        partes = ["calendar", "granola", f"equipe_{edicoes}_edicoes"]
-        antes = sum(cenarios[p]["base"] for p in partes)
-        depois = sum(cenarios[p]["proposta"] for p in partes)
-        recorrente[f"{edicoes}_edicoes"] = dict(base=antes, proposta=depois, reducao=reducao(antes, depois),
-                                                 atingiu_80=5 * depois <= antes, atingiu_90=10 * depois <= antes)
+    for versao in VERSOES:
+        intensidades = sorted(int(n.split("_")[2]) for n in cenarios if n.startswith(f"equipe_{versao}_"))
+        for edicoes in intensidades:
+            partes = ["calendar", "granola", f"equipe_{versao}_{edicoes}_edicoes"]
+            antes = sum(cenarios[p]["base"] for p in partes)
+            depois = sum(cenarios[p]["proposta"] for p in partes)
+            recorrente[f"{versao}_{edicoes}_edicoes"] = dict(
+                base=antes, proposta=depois, reducao=reducao(antes, depois),
+                atingiu_80=5 * depois <= antes, atingiu_90=10 * depois <= antes)
     return dict(
         tipo="simulacao_local", trafego_real=False, execucoes=len(execucoes),
         unidade="bytes de payload (JSON/LZFSE) entregues a transportes em memória",
         cenarios=cenarios,
         recorrente=recorrente,
+        padrao_de_producao="producao",
+        laboratorio="OMZ1 ilegível por clientes anteriores; sem negociação de formato, fora do padrão",
         primeiro_uso=dict(
             base=TURBO, proposta=0, reducao=reducao(TURBO, 0),
             origem="catálogo: Turbo obrigatório em a5bd6b2; Apple pt_BR já instalado na proposta",
