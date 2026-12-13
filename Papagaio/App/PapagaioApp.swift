@@ -17,6 +17,26 @@ enum InicializacaoDoPapagaio {
 #else
         let modoPerf = false
 #endif
+#if DEBUG
+        // `-OmuInicializarEsquemaCloudKit`: cria no CloudKit de desenvolvimento
+        // os tipos da biblioteca no iCloud, sem dados reais, e encerra.
+        if CommandLine.arguments.contains("-OmuInicializarEsquemaCloudKit") {
+            Task {
+                do {
+                    try await EsquemaDoCloudKit.inicializar(
+                        containerDoICloud: ServicoDeEquipesCloudKit.identificadorDoContainer
+                    )
+                    print("OMU_ESQUEMA_OK")
+                    exit(0)
+                } catch {
+                    print("OMU_ESQUEMA_ERRO \(error)")
+                    exit(1)
+                }
+            }
+            RunLoop.main.run()
+            return
+        }
+#endif
         let politica = PoliticaDeInicializacaoExterna()
         if politica.permiteServicosExternos || modoPerf {
             PapagaioApp.main()

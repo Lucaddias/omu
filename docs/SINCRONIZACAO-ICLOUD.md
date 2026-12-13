@@ -27,7 +27,7 @@ Cada aparelho criava o próprio espaço pessoal com um UUID aleatório. Agora o 
 
 ## Passos fora do código
 
-1. Rodar um build de Debug no Mac e no iPhone com uma conta do iCloud de teste, para o CloudKit criar no ambiente de desenvolvimento os tipos `CD_*` do SwiftData e o tipo `AudioDaConversa`.
+1. Criar os tipos no ambiente de desenvolvimento sem espelhar dados reais: abrir o build de Debug do Mac com `-OmuInicializarEsquemaCloudKit`. O app chama `initializeCloudKitSchema` num banco vazio e temporário, grava e apaga um áudio de um byte, imprime `OMU_ESQUEMA_OK` e fecha.
 2. No CloudKit Console, em `iCloud.com.papagaio.Papagaio`, usar **Deploy Schema Changes** para levar esses tipos à produção. Sem isso, TestFlight e App Store não sincronizam.
 3. Conferir que o App ID `com.papagaio.Papagaio` tem iCloud (CloudKit e chave-valor) e Push Notifications. A assinatura automática do Xcode Cloud cuida dos perfis.
 4. No workflow do Xcode Cloud, acrescentar a ação **Archive - iOS** com o esquema `OmuIOS` e distribuição para o App Store Connect.
