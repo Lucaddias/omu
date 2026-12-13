@@ -169,16 +169,7 @@ struct ConfiguracoesView: View {
             SeparadorPapagaio()
 
             if let modelos {
-                SeletorDeTranscricao(modelos: modelos)
-                if !modelos.faltando.isEmpty, modelos.pastaEscolhida == nil, !modelos.baixandoResumo {
-                    if modelos.baixando {
-                        ProgressoDeModelo(modelos: modelos)
-                    } else {
-                        Button("Baixar modelo de transcrição (%@)".localized(
-                            ModelosViewModel.formatarTamanho(modelos.modeloWhisper.peso.bytes)
-                        ), action: modelos.baixar)
-                    }
-                }
+                ConfiguracaoDaFala(modelos: modelos)
             }
 
             Toggle(isOn: processamentoPausado) {
@@ -749,52 +740,4 @@ private struct AmostraDeAparencia: View {
         .accessibilityHidden(true)
     }
 }
-}
-
-struct SeletorDeTranscricao: View {
-    let modelos: ModelosViewModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
-            Picker("Transcrição".localized, selection: Binding(
-                get: { modelos.motor }, set: modelos.escolherMotor
-            )) {
-                Text("Apple").tag(MotorDeTranscricao.apple)
-                Text("Whisper").tag(MotorDeTranscricao.whisper)
-            }
-
-            if modelos.motor == .whisper {
-                Picker("Modelo".localized, selection: Binding(
-                    get: { modelos.modeloWhisper }, set: modelos.escolherModelo
-                )) {
-                    ForEach(ModeloWhisper.allCases, id: \.self) { modelo in
-                        Text("\(modelo.nome) · \(ModelosViewModel.formatarTamanho(modelo.peso.bytes))")
-                            .tag(modelo)
-                    }
-                }
-                Text("A precisão varia conforme o idioma e o áudio. Os modelos menores usam menos espaço.".localized)
-                    .font(PapagaioTema.Tipo.apoio)
-            } else {
-                Text("A Apple transcreve neste Mac com os idiomas disponíveis para uso offline.".localized)
-                    .font(PapagaioTema.Tipo.apoio)
-            }
-        }
-    }
-}
-
-struct ProgressoDeModelo: View {
-    let modelos: ModelosViewModel
-
-    var body: some View {
-        HStack {
-            if let progresso = modelos.progresso {
-                ProgressView(value: progresso.fracao) {
-                    Text(progresso.peso.nomeArquivo)
-                }
-            } else {
-                ProgressView().controlSize(.small)
-            }
-            Button("Cancelar".localized, action: modelos.cancelar)
-        }
-    }
 }
