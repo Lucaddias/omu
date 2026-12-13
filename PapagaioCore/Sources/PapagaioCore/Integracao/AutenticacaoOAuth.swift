@@ -119,7 +119,7 @@ public enum AutenticacaoOAuth {
 
     public static func metadados(no servidor: URL) async throws -> MetadadosDeAutenticacao {
         let url = urlDosMetadados(servidorMCP: servidor)
-        let (dados, resposta) = try await URLSession.shared.data(from: url)
+        let (dados, resposta) = try await URLSession.shared.dadosMedidos(for: URLRequest(url: url), canal: .oauthGranola)
         guard let http = resposta as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw ErroOAuth.respostaInvalida("metadados com status não-2xx")
         }
@@ -152,7 +152,7 @@ public enum AutenticacaoOAuth {
         pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
         pedido.httpBody = dados
 
-        let (respostaDados, resposta) = try await tratamentoDeRede { try await URLSession.shared.data(for: pedido) }
+        let (respostaDados, resposta) = try await tratamentoDeRede { try await URLSession.shared.dadosMedidos(for: pedido, canal: .oauthGranola) }
         let mapa = try respostaComoMapa(respostaDados, resposta: resposta, contexto: "registro")
         guard let id = mapa["client_id"] as? String else {
             throw ErroOAuth.respostaInvalida("registro sem client_id")
@@ -276,7 +276,7 @@ public enum AutenticacaoOAuth {
             .joined(separator: "&")
             .data(using: .utf8)
 
-        let (dados, resposta) = try await tratamentoDeRede { try await URLSession.shared.data(for: pedido) }
+        let (dados, resposta) = try await tratamentoDeRede { try await URLSession.shared.dadosMedidos(for: pedido, canal: .oauthGranola) }
         let mapa = try respostaComoMapa(dados, resposta: resposta, contexto: "token")
         guard let acesso = mapa["access_token"] as? String else {
             let descricao = (mapa["error_description"] as? String)

@@ -19,6 +19,10 @@ public enum TranscricaoApple {
         }
     }
 
+    public static func idiomaInstalado(_ locale: Locale) async -> Locale? {
+        await FalaDoSistema.idioma(locale)
+    }
+
     static func autorizar() async throws {
         let autorizado: Bool
         switch SFSpeechRecognizer.authorizationStatus() {
@@ -50,6 +54,9 @@ public enum TranscricaoApple {
     public static func transcrever(
         _ audio: URL, speaker: String? = nil, locale: Locale = .current
     ) async throws -> [Trecho] {
+        if let idioma = await FalaDoSistema.idioma(locale) {
+            return try await FalaDoSistema.transcrever(audio, idioma: idioma, speaker: speaker)
+        }
         try await autorizar()
         var trechos: [Trecho] = []
         // Pedidos abaixo de um minuto, sem reter o áudio inteiro em memória.
@@ -118,13 +125,11 @@ public enum TranscricaoApple {
 extension TranscricaoApple {
     /// A prévia acompanha apenas o WAV do microfone, inclusive pausas. Evita
     /// abrir uma segunda captura, disputar a rota de áudio ou gravar na pausa.
-    static func acompanhar(
+    package static func acompanhar(
         _ url: URL, locale: Locale,
         aoReceber: @escaping @MainActor @Sendable (String, TimeInterval?) -> Void
     ) async throws {
-        try await autorizar()
         try Task.checkCancellation()
-        let reconhecedor = try reconhecedor(locale)
         let arquivo = try FileHandle(forReadingFrom: url)
         defer { try? arquivo.close() }
         var inicio: UInt64?
@@ -136,6 +141,13 @@ extension TranscricaoApple {
         guard let inicio else { throw Falha.audio }
         try arquivo.seek(toOffset: inicio)
 
+        if let idioma = await FalaDoSistema.idioma(locale) {
+            try await FalaDoSistema.acompanhar(arquivo, idioma: idioma, aoReceber: aoReceber)
+            return
+        }
+        try await autorizar()
+        try Task.checkCancellation()
+        let reconhecedor = try reconhecedor(locale)
         // A sessão pode durar horas. Renova o pedido antes de um minuto,
         // ou se o Speech encerrou a hipótese durante uma pausa longa.
         while !Task.isCancelled {
