@@ -1,5 +1,5 @@
 import unittest
-from Scripts.abr import comparar, contadores
+from Scripts.abr import CENARIOS, avaliar_global, comparar, contadores
 
 
 class ABR(unittest.TestCase):
@@ -27,3 +27,59 @@ class ABR(unittest.TestCase):
                       {"a": [dict(rx=1, tx=1, segundos=20)] * 3}):
             with self.assertRaises(ValueError):
                 comparar(base, outro)
+
+
+class MatrizGlobal(unittest.TestCase):
+    def preparar(self):
+        from itertools import count
+        ids = count(1)
+
+        def dados(rx):
+            return {sistema: {
+                nome: [dict(rx=rx, tx=0, segundos=600, ambiente="isolado-v1",
+                            funcional=True, inclui_servicos=True, sha256_captura=f"{next(ids):064x}")
+                       for _ in range(3)]
+                for nome in nomes} for sistema, nomes in CENARIOS.items()}
+        return dados(100), dados(10)
+
+    def test_cada_plataforma_deve_passar(self):
+        base, nova = self.preparar()
+        self.assertTrue(avaliar_global(base, nova)["atingiu_90"])
+        for item in nova["iOS"]["resumo"]:
+            item["tx"] = 51
+        resultado = avaliar_global(base, nova)
+        self.assertFalse(resultado["atingiu_80"])
+        self.assertTrue(resultado["plataformas"]["macOS"]["atingiu_90"])
+
+    def test_rejeita_estimativas_e_lacunas(self):
+        for campo, valor in [("inclui_servicos", False), ("funcional", False),
+                             ("ambiente", "outro"), ("sha256_captura", ""), ("segundos", 0)]:
+            base, nova = self.preparar()
+            nova["macOS"]["equipes"][0][campo] = valor
+            with self.assertRaises(ValueError):
+                avaliar_global(base, nova)
+        base, nova = self.preparar()
+        nova["macOS"]["mcp"][0] = base["macOS"]["mcp"][0]
+        with self.assertRaises(ValueError):
+            avaliar_global(base, nova)
+        base, nova = self.preparar()
+        for versao in (base, nova):
+            del versao["macOS"]["calendar"]
+        with self.assertRaises(ValueError):
+            avaliar_global(base, nova)
+        with self.assertRaises(ValueError):
+            avaliar_global(base["iOS"], nova["iOS"])
+
+    def test_mostra_regressao_recorrente_mesmo_quando_download_domina(self):
+        base, nova = self.preparar()
+        for sistema in CENARIOS:
+            for item in base[sistema]["primeiro_uso"]:
+                item["rx"] = 100_000
+            for item in nova[sistema]["gravacao"]:
+                item["rx"] = 1_000
+        relatorio = avaliar_global(base, nova)
+        self.assertTrue(relatorio["atingiu_90"])
+        self.assertLess(relatorio["plataformas"]["macOS"]["recorrente"]["reducao"], 0)
+        base["macOS"]["gravacao"][0]["segundos"] = 20
+        with self.assertRaises(ValueError):
+            avaliar_global(base, nova)

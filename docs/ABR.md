@@ -33,6 +33,25 @@ O comando comparar retorna a fração observada em reducao, informa atingiu_80 e
 
 O coletor usa contadores cumulativos de nettop por PID. Ele rejeita PID ausente, contadores decrescentes e séries incompatíveis. Para a validação global, cruzar com captura de rede isolada e Instruments no Mac e no iPhone. Incluir tráfego delegado a serviços do sistema como CloudKit, sem somar novamente os bytes já medidos. Se não for possível atribuir o tráfego, declarar a cobertura parcial. Não substituir uma captura ausente por zero.
 
+### Validação global
+
+Executar `python3 Scripts/abr.py global base.json proposta.json` para validar a matriz agregada. O formato tem duas chaves de primeiro nível, `macOS` e `iOS`. Cada uma contém os cenários `primeiro_uso`, `biblioteca`, `gravacao`, `resumo` e `modelos`. O macOS também exige `calendar`, `equipes` e `mcp`. Usar o mesmo modelo opcional nas versões comparadas. Medir os demais tamanhos à parte, pois o catálogo da referência é diferente.
+
+Cada cenário contém uma lista com pelo menos três execuções por versão. Registrar estes campos por execução.
+
+| Campo | Origem |
+|---|---|
+| rx, tx | Inteiros em bytes, incluindo tráfego delegado deduplicado |
+| segundos | Tempo total do cenário, igual nos pares, mínimo de 300 na biblioteca e 600 na gravação |
+| ambiente | Identificador anônimo do conjunto fixo de equipamento, sistema, conta, rede e dados |
+| funcional | Verdadeiro apenas depois de verificar a equivalência funcional |
+| inclui_servicos | Verdadeiro somente após conferir os serviços de sistema associados ao app |
+| sha256_captura | SHA-256 em hexadecimal minúsculo da evidência local exclusiva da execução |
+
+O comando verifica formato e unicidade dos identificadores. A conferência dos bytes com os arquivos originais e das declarações funcionais é responsabilidade de quem revisa a captura. Não versionar arquivos brutos. Usar equipamento e contas de teste isolados, pois o perfil Network do Instruments pode registrar dados pessoais de outros processos. Em caso de dúvida sobre a atribuição, manter a medição parcial.
+
+O relatório separa o uso recorrente do primeiro uso e dos modelos. O código de saída 0 exige pelo menos 80% no conjunto de cada plataforma. O código 1 indica redução insuficiente e o código 2 indica evidência ausente ou inconsistente. O resultado de 90% também é calculado por plataforma.
+
 ## Fala
 
 Medir WER microagregada com a mesma normalização do papagaio-eval, somando inserções, remoções e substituições e dividindo pelo total de palavras de referência. Comparar cada tamanho com Turbo no mesmo corpus em português. Repetir com reuniões, sotaques, ruído e termos técnicos. Registrar memória de pico, tamanho e velocidade. Não inferir qualidade pelo tamanho.
