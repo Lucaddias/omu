@@ -187,6 +187,12 @@ Depois de um envio, a zona devolve o mesmo registro na consulta seguinte. A refe
 
 O teste `ecoReconhecidoPelaRevisao` trunca a data em milissegundos, como o campo do servidor, e verifica que só o conteúdo alheio é baixado. Verifica também que um registro pulado não é tratado como removido e que o marcador avança. A segunda requisição não foi medida contra o CloudKit real.
 
+### Revisões guardadas em disco
+
+O arquivo de marcadores de cada equipe também guarda, por conversa, até quatro revisões cujo conteúdo já chegou a este Mac. São as aplicadas da zona e as entregues pela fila. O campo é opcional, e um arquivo de versões anteriores continua válido sem ele. Ao reabrir o app, essas revisões entram no reconhecimento descrito acima, mas só para conversas que ainda existem no Mac, inclusive na lixeira. Conversas removidas da zona saem do mapa, e um marcador nulo apaga tudo. A sincronização completa pedida pela pessoa ignora as revisões guardadas, porque serve para recuperar uma cópia local. As revisões que já ficavam na memória durante a sessão continuam valendo nela, como antes.
+
+O teste `simularZonaInteiraAposReabrirABR` baixa dez conversas da equipe. Depois abre uma segunda `Biblioteca` com o mesmo banco e a mesma pasta, como numa reabertura do app, e a zona devolve as dez de novo, como depois de um marcador expirado. Uma delas tem uma revisão nova de um colega. Nas três execuções, a referência baixou 143.012 bytes de anexo e a proposta, 14.312, uma redução de 90,0%. Só a conversa alterada foi baixada, e o título novo foi aplicado. O cenário fica fora do recorrente, porque a frequência de marcadores expirados não é conhecida. `marcadoresGuardamRevisoes` cobre o arquivo antigo, o limite de quatro revisões e o descarte com marcador nulo.
+
 ### Edições na equipe
 
 O teste `simularTrafegoDeEdicoesABR` usa a mesma conversa de 60 s, com 12 trechos e 132 palavras temporizadas, em três versões. Todas usam SwiftData em memória, a fila persistente real e o transporte simulado, e terminam com uma consulta periódica em que a zona devolve o último envio.
@@ -226,6 +232,7 @@ Resultado com Xcode 27.2 no M5, três execuções, em bytes:
 |---|---:|---:|---:|
 | Calendar, URL + JSON de 8 eventos | 4.905 | 2.090 | 57,4% |
 | Granola, JSON de 20 reuniões | 8.364 | 5.916 | 29,3% |
+| Zona inteira após reabrir, 10 conversas, 1 alterada | 143.012 | 14.312 | 90,0% |
 | Recorrente com 1 edição, produção | 70.591 | 36.667 | 48,1% |
 | Recorrente com 3 edições, produção | 127.971 | 36.667 | 71,4% |
 | Recorrente com 10 edições, produção | 328.797 | 36.668 | 88,8% |

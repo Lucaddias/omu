@@ -24,6 +24,9 @@ PADROES = {
     "granola": re.compile(r"ABR Granola JSON ida e volta: (\d+) → (\d+)"),
     "equipe": re.compile(r"ABR equipe versao=(producao|laboratorio) edicoes=(\d+) "
                          r"rxAntes=(\d+) txAntes=(\d+) rxDepois=(\d+) txDepois=(\d+)"),
+    # Opcional: reabrir o app e receber a zona inteira de novo (marcador expirado).
+    "zona_inteira": re.compile(r"ABR equipe zona inteira conversas=(\d+) alteradas=(\d+) "
+                               r"rxAntes=(\d+) txAntes=(\d+) rxDepois=(\d+) txDepois=(\d+)"),
 }
 
 # Produção grava JSON compatível com clientes anteriores. O laboratório usa OMZ1,
@@ -46,6 +49,10 @@ def ler(texto):
                 valores = [int(v) for v in grupos[1:]]
                 chave = f"equipe_{grupos[0]}_{valores[0]}_edicoes"
                 antes, depois = valores[1] + valores[2], valores[3] + valores[4]
+            elif nome == "zona_inteira":
+                valores = [int(v) for v in grupos]
+                chave = f"zona_inteira_{valores[0]}_conversas_{valores[1]}_alteradas"
+                antes, depois = valores[2] + valores[3], valores[4] + valores[5]
             else:
                 valores = [int(v) for v in grupos]
                 chave, (antes, depois) = nome, valores

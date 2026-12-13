@@ -1,4 +1,5 @@
 import Foundation
+import PapagaioCore
 
 /// Guarda, por equipe, até onde este Mac já leu as alterações da zona.
 ///
@@ -14,7 +15,14 @@ actor MarcadoresDeSincronizacaoCloudKit {
         /// o marcador antigo deixa de valer.
         let referencia: String
         let marcador: Data
+        /// Revisões (`atualizadoEm`) cujo conteúdo já chegou a este Mac, por
+        /// conversa. Opcional: arquivos de versões anteriores não têm o campo.
+        var revisoes: [String: [Date]]?
     }
+
+    /// Revisões guardadas por conversa. Mais que isso não ajuda a reconhecer
+    /// o registro atual da zona.
+    static let revisoesPorConversa = 4
 
     private let url: URL
     private let fm: FileManager
@@ -31,12 +39,38 @@ actor MarcadoresDeSincronizacaoCloudKit {
         }?.marcador
     }
 
-    func guardar(_ marcador: Data?, para equipe: EquipeDisponivel) throws {
+    /// Revisões guardadas com o marcador atual da equipe.
+    func revisoes(para equipe: EquipeDisponivel) -> [ArquivoID: Set<Date>] {
+        guard let entrada = entradas().first(where: {
+            $0.equipeID == equipe.id && $0.referencia == Self.referencia(de: equipe)
+        }) else { return [:] }
+        var resultado: [ArquivoID: Set<Date>] = [:]
+        for (nome, datas) in entrada.revisoes ?? [:] {
+            guard let id = UUID(uuidString: nome).map(ArquivoID.init(rawValue:)) else { continue }
+            resultado[id] = Set(datas)
+        }
+        return resultado
+    }
+
+    /// `revisoes` nulo mantém as já guardadas para a mesma equipe e zona.
+    func guardar(
+        _ marcador: Data?,
+        revisoes: [ArquivoID: Set<Date>]? = nil,
+        para equipe: EquipeDisponivel
+    ) throws {
         var atuais = entradas()
+        let referencia = Self.referencia(de: equipe)
+        let anteriores = atuais.first { $0.equipeID == equipe.id && $0.referencia == referencia }?.revisoes
         atuais.removeAll { $0.equipeID == equipe.id }
         if let marcador {
+            let guardadas = revisoes.map { mapa in
+                Dictionary(uniqueKeysWithValues: mapa.compactMap { id, datas -> (String, [Date])? in
+                    guard !datas.isEmpty else { return nil }
+                    return (id.rawValue.uuidString, Array(datas.sorted().suffix(Self.revisoesPorConversa)))
+                })
+            } ?? anteriores
             atuais.append(
-                Entrada(equipeID: equipe.id, referencia: Self.referencia(de: equipe), marcador: marcador)
+                Entrada(equipeID: equipe.id, referencia: referencia, marcador: marcador, revisoes: guardadas)
             )
         }
         try salvar(atuais)
