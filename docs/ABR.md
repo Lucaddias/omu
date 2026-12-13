@@ -115,6 +115,29 @@ O reconhecimento usa SpeechAnalyzer se o idioma já está instalado. Caso contr�
 
 No mesmo M5, o SpeechAnalyzer pt_BR obteve WER de **8,4%** nas duas execuções das 100 falas. Na primeira houve 226 substituições, 51 remoções e 37 inserções em 3.728 palavras. O CER foi 3,1%. A avaliação inclui a preparação do analisador no tempo de processamento. Não houve pré-carga separada. O sistema já tinha o idioma instalado e o app não precisou baixar um peso do catálogo. O nettop não listou o PID do avaliador na tentativa de coleta. O tráfego desse ensaio ficou sem medida.
 
+### Leitura, transcrição e primeiro uso
+
+Validação funcional local, sem microfone, sem som e sem contas. Usa só a voz pt-BR e o idioma pt_BR do Speech já instalados no sistema. Nenhum teste baixa voz, idioma ou peso.
+
+- A leitura em voz alta escolhia a voz pelo idioma do sistema. Num Mac em `en_BR`, `AVSpeechSynthesisVoice.currentLanguageCode()` devolve `en-US`, e uma transcrição em português saía com pronúncia inglesa. Agora a voz segue o idioma detectado no texto (`NLLanguageRecognizer`, local), de preferência na região do sistema, e cai na voz do sistema se não houver voz instalada no idioma.
+- A voz pt-BR sintetiza em memória com `AVSpeechSynthesizer.write`, sem reprodução: PCM Float32 a 22.050 Hz, pico acima de 0,05 e RMS acima de 0,005 numa frase de mais de 1 s. Parar no primeiro buffer encerra a síntese antes do fim.
+- Com um sintetizador de teste, `lendo` fica falso com texto vazio, só termina na última fala, volta a falso ao parar, e o cancelamento atrasado de uma leitura anterior não encerra a nova.
+- Ida e volta: a fala sintetizada em pt-BR é reconhecida pelo SpeechAnalyzer pt_BR com as palavras esperadas.
+- Primeiro uso pelo caminho do app (`Biblioteca.registrar` → fila → pipeline): preferências novas escolhem Apple, o modo de resumo começa local, a pasta de modelos começa e termina vazia, a fixture sintética `fala_ola_mundo.wav` é transcrita com `apple-speech-local`, a transcrição fica no repositório e o estado é "transcrito", sem resumo.
+
+Comandos, numa cópia isolada da ponta:
+
+```sh
+OMU_TESTAR_SPEECH=1 swift test --filter "LeituraEmVozAltaTests|TranscricaoAppleTests|ReproducaoTests"   # em PapagaioCore
+./Scripts/testa-papagaio-core.sh
+PAPAGAIO_TEST_MODE=1 TEST_RUNNER_OMU_TESTAR_SPEECH=1 xcodebuild -project Loro.xcodeproj -scheme Loro -destination platform=macOS test
+xcodebuild -project Loro.xcodeproj -scheme OmuIOS -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+Resultado num Mac com macOS 27.2: 21 testes no filtro, 306 + 20 no PapagaioCore e 202 no app passaram, e o build iOS genérico concluiu. Sem `OMU_TESTAR_SPEECH=1`, os testes que dependem do Speech ficam desligados, como na CI. Os testes de voz ficam desligados quando não há voz pt instalada.
+
+Não verificado: a leitura audível de ponta a ponta (`speak`), a escolha de voz no iPhone, a primeira abertura da interface, permissões do sistema numa conta nova e o comportamento sem o idioma pt_BR instalado. Neste último caso o código tenta o SFSpeechRecognizer local, que pede autorização. Não foi executado para não alterar permissões do sistema.
+
 ### Prévia em tempo real
 
 O gerador usa a voz Luciana para produzir 12 frases com palavras finais distintas. O fim de cada frase corresponde à última amostra com amplitude absoluta acima de 100 em PCM Int16. A reprodução grava 20 ms por vez em um WAV aberto, na velocidade da fala. O teste usa o mesmo leitor da gravação e mede a primeira hipótese que contém a palavra final no MainActor. Uma marca anterior ao fim da palavra conta como atraso zero. O teste falha se faltar uma marca ou o atraso ultrapassar dois segundos.
