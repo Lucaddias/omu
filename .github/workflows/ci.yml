@@ -32,6 +32,9 @@ jobs:
       - name: swift test
         run: ./Scripts/testa-papagaio-core.sh
 
+      - name: Validar contagem HTTP com origem local
+        run: python3 Scripts/avaliacao/trafego-http.py --skip-build
+
   build-app:
     name: Build do app (Loro.xcodeproj)
     runs-on: macos-26

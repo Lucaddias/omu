@@ -27,6 +27,7 @@ enum Avaliacao {
         var saida: URL
         /// Teto de itens por suíte, para uma rodada rápida de conferência.
         var limite: Int?
+        var idiomaApple: Locale?
         var modeloWhisper: ModeloWhisper = .turbo
         var suites: Set<Suite> = Set(Suite.allCases)
     }
@@ -150,14 +151,34 @@ enum Avaliacao {
             fontes: manifesto.fontes
         )
 
+        if let idioma = opcoes.idiomaApple {
+            guard opcoes.suites == [.transcricao],
+                  let instalado = await TranscricaoApple.idiomaInstalado(idioma) else {
+                throw NSError(domain: "Avaliação", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "Use --somente transcricao e um idioma já instalado no SpeechAnalyzer."
+                ])
+            }
+            relatorio = Relatorio(data: relatorio.data, maquina: relatorio.maquina,
+                                  modelos: ["SpeechAnalyzer " + instalado.identifier], fontes: manifesto.fontes)
+            relatorio.transcricao = try await avaliarTranscricao(
+                limitar(manifesto.transcricao), dados: opcoes.dados, carga: 0
+            ) { url in
+                try await cronometrar {
+                    let resultado = try await TranscricaoApple.transcrever(url, locale: instalado)
+                    return Segmentacao.agrupar(FiltroDeRepeticao.remover(resultado))
+                }
+            }
+            return relatorio
+        }
+
         let whisper = WhisperEngine(modelo: opcoes.modelos.appendingPathComponent(opcoes.modeloWhisper.peso.nomeArquivo))
         let carga = try await cronometrar { try await whisper.preaquecer() }.segundos
 
         if opcoes.suites.contains(.transcricao) {
             print("\n--- transcrição: \(limitar(manifesto.transcricao).count) falas ---")
             relatorio.transcricao = try await avaliarTranscricao(
-                limitar(manifesto.transcricao), dados: opcoes.dados, whisper: whisper, carga: carga
-            )
+                limitar(manifesto.transcricao), dados: opcoes.dados, carga: carga
+            ) { try await transcrever($0, whisper) }
         }
 
         if opcoes.suites.contains(.falantes) {
@@ -195,12 +216,12 @@ enum Avaliacao {
     private static func avaliarTranscricao(
         _ falas: [Manifesto.Fala],
         dados: URL,
-        whisper: WhisperEngine,
-        carga: Double
+        carga: Double,
+        reconhecer: (URL) async throws -> (valor: [Trecho], segundos: Double)
     ) async throws -> ResultadoDeTranscricao {
         var itens: [ItemDeTranscricao] = []
         for (indice, fala) in falas.enumerated() {
-            let (trechos, segundos) = try await transcrever(dados.appendingPathComponent(fala.audio), whisper)
+            let (trechos, segundos) = try await reconhecer(dados.appendingPathComponent(fala.audio))
             let hipotese = texto(de: trechos)
             let item = ItemDeTranscricao(
                 id: fala.id,

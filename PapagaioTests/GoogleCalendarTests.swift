@@ -440,3 +440,138 @@ func transcricaoDoGranolaSemRotulos() {
     #expect(segmentos.first?.texto == "Apenas um texto corrido, sem viradas.")
     #expect(FonteGranola.segmentosDeTranscricao("   ").isEmpty)
 }
+
+/// Transporte exclusivamente em memória. Inclui a inicialização MCP e o texto
+/// serializado nos dois sentidos, sem consultar contas ou enviar credenciais.
+private actor ServidorGranolaABR {
+    enum Resposta { case normal, parcial, rejeitarLote, indisponivel }
+    let modo: Resposta
+    private(set) var pedidos: [[String]] = []
+    private(set) var transcricoes: [String] = []
+    private(set) var bytes = 0
+
+    init(_ modo: Resposta = .normal) { self.modo = modo }
+
+    nonisolated func fonte() -> Papagaio.FonteGranola {
+        Papagaio.FonteGranola(cliente: Papagaio.ClienteMCP(
+            url: URL(string: "https://granola.invalid/mcp")!,
+            transportar: { try await self.responder($0) },
+            token: { _ in "teste-local" }
+        ))
+    }
+
+    func responder(_ pedido: URLRequest) throws -> (Data, URLResponse) {
+        let corpo = try #require(pedido.httpBody)
+        let json = try #require(try JSONSerialization.jsonObject(with: corpo) as? [String: Any])
+        let params = json["params"] as? [String: Any]
+        let argumentos = params?["arguments"] as? [String: Any]
+        var resultado: [String: Any] = ["result": [:] as [String: String]]
+        if params?["name"] as? String == "get_meetings" {
+            let ids = try #require(argumentos?["meeting_ids"] as? [String])
+            pedidos.append(ids)
+            if modo == .indisponivel { throw URLError(.notConnectedToInternet) }
+            if modo == .rejeitarLote && ids.count > 1 {
+                resultado = ["error": ["code": -32602, "message": "invalid params"]]
+            } else {
+                var itens = ids.reversed().filter { modo != .parcial || ($0 != "ausente" && ($0 != "solo" || ids.count == 1)) }
+                if modo == .parcial { itens.insert("outra-conta", at: 0) }
+                let reunioes = itens.map { ["id": $0, "title": "Sessão " + $0, "manual_notes": "Notas " + $0] }
+                resultado = ["result": ["meetings": reunioes]]
+            }
+        } else if params?["name"] as? String == "get_meeting_transcript" {
+            let id = try #require(argumentos?["meeting_id"] as? String)
+            transcricoes.append(id)
+            resultado = ["result": ["transcript": "Me: fala " + id]]
+        }
+        let resposta = try JSONSerialization.data(withJSONObject: resultado)
+        bytes += corpo.count + resposta.count
+        return (resposta, HTTPURLResponse(url: pedido.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+@MainActor
+@Test("ABR Granola agrupa pedidos sem trocar notas nem transcrições de reuniões")
+func granolaAgrupaDetalhes() async throws {
+    let ids = (0..<20).map { "reuniao-\($0)" }
+    let original = ServidorGranolaABR()
+    let individual = original.fonte()
+    for id in ids { _ = try await individual.obterReuniao(id: id, incluirTranscricao: true) }
+
+    let servidor = ServidorGranolaABR()
+    var recebidas: [String] = []
+    try await servidor.fonte().importar(ids: ids) { id, resultado in
+        guard case .success(let reuniao) = resultado else {
+            Issue.record("Falha inesperada no lote")
+            return
+        }
+        #expect(reuniao.id == id)
+        #expect(reuniao.notas == "Notas " + id)
+        #expect(reuniao.transcricao?.first?.texto == "fala " + id)
+        recebidas.append(id)
+    }
+    #expect(recebidas == ids)
+    #expect(await servidor.transcricoes == ids)
+    #expect(await servidor.pedidos.map(\.count) == [10, 10])
+    let antes = await original.bytes
+    let depois = await servidor.bytes
+    print("ABR Granola JSON ida e volta: \(antes) → \(depois)")
+    #expect(depois < antes)
+}
+
+@MainActor
+@Test("Granola recupera somente os detalhes omitidos e rejeita IDs alheios")
+func granolaRecuperaOmitidas() async throws {
+    let servidor = ServidorGranolaABR(.parcial)
+    let ids = ["um", "solo", "ausente"]
+    var falhas: [String] = []
+    try await servidor.fonte().importar(ids: ids) { id, resultado in
+        if case .failure = resultado { falhas.append(id) }
+    }
+    #expect(await servidor.pedidos == [ids, ["solo"], ["ausente"]])
+    #expect(await servidor.transcricoes == ["um", "solo"])
+    #expect(falhas == ["ausente"])
+}
+
+@MainActor
+@Test("Granola limita a recuperação individual à rejeição de parâmetros e respeita cancelamento")
+func granolaFalhasDeLote() async throws {
+    let ids = ["a", "b", "c"]
+    let legado = ServidorGranolaABR(.rejeitarLote)
+    try await legado.fonte().importar(ids: ids) { _, _ in }
+    #expect(await legado.pedidos == [ids, ["a"], ["b"], ["c"]])
+    let offline = ServidorGranolaABR(.indisponivel)
+    var falhas: [String] = []
+    try await offline.fonte().importar(ids: ids) { id, resultado in
+        if case .failure = resultado { falhas.append(id) }
+    }
+    #expect(falhas == ids)
+    #expect(await offline.pedidos == [ids])
+    let servidor = ServidorGranolaABR()
+    let tarefa = Task {
+        try await servidor.fonte().importar(ids: ids) { _, _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+    }
+    await #expect(throws: CancellationError.self) { try await tarefa.value }
+    #expect(await servidor.transcricoes == ["a"])
+}
+
+@MainActor
+@Test("Granola não pede detalhes novamente para itens locais, na lixeira ou repetidos")
+func granolaIgnoraJaImportadas() async throws {
+    let reunioes = ["a", "b", "c", "c", "d"].map { ReuniaoExterna(id: $0, titulo: $0, data: Date()) }
+    let ids: Set<String> = ["a", "b", "c"]
+    let novas = GranolaViewModel.pendentes(
+        reunioes, ids: ids, identificador: "granola",
+        existentes: ["granola:a", "granola:b", "google-calendar-api:c"]
+    )
+    #expect(novas.map(\.id) == ["c"])
+    let repetidas = GranolaViewModel.pendentes(
+        reunioes, ids: ids, identificador: "granola", existentes: ["granola:a", "granola:b", "granola:c"]
+    )
+    let servidor = ServidorGranolaABR()
+    try await servidor.fonte().importar(ids: repetidas.map(\.id)) { _, _ in
+        Issue.record("Uma seleção já importada não deve gerar resultados")
+    }
+    #expect(await servidor.bytes == 0)
+}
