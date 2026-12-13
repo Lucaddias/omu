@@ -45,22 +45,80 @@ struct FonteGranola: FonteDeReunioesExternas {
         return FonteGranolaXML.reunioes(em: resposta)
     }
 
-    func obterReuniao(id: String, incluirTranscricao: Bool) async throws -> ReuniaoExterna {
+    private func detalhes(_ ids: [String]) async throws -> [String: ReuniaoExterna] {
+        try Task.checkCancellation()
         let resposta = try await cliente.chamar(
-            ferramenta: "get_meetings",
-            argumentos: ["meeting_ids": [id]]
+            ferramenta: "get_meetings", argumentos: ["meeting_ids": ids]
         )
-        let encontradas = FonteGranolaXML.reunioes(em: resposta)
-        guard let reuniao = encontradas.first(where: { $0.id == id }) ?? encontradas.first else {
+        let pedidos = Set(ids)
+        var reunioes: [String: ReuniaoExterna] = [:]
+        for reuniao in FonteGranolaXML.reunioes(em: resposta) where pedidos.contains(reuniao.id) {
+            reunioes[reuniao.id] = reuniao
+        }
+        return reunioes
+    }
+
+    func obterReuniao(id: String, incluirTranscricao: Bool) async throws -> ReuniaoExterna {
+        guard let reuniao = try await detalhes([id])[id] else {
             throw FonteGranolaErro.reuniaoNaoEncontrada(id)
         }
+        return try await completar(reuniao, incluirTranscricao: incluirTranscricao)
+    }
 
+    /// O servidor pode reordenar ou omitir itens. Guarda no máximo um lote
+    /// de notas e uma transcrição em memória e entrega cada reunião à medida que chega.
+    func importar(
+        ids: [String],
+        receber: @MainActor (String, Result<ReuniaoExterna, Error>) async -> Void
+    ) async throws {
+        let limite = 10
+        for inicio in stride(from: 0, to: ids.count, by: limite) {
+            let lote = Array(ids[inicio..<min(inicio + limite, ids.count)])
+            var reunioes: [String: ReuniaoExterna]
+            do {
+                reunioes = try await detalhes(lote)
+            } catch ErroMCP.protocolo(codigo: -32602, mensagem: _) where lote.count > 1 {
+                // Servidores que rejeitam o parâmetro em lote aceitam a consulta individual.
+                reunioes = [:]
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                for id in lote {
+                    try Task.checkCancellation()
+                    await receber(id, .failure(error))
+                }
+                continue
+            }
+            for id in lote {
+                try Task.checkCancellation()
+                let resultado: Result<ReuniaoExterna, Error>
+                do {
+                    if let reuniao = reunioes[id] {
+                        resultado = .success(try await completar(reuniao, incluirTranscricao: true))
+                    } else if lote.count > 1 {
+                        resultado = .success(try await obterReuniao(id: id, incluirTranscricao: true))
+                    } else {
+                        throw FonteGranolaErro.reuniaoNaoEncontrada(id)
+                    }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    resultado = .failure(error)
+                }
+                try Task.checkCancellation()
+                await receber(id, resultado)
+            }
+        }
+    }
+
+    private func completar(_ reuniao: ReuniaoExterna, incluirTranscricao: Bool) async throws -> ReuniaoExterna {
+        try Task.checkCancellation()
         var transcricao: [SegmentoDeTranscricaoExterna]? = nil
         if incluirTranscricao {
             // A transcrição é um extra dos planos pagos: quando o servidor a
             // recusa, a reunião ainda entra com notas e resumo.
             do {
-                transcricao = try await transcricaoDaReuniao(id: id)
+                transcricao = try await transcricaoDaReuniao(id: reuniao.id)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

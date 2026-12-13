@@ -170,6 +170,15 @@ final class GranolaViewModel {
         return quantidade
     }
 
+    /// Usa a mesma chave de registrarExterna antes de pedir notas ou transcrições.
+    /// A biblioteca ainda valida novamente ao salvar, depois da espera pela rede.
+    static func pendentes(
+        _ reunioes: [ReuniaoExterna], ids: Set<String>, identificador: String, existentes: Set<String>
+    ) -> [ReuniaoExterna] {
+        var vistos = existentes
+        return reunioes.filter { ids.contains($0.id) && vistos.insert("\(identificador):\($0.id)").inserted }
+    }
+
     private func executarImportacao(_ ids: Set<String>, biblioteca: Biblioteca) async -> Int {
         guard let fonte, estado.conectado, !importando else { return 0 }
         importando = true
@@ -178,20 +187,33 @@ final class GranolaViewModel {
         registro.info("Importando \(ids.count) reunião(ns)")
 
         var salvas = 0
-        var importadas: [ReuniaoExterna] = []
-        for id in ids {
-            guard !Task.isCancelled else { break }
-            guard let reuniao = reunioes.first(where: { $0.id == id }) else { continue }
-            do {
-                let detalhe = try await fonte.obterReuniao(id: id, incluirTranscricao: true)
-                guard !Task.isCancelled else { break }
-                if await biblioteca.registrarExterna(detalhe, identificador: fonte.identificador) != nil {
-                    salvas += 1
-                    importadas.append(reuniao)
-                }
-            } catch {
-                falhaDeImportacao = "\(reuniao.titulo): \(ErroDaConexao.descricao(do: error))"
+        let existentes = Set((biblioteca.arquivos + biblioteca.arquivosNaLixeira).compactMap(\.idExterno))
+        let selecionadas = Self.pendentes(
+            reunioes, ids: ids, identificador: fonte.identificador, existentes: existentes
+        )
+        guard !selecionadas.isEmpty else {
+            if reunioes.contains(where: { ids.contains($0.id) }) {
+                aoNotificar?("Reuniões já importadas".localized,
+                             "As reuniões selecionadas já estão na biblioteca ou na lixeira.".localized, .sucesso)
             }
+            return 0
+        }
+        do {
+            try await fonte.importar(ids: selecionadas.map(\.id)) { id, resultado in
+                switch resultado {
+                case let .success(detalhe):
+                    if await biblioteca.registrarExterna(detalhe, identificador: fonte.identificador) != nil {
+                        salvas += 1
+                    }
+                case let .failure(erro):
+                    let titulo = selecionadas.first { $0.id == id }?.titulo ?? "Reunião".localized
+                    falhaDeImportacao = "\(titulo): \(ErroDaConexao.descricao(do: erro))"
+                }
+            }
+        } catch is CancellationError {
+            return salvas
+        } catch {
+            falhaDeImportacao = ErroDaConexao.descricao(do: error)
         }
         if salvas > 0 {
             registro.info("\(salvas) reunião(ns) importada(s)")
