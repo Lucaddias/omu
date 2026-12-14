@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import os
 import PapagaioCore
@@ -198,7 +197,7 @@ final class SessaoOAuthGoogle: Sendable {
     }
 
     func prepararAutorizacao(redirectURI: String, estado: String) throws -> URL {
-        let par = gerarAtributoPKCE()
+        let par = PKCEOAuth.gerar()
         try cofre.salvar(Data(par.verificador.utf8), conta: "pkce")
 
         var componentes = URLComponents(url: autorizacaoEndpoint, resolvingAgainstBaseURL: false)!
@@ -343,17 +342,6 @@ final class SessaoOAuthGoogle: Sendable {
             throw ErroOAuthGoogle.respostaInvalida
         }
         return json
-    }
-
-    private func gerarAtributoPKCE() -> (verificador: String, desafio: String) {
-        let alfabeto = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-        let verificador = String((0..<96).map { _ in alfabeto.randomElement()! })
-        let hash = Data(SHA256.hash(data: Data(verificador.utf8)))
-        let desafio = hash.base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        return (verificador, desafio)
     }
 }
 

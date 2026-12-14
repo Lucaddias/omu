@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import os
 import PapagaioCore
@@ -225,7 +224,7 @@ final class SessaoOAuth: Sendable {
     }
 
     private func urlDeAutorizacao(cliente: ClienteRegistrado, metadados: MetadadosDoServidor) -> URL {
-        let par = gerarAtributoPKCE()
+        let par = PKCEOAuth.gerar()
         try? cofre.salvar(Data(par.verificador.utf8), conta: "pkce")
 
         var componentes = URLComponents(url: metadados.autorizacao, resolvingAgainstBaseURL: false)!
@@ -355,18 +354,6 @@ final class SessaoOAuth: Sendable {
             .flatMap { dados in TimeInterval(String(data: dados, encoding: .utf8) ?? "") }
             .map(Date.init(timeIntervalSince1970:)) ?? Date.distantFuture
         return TokenGuardado(valor: valor, expiraEm: expiraEm)
-    }
-
-    /// PKCE S256: verificador aleatório de 96 caracteres URL-safe, desafio é o hash SHA-256 base64url.
-    private func gerarAtributoPKCE() -> (verificador: String, desafio: String) {
-        let alfabeto = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-        let verificador = String((0..<96).map { _ in alfabeto.randomElement()! })
-        let hash = Data(SHA256.hash(data: Data(verificador.utf8)))
-        let desafio = hash.base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        return (verificador, desafio)
     }
 }
 
