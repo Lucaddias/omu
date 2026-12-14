@@ -1,25 +1,21 @@
 import PapagaioCore
 import SwiftUI
 
-/// Linha interativa da transcrição. As ações de tocar pertencem ao container;
-/// assim a célula continua puramente visual e pode ser usada dentro de um
-/// `Button` sem duplicar lógica de AVFoundation.
+/// Linha interativa da transcrição. As ações de tocar pertencem ao container; assim a célula continua puramente visual e pode
+/// ser usada dentro de um `Button` sem duplicar lógica de AVFoundation.
 struct LinhaDeTranscricao: View {
     let trecho: Trecho
     let ativo: Bool
-    /// Palavra destacada dentro do trecho — `nil` quando o trecho está inativo
-    /// ou é legado (sem `palavras`).
+    /// Palavra destacada dentro do trecho — `nil` quando o trecho está inativo ou é legado (sem `palavras`).
     let indiceDePalavraAtiva: Int?
-    /// Animação do destaque de palavra, vinda do container (respeita o modo de
-    /// reduzir movimento).
+    /// Animação do destaque de palavra, vinda do container (respeita o modo de reduzir movimento).
     let animacao: Animation?
     /// Nomes escolhidos para as vozes desta conversa — ver `RotuloDeVoz`.
     let nomesDeVoz: [String: String]
     let aoTocarLinha: () -> Void
     let aoTocarPalavra: (Palavra) -> Void
-    /// Corrige o texto deste trecho. Fica ao lado direito do parágrafo,
-    /// centralizado na altura dele — nem preso só à linha do cabeçalho, nem
-    /// flutuando fora de qualquer texto.
+    /// Corrige o texto deste trecho. Fica ao lado direito do parágrafo, centralizado na altura dele — nem preso só à linha do
+    /// cabeçalho, nem flutuando fora de qualquer texto.
     let aoEditar: () -> Void
     var termoDeBusca: String = ""
     var idOcorrenciaAtual: UUID? = nil

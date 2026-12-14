@@ -10,9 +10,8 @@ enum EquipesDoUsuario {
     static func carregar(em defaults: UserDefaults = .standard) -> [EquipeDisponivel] {
         guard let dados = defaults.data(forKey: chave) else { return [] }
         guard let equipes = try? JSONDecoder().decode([EquipeDisponivel].self, from: dados) else {
-            // "Sem dados" e "dados ilegíveis" não são a mesma coisa: devolver
-            // vazio aqui fazia o próximo `salvar` gravar a lista vazia por
-            // cima das equipes. O original fica guardado à parte.
+            // "Sem dados" e "dados ilegíveis" não são a mesma coisa: devolver vazio aqui fazia o próximo `salvar` gravar a
+            // lista vazia por cima das equipes. O original fica guardado à parte.
             if defaults.data(forKey: chaveDaQuarentena) == nil {
                 defaults.set(dados, forKey: chaveDaQuarentena)
             }
@@ -26,10 +25,8 @@ enum EquipesDoUsuario {
         defaults.set(dados, forKey: chave)
     }
 
-    /// Inclui a equipe, ou atualiza a entrada dela.
-    ///
-    /// - Returns: `false` quando o convite foi recusado por reivindicar a
-    ///   identidade de outra equipe (ver `conflita`). Nada é gravado.
+    /// Inclui a equipe, ou atualiza a entrada dela. - Returns: `false` quando o convite foi recusado por reivindicar a
+    /// identidade de outra equipe (ver `conflita`). Nada é gravado.
     @MainActor
     @discardableResult
     static func incluirOuAtualizar(
@@ -49,13 +46,8 @@ enum EquipesDoUsuario {
         return true
     }
 
-    /// Um convite não pode tomar o lugar de uma equipe que este Mac já tem.
-    ///
-    /// O `id` e o `espacoID` vêm do registro da equipe, que quem cria a zona
-    /// escreve como quiser. Aceitar um convite com o `id` de uma equipe
-    /// existente substituía a entrada dela, e com o `espacoID` de outra (ou
-    /// do espaço pessoal) fazia as conversas desse espaço passarem a
-    /// sincronizar com a zona de quem mandou o convite.
+    /// Um convite não pode tomar o lugar de uma equipe que este Mac já tem. O `id` e o `espacoID` vêm do registro da equipe, que quem cria a zona escreve como quiser. Aceitar um convite com o `id` de
+    /// uma equipe existente substituía a entrada dela, e com o `espacoID` de outra (ou do espaço pessoal) fazia as conversas desse espaço passarem a sincronizar com a zona de quem mandou o convite.
     static func conflita(
         _ nova: EquipeDisponivel,
         com existentes: [EquipeDisponivel],
@@ -68,8 +60,7 @@ enum EquipesDoUsuario {
             let mesmoEspaco = outra.espacoID != nil
                 && outra.espacoID?.lowercased() == nova.espacoID?.lowercased()
             guard outra.id == nova.id || mesmoEspaco else { return false }
-            // Mesma zona, do mesmo dono: é a própria equipe sendo atualizada
-            // (reentrada com um código novo, por exemplo).
+            // Mesma zona, do mesmo dono: é a própria equipe sendo atualizada (reentrada com um código novo, por exemplo).
             let mesmaZona = outra.zonaCloudKit == nova.zonaCloudKit
                 && outra.donoDaZonaCloudKit == nova.donoDaZonaCloudKit
             // Entrada antiga, que ainda não guardava o dono da zona: o nome

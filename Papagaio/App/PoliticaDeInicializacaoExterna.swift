@@ -1,11 +1,7 @@
 import Foundation
 
-/// Impede que o host dos testes alcance integrações reais durante o lançamento.
-///
-/// O host dos testes não constrói a cena de produção: nem biblioteca local,
-/// migrações, conta, Keychain, navegador, rede ou permissões do sistema.
-/// O sinal explícito do scheme deixa a regra reproduzível na CI,
-/// enquanto `XCTestConfigurationFilePath` protege execuções iniciadas fora dele.
+/// Impede que o host dos testes alcance integrações reais durante o lançamento. O host dos testes não constrói a cena de produção: nem biblioteca local, migrações, conta, Keychain,
+/// navegador, rede ou permissões do sistema. O sinal explícito do scheme deixa a regra reproduzível na CI, enquanto `XCTestConfigurationFilePath` protege execuções iniciadas fora dele.
 @MainActor
 struct PoliticaDeInicializacaoExterna {
     let permiteServicosExternos: Bool

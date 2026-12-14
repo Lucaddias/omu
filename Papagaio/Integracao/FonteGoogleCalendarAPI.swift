@@ -27,10 +27,8 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
         self.obterToken = obterToken
     }
 
-    /// Envia com o token atual e, se o servidor responder `401` (token
-    /// revogado ou vencido antes da hora local), renova à força e repete
-    /// **uma** vez. Sem isso o `401` virava "respondeu algo inesperado" e se
-    /// repetia até a expiração local do token.
+    /// Envia com o token atual e, se o servidor responder `401` (token revogado ou vencido antes da hora local), renova à força
+    /// e repete **uma** vez. Sem isso o `401` virava "respondeu algo inesperado" e se repetia até a expiração local do token.
     private func enviar(_ url: URL) async throws -> (Data, URLResponse) {
         func pedido(_ token: String) -> URLRequest {
             var pedido = URLRequest(url: url)

@@ -16,12 +16,8 @@ enum EstadoDaConexaoGranola: Equatable {
     }
 }
 
-/// A conexão Granola da interface: OAuth no navegador (DCR + PKCE), a conta
-/// conectada e a importação de reuniões para a biblioteca local.
-///
-/// Só este view model conhece `SessaoOAuth`/`FonteGranola`; as telas recebem
-/// estados e listas prontos. Nada do Granola sai do Mac além do que o fluxo
-/// OAuth exige — a importação é local.
+/// A conexão Granola da interface: OAuth no navegador (DCR + PKCE), a conta conectada e a importação de reuniões para a biblioteca local. Só este view model conhece
+/// `SessaoOAuth`/`FonteGranola`; as telas recebem estados e listas prontos. Nada do Granola sai do Mac além do que o fluxo OAuth exige — a importação é local.
 @MainActor
 @Observable
 final class GranolaViewModel {
@@ -85,8 +81,7 @@ final class GranolaViewModel {
             let conta = try await fonte.conta()
             self.fonte = fonte
             estado = .conectado(conta)
-            // Sem o e-mail: no log unificado ele ficaria legível no Console
-            // e em qualquer sysdiagnose enviado a terceiros.
+            // Sem o e-mail: no log unificado ele ficaria legível no Console e em qualquer sysdiagnose enviado a terceiros.
             registro.info("Conta do Granola conectada")
             await carregarReunioes()
         } catch {
@@ -150,9 +145,8 @@ final class GranolaViewModel {
 
     // MARK: - Importação
 
-    /// Importa as reuniões selecionadas para a biblioteca local. A transcrição
-    /// é pedida quando existe (planos pagos); Basic e falhas de transcrição
-    /// entram com notas e resumo. Devolve quantas foram salvas.
+    /// Importa as reuniões selecionadas para a biblioteca local. A transcrição é pedida quando existe (planos pagos); Basic e
+    /// falhas de transcrição entram com notas e resumo. Devolve quantas foram salvas.
     func importar(_ ids: Set<String>, biblioteca: Biblioteca) async -> Int {
         guard tarefaDeImportacao == nil else { return 0 }
         let id = UUID()
@@ -239,10 +233,8 @@ final class GranolaViewModel {
     }
 }
 
-/// Fala do Granola para os rótulos do contrato: `me`/`them` viram os valores
-/// canônicos; nomes próprios e rótulos de diarização passam como vieram (a
-/// exceção deliberada do binário "eu"/"interlocutor", porque a fonte entrega
-/// quem falou).
+/// Fala do Granola para os rótulos do contrato: `me`/`them` viram os valores canônicos; nomes próprios e rótulos de diarização
+/// passam como vieram (a exceção deliberada do binário "eu"/"interlocutor", porque a fonte entrega quem falou).
 enum FalanteExterno {
     static func rotulo(de falante: String?) -> String? {
         switch falante {

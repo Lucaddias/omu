@@ -23,16 +23,7 @@ final class GravadorViewModel {
         didSet { agendarSumicoDosAvisos() }
     }
 
-    /// Entrega o áudio pronto para quem persiste e processa (`Biblioteca`).
-    /// A gravação em si não sabe o que é um `Arquivo` — só produz bytes.
-    ///
-    /// `dataDeGravacao` é `nil` numa gravação normal (o instante é agora
-    /// mesmo, não há nada a distinguir) e vem preenchido só na importação,
-    /// com a data real lida do arquivo original — ver `importar(_:)`.
-    ///
-    /// `usavaFones` é o que a sessão observou ao começar a gravar; `nil` na
-    /// importação, onde não há como saber. É o que decide se o microfone
-    /// passa pelo cancelamento de eco antes de ser transcrito.
+    /// Na importação, use a data original e deixe usavaFones desconhecido. Na gravação, a data é implícita e os fones observados decidem o cancelamento de eco.
     var aoProduzirAudio: (@MainActor (_ titulo: String, _ pastaRelativa: String,
                                       _ duracao: TimeInterval,
                                       _ notas: [NotaDaConversa],
@@ -42,14 +33,12 @@ final class GravadorViewModel {
     /// Limpa o contexto de destino da gravação em qualquer superfície da UI.
     var aoCancelarGravacao: (@MainActor () -> Void)?
 
-    /// Pergunta antes de descartar. Injetável para os testes não abrirem um
-    /// `NSAlert`; em produção é o alerta modal do app, que funciona de
-    /// qualquer superfície — janela, painel flutuante ou menu da barra.
+    /// Pergunta antes de descartar. Injetável para os testes não abrirem um `NSAlert`; em produção é o alerta modal do app, que
+    /// funciona de qualquer superfície — janela, painel flutuante ou menu da barra.
     var confirmarCancelamento: @MainActor () -> Bool = GravadorViewModel.alertaDeCancelamento
 
-    /// Importações em andamento. Estado próprio, separado de `estado`: a
-    /// importação escrevia `.processando`/`.ocioso` por cima de uma gravação
-    /// em curso, que seguia capturando sem nenhum indicador.
+    /// Importações em andamento. Estado próprio, separado de `estado`: a importação escrevia `.processando`/`.ocioso` por cima
+    /// de uma gravação em curso, que seguia capturando sem nenhum indicador.
     private(set) var importacoesEmCurso = 0
     var importando: Bool { importacoesEmCurso > 0 }
 
@@ -61,42 +50,28 @@ final class GravadorViewModel {
     private(set) var waveformSistema: [Float] = []
     private let quadrosWaveform = 120
 
-    /// O valor vem da quantidade de amostras que já entrou na mixagem, não do
-    /// relógio do sistema. Assim o carimbo de uma nota aponta para o mesmo
-    /// instante que será reproduzido depois.
+    /// O valor vem da quantidade de amostras que já entrou na mixagem, não do relógio do sistema. Assim o carimbo de uma nota
+    /// aponta para o mesmo instante que será reproduzido depois.
     private(set) var tempoDeGravacao: TimeInterval = 0
     private(set) var notasDaGravacao: [NotaDaConversa] = []
     var rascunhoDaNota = ""
     var proximaNotaSeraCritica = false
 
-    /// Posição e tamanho, em coordenadas de tela, do cartão de gravação
-    /// dentro da janela principal — atualizado a cada mudança de layout
-    /// enquanto ele está visível.
-    ///
-    /// Vive aqui, e não como `@State` da view, para que o painel flutuante
-    /// (que nasce fora da hierarquia da `ContentView`) saiba de onde "nascer"
-    /// e encolher até o canto, em vez de simplesmente aparecer lá.
+    /// Guarde a geometria em coordenadas de tela no modelo para o painel fora da ContentView animar a partir da posição do cartão.
     var origemDoPainelNaTela: CGRect?
 
     private var sessao: SessaoGravacao?
     private var tarefaNivel: Task<Void, Never>?
     private var tarefaDeSumicoDosAvisos: Task<Void, Never>?
-    /// Quanto tempo um aviso de "cancelada", "importada" ou "concluída" fica na
-    /// tela. Eles descrevem algo que já terminou; passado esse tempo viram
-    /// ruído fixo num lugar onde a pessoa já está fazendo outra coisa.
+    /// Quanto tempo um aviso de "cancelada", "importada" ou "concluída" fica na tela. Eles descrevem algo que já terminou;
+    /// passado esse tempo viram ruído fixo num lugar onde a pessoa já está fazendo outra coisa.
     private let duracaoDosAvisos: Duration = .seconds(30)
     private var identificadorDaGravacao: UUID?
     private let armazenamento: Armazenamento?
-    /// Pastas de gravações já encerradas cuja conversa ainda está sendo
-    /// registrada pela biblioteca.
+    /// Pastas de gravações já encerradas cuja conversa ainda está sendo registrada pela biblioteca.
     private var pastasEmEntrega: Set<String> = []
 
-    /// Pastas em `Gravacoes/` que existem no disco mas ainda não têm conversa
-    /// no banco **por estarem em uso agora** — a gravação em curso e as
-    /// entregas a caminho. A recuperação de gravações órfãs as ignora.
-    ///
-    /// `nil` enquanto há uma importação copiando: a pasta dela só é conhecida
-    /// quando a cópia termina, então não dá para listar o que está em uso.
+    /// A recuperação ignora gravações em curso e entregas pendentes. Retorne nil durante a cópia da importação porque a pasta ainda é desconhecida.
     var pastasEmUso: Set<String>? {
         guard !importando else { return nil }
         var pastas = pastasEmEntrega
@@ -106,19 +81,15 @@ final class GravadorViewModel {
         return pastas
     }
 
-    /// Finaliza a gravação em curso (se houver) e espera a conversa ser
-    /// registrada. É o que o encerramento do app chama antes de sair: sem
-    /// isso, ⌘Q no meio de uma reunião deixava o áudio sem registro.
+    /// Finaliza a gravação em curso (se houver) e espera a conversa ser registrada. É o que o encerramento do app chama antes
+    /// de sair: sem isso, ⌘Q no meio de uma reunião deixava o áudio sem registro.
     func finalizarAntesDeEncerrar() async {
         guard gravando else { return }
         await parar()
     }
 
-    /// - Parameters:
-    ///   - armazenamento: injetado na build de perf e nos testes; em produção
-    ///     é o container do app.
-    ///   - estadoInicial: só os testes passam algo diferente de `.ocioso`,
-    ///     para exercitar as regras de "gravando"/"pausado" sem microfone.
+    /// - Parameters: - armazenamento: injetado na build de perf e nos testes; em produção é o container do app. - estadoInicial: só
+    /// os testes passam algo diferente de `.ocioso`, para exercitar as regras de "gravando"/"pausado" sem microfone.
     init(armazenamento: Armazenamento? = nil, estadoInicial: Estado = .ocioso) {
         self.armazenamento = armazenamento ?? (try? Armazenamento.padrao())
         estado = estadoInicial
@@ -156,9 +127,8 @@ final class GravadorViewModel {
         iniciarMonitoramentoDeNivel(sessao: sessao, identificador: identificadorDaGravacao ?? UUID())
     }
 
-    /// Cancelar apaga áudio e notas da gravação em curso, sem lixeira. Toda
-    /// superfície que não tem a própria confirmação passa por aqui — um
-    /// clique errado ao tentar finalizar não pode custar a reunião inteira.
+    /// Cancelar apaga áudio e notas da gravação em curso, sem lixeira. Toda superfície que não tem a própria confirmação passa
+    /// por aqui — um clique errado ao tentar finalizar não pode custar a reunião inteira.
     func cancelarComConfirmacao() async {
         guard gravando else { return }
         guard confirmarCancelamento() else { return }
@@ -217,12 +187,8 @@ final class GravadorViewModel {
     private func iniciar() async {
         guard let armazenamento else { return }
 
-        // Descarta qualquer sessão que tenha sobrado.
-        //
-        // O `Timer` de medição é criado com `target:`, e alvo de timer é
-        // retido: uma sessão que não foi encerrada continua viva, com o
-        // `AVAudioRecorder` dela segurando o microfone. A tentativa seguinte
-        // então falhava com "recusou começar a gravar" sem motivo aparente.
+        // Descarta qualquer sessão que tenha sobrado. O `Timer` de medição é criado com `target:`, e alvo de timer é retido: uma sessão que não foi encerrada
+        // continua viva, com o `AVAudioRecorder` dela segurando o microfone. A tentativa seguinte então falhava com "recusou começar a gravar" sem motivo aparente.
         if let anterior = sessao {
             await anterior.descartar()
             sessao = nil
@@ -247,8 +213,7 @@ final class GravadorViewModel {
         do {
             try await sessao.iniciar()
         } catch {
-            // Sem isto a sessão que falhou continuava sendo a `self.sessao` de
-            // uma tentativa anterior, e nada a soltava.
+            // Sem isto a sessão que falhou continuava sendo a `self.sessao` de uma tentativa anterior, e nada a soltava.
             self.sessao = nil
             previaDoMicrofone = ""
             estado = .falhou(error.localizedDescription)
@@ -260,9 +225,8 @@ final class GravadorViewModel {
         let identificador = UUID()
         identificadorDaGravacao = identificador
 
-        // Waveform: amostra o nível a ~20 Hz. O medidor é atômico, então
-        // ler daqui não toca na thread de áudio. O tempo vem da própria
-        // sessão, para manter notas e áudio sincronizados mesmo com buffers.
+        // Waveform: amostra o nível a ~20 Hz. O medidor é atômico, então ler daqui não toca na thread de áudio. O tempo vem da
+        // própria sessão, para manter notas e áudio sincronizados mesmo com buffers.
         iniciarMonitoramentoDeNivel(sessao: sessao, identificador: identificador)
     }
 
@@ -271,9 +235,8 @@ final class GravadorViewModel {
         tarefaNivel = nil
         guard let sessao else { return }
 
-        // A última atualização visual acontece a cada 50 ms. Antes de anexar
-        // um rascunho ao término, consultamos a sessão diretamente para que o
-        // timestamp final não fique preso à última atualização da waveform.
+        // A última atualização visual acontece a cada 50 ms. Antes de anexar um rascunho ao término, consultamos a sessão
+        // diretamente para que o timestamp final não fique preso à última atualização da waveform.
         tempoDeGravacao = sessao.tempoDecorrido
         confirmarRascunhoDaNota()
 
@@ -287,14 +250,12 @@ final class GravadorViewModel {
         estado = .ocioso
         tempoDeGravacao = resultado.duracao
 
-        // As notas saem daqui antes de qualquer `await`: com o estado já
-        // ocioso, a pessoa pode começar outra gravação enquanto a biblioteca
-        // registra esta, e uma limpeza tardia apagaria as notas da NOVA.
+        // As notas saem daqui antes de qualquer `await`: com o estado já ocioso, a pessoa pode começar outra gravação enquanto
+        // a biblioteca registra esta, e uma limpeza tardia apagaria as notas da NOVA.
         let notasDestaGravacao = notasDaGravacao
         limparDepoisDeGravar()
 
-        // Gravação descartada por ser curta demais volta com duração 0 e já foi
-        // apagada do disco — não entra na biblioteca.
+        // Gravação descartada por ser curta demais volta com duração 0 e já foi apagada do disco — não entra na biblioteca.
         if resultado.duracao > 0 {
             let notas = notasDestaGravacao.map { nota in
                 var notaAjustada = nota
@@ -312,17 +273,15 @@ final class GravadorViewModel {
             )
             pastasEmEntrega.remove(resultado.pastaRelativa)
         } else if !notasDestaGravacao.isEmpty {
-            // Uma gravação curta é descartada junto com o áudio, portanto não
-            // há um arquivo ao qual as notas possam pertencer.
+            // Uma gravação curta é descartada junto com o áudio, portanto não há um arquivo ao qual as notas possam pertencer.
             avisos.append(
                 "As notas também foram descartadas porque a gravação era curta demais para criar um arquivo.".localized
             )
         }
     }
 
-    /// O sistema encerrou o gravador sozinho (entrada removida, disco cheio).
-    /// Finaliza como se a pessoa tivesse parado: o que foi gravado vira
-    /// conversa, em vez de a tela seguir "gravando" algo que já acabou.
+    /// O sistema encerrou o gravador sozinho (entrada removida, disco cheio). Finaliza como se a pessoa tivesse parado: o que
+    /// foi gravado vira conversa, em vez de a tela seguir "gravando" algo que já acabou.
     private func finalizarPorInterrupcao(_ identificador: UUID) async {
         guard identificadorDaGravacao == identificador, gravando else { return }
         await parar()
@@ -347,8 +306,7 @@ final class GravadorViewModel {
                     self?.tempoDeGravacao = tempo
                 }
                 if interrompida {
-                    // Tarefa nova: `parar()` cancela esta, e o registro na
-                    // biblioteca não pode herdar o cancelamento.
+                    // Tarefa nova: `parar()` cancela esta, e o registro na biblioteca não pode herdar o cancelamento.
                     Task { @MainActor [weak self] in
                         await self?.finalizarPorInterrupcao(identificador)
                     }
@@ -365,26 +323,14 @@ final class GravadorViewModel {
         proximaNotaSeraCritica = false
     }
 
-    /// Título provisório de uma gravação. O resumo produz um título melhor
-    /// (`Resumo.titulo`) — mas só depois de rodar, e a lista precisa mostrar
-    /// alguma coisa enquanto isso.
+    /// Título provisório de uma gravação. O resumo produz um título melhor (`Resumo.titulo`) — mas só depois de rodar, e a
+    /// lista precisa mostrar alguma coisa enquanto isso.
     private static func tituloParaAgora() -> String {
         let formato = Date.FormatStyle(date: .abbreviated, time: .shortened)
         return "Gravação de %@".localized(Date().formatted(formato))
     }
 
-    /// Cada nota da gravação continua sendo uma nota na conversa.
-    ///
-    /// Antes elas eram fundidas num bloco único ancorado em 0:00, com o tempo
-    /// virando prefixo de texto — "[0:23] fulano disse tal". O resultado é que
-    /// tudo o que a pessoa anotou ao vivo, em instantes diferentes, chegava na
-    /// conversa como um parágrafo só que apontava para o começo do áudio:
-    /// clicar no tempo levava sempre a 0:00, editar significava mexer num
-    /// bloco com cinco assuntos, e apagar uma anotação exigia editar texto.
-    ///
-    /// Preservando uma nota por anotação, o que foi escrito durante a gravação
-    /// aparece na aba Notas igual ao que se escreve depois — mesma linha, mesmo
-    /// instante clicável, mesmo lápis, mesma lixeira.
+    /// Preserve uma nota por anotação e seu instante para navegar pelo áudio, editar ou excluir cada registro individualmente.
     private static func notasParaArquivo(_ notas: [NotaDaConversa]) -> [NotaDaConversa] {
         notas.sorted {
             $0.start == $1.start ? $0.id.uuidString < $1.id.uuidString : $0.start < $1.start
@@ -407,11 +353,8 @@ final class GravadorViewModel {
 
     // MARK: - Notas da gravação
 
-    /// Registra o texto atual com o carimbo de tempo do áudio. Rascunhos vazios
-    /// não viram cartões silenciosos no detalhe.
-    ///
-    /// Vale também com a gravação pausada — é justamente quando sobra tempo
-    /// para anotar. O instante é `tempoDeGravacao`, congelado na pausa.
+    /// Registra o texto atual com o carimbo de tempo do áudio. Rascunhos vazios não viram cartões silenciosos no detalhe. Vale também
+    /// com a gravação pausada — é justamente quando sobra tempo para anotar. O instante é `tempoDeGravacao`, congelado na pausa.
     func adicionarNota() {
         let texto = rascunhoDaNota.trimmingCharacters(in: .whitespacesAndNewlines)
         guard gravando, !texto.isEmpty else { return }
@@ -428,14 +371,7 @@ final class GravadorViewModel {
         proximaNotaSeraCritica = false
     }
 
-    /// Corrige o texto de uma nota já registrada.
-    ///
-    /// Anotar ao vivo produz erro de digitação e frase pela metade — a atenção
-    /// está na conversa, não no teclado. Sem corrigir na hora, o engano só sai
-    /// depois que a transcrição terminar, minutos ou dezenas de minutos depois.
-    ///
-    /// Texto vazio devolve a nota à condição de marcador: o instante continua
-    /// guardado, que é o que ela tinha de mais valioso.
+    /// Permita corrigir a nota sem aguardar processamento. Texto vazio preserva o instante como marcador.
     func editarNota(_ nota: NotaDaConversa, texto: String) {
         guard let indice = notasDaGravacao.firstIndex(where: { $0.id == nota.id }) else { return }
         let limpo = texto.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -443,11 +379,8 @@ final class GravadorViewModel {
         notasDaGravacao[indice].tipo = limpo.isEmpty ? .marcador : .nota
     }
 
-    /// Apaga uma nota tomada durante a gravação.
-    ///
-    /// Existe porque anotar ao vivo erra: a pessoa aperta Enter sem querer, ou
-    /// registra algo que percebe em seguida ser irrelevante. Sem isso, o engano
-    /// só sairia depois de a transcrição terminar.
+    /// Apaga uma nota tomada durante a gravação. Existe porque anotar ao vivo erra: a pessoa aperta Enter sem querer, ou
+    /// registra algo que percebe em seguida ser irrelevante. Sem isso, o engano só sairia depois de a transcrição terminar.
     func removerNota(_ nota: NotaDaConversa) {
         notasDaGravacao.removeAll { $0.id == nota.id }
     }
@@ -474,8 +407,7 @@ final class GravadorViewModel {
 
     // MARK: - Importação
 
-    /// - Important: `url` precisa vir do `.fileImporter` **com o acesso
-    ///   security-scoped já aberto** por quem chama.
+    /// - Important: `url` precisa vir do `.fileImporter` **com o acesso security-scoped já aberto** por quem chama.
     func importar(_ url: URL) async {
         guard let armazenamento else { return }
         // Com uma gravação em curso, importar mexia no estado dela: o selo
@@ -509,8 +441,7 @@ final class GravadorViewModel {
 #endif
         } catch {
             let mensagem = Self.mensagemAmigavelDeImportacao(error)
-            // Uma gravação pode ter começado enquanto a cópia rodava; a falha
-            // da importação não pode derrubar o estado dela.
+            // Uma gravação pode ter começado enquanto a cópia rodava; a falha da importação não pode derrubar o estado dela.
             if gravando {
                 avisos.append(mensagem)
             } else {
@@ -542,17 +473,8 @@ final class GravadorViewModel {
     }
 }
 
-/// Captura do ditado — **fora do `MainActor` de propósito**.
-///
-/// O `installTap` entrega buffers na thread de áudio em tempo real. Tocar em
-/// estado isolado no `MainActor` a partir dali derruba o processo com
-/// `_dispatch_assert_queue_fail` ("Block was not expected to execute on
-/// queue") — não é exceção, é o libdispatch abortando. Foi exatamente o que
-/// acontecia na primeira versão deste ditado.
-///
-/// Por isso tudo que o bloco toca vive aqui, sem isolação: o arquivo de saída e
-/// o pedido do Speech. O texto reconhecido sai por um callback que quem recebe
-/// leva para a main.
+/// installTap chama na thread de áudio em tempo real; acessar MainActor ali aborta pelo libdispatch.
+/// Mantenha arquivo e pedido Speech fora desse isolamento e entregue o texto por callback para o consumidor trocar de ator.
 final class CapturaDeDitado: @unchecked Sendable {
     let arquivoDeAudio: URL
 
@@ -565,10 +487,8 @@ final class CapturaDeDitado: @unchecked Sendable {
         self.arquivoDeAudio = arquivoDeAudio
     }
 
-    /// - Parameter reconhecedor: `nil` quando o Mac não reconhece fala no
-    ///   próprio dispositivo. Nesse caso só o arquivo é gravado e o Whisper
-    ///   transcreve no fim — sem parciais, mas também sem enviar áudio a
-    ///   servidor nenhum, que é o que a descrição de uso promete.
+    /// - Parameter reconhecedor: `nil` quando o Mac não reconhece fala no próprio dispositivo. Nesse caso só o arquivo é gravado e o
+    /// Whisper transcreve no fim — sem parciais, mas também sem enviar áudio a servidor nenhum, que é o que a descrição de uso promete.
     func iniciar(
         reconhecedor: SFSpeechRecognizer?,
         aoReconhecer: @escaping @Sendable (String) -> Void
@@ -576,8 +496,7 @@ final class CapturaDeDitado: @unchecked Sendable {
         let entrada = motor.inputNode
         let formato = entrada.outputFormat(forBus: 0)
 
-        // Sem microfone o formato vem com 0 Hz, e o `installTap` com formato
-        // inválido aborta o processo em vez de lançar erro.
+        // Sem microfone o formato vem com 0 Hz, e o `installTap` com formato inválido aborta o processo em vez de lançar erro.
         guard formato.sampleRate > 0, formato.channelCount > 0 else {
             throw ErroDeDitado.semEntradaDeAudio
         }
@@ -585,9 +504,8 @@ final class CapturaDeDitado: @unchecked Sendable {
         let arquivo = try AVAudioFile(forWriting: arquivoDeAudio, settings: formato.settings)
         saida = arquivo
 
-        // Só no dispositivo: sem essa exigência o `SFSpeechRecognizer` manda
-        // o áudio para os servidores da Apple quando o Mac não tem o modelo
-        // local do idioma.
+        // Só no dispositivo: sem essa exigência o `SFSpeechRecognizer` manda o áudio para os servidores da Apple quando o Mac
+        // não tem o modelo local do idioma.
         let pedidoDoTap: SFSpeechAudioBufferRecognitionRequest?
         if let reconhecedor, reconhecedor.supportsOnDeviceRecognition {
             pedido.shouldReportPartialResults = true
@@ -632,13 +550,7 @@ final class CapturaDeDitado: @unchecked Sendable {
     }
 }
 
-/// Ditado de uma nota: texto ao vivo enquanto a pessoa fala, refinado pelo
-/// Whisper ao terminar.
-///
-/// Os dois reconhecedores fazem o que cada um faz melhor. O `Speech` da Apple
-/// devolve parciais em tempo real; o Whisper do app acerta mais mas precisa do
-/// arquivo inteiro. Se o Whisper falhar, o que a Apple entendeu continua
-/// valendo — nunca se perde o ditado.
+/// Speech fornece parciais em tempo real. Whisper usa o arquivo completo para refinar o texto; preserve as parciais se ele falhar.
 @MainActor
 @Observable
 final class DitadoDeNota {
@@ -673,9 +585,8 @@ final class DitadoDeNota {
             return
         }
 
-        // Os parciais seguem o idioma do app. Sem reconhecimento local nesse
-        // idioma o ditado continua — o Whisper transcreve no fim —, só não
-        // mostra texto enquanto a pessoa fala.
+        // Os parciais seguem o idioma do app. Sem reconhecimento local nesse idioma o ditado continua — o Whisper transcreve no
+        // fim —, só não mostra texto enquanto a pessoa fala.
         let reconhecedor = Self.reconhecedorLocal()
 
         let destino = FileManager.default.temporaryDirectory

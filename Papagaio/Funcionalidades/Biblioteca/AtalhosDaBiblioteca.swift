@@ -12,8 +12,7 @@ struct AtalhosDaBiblioteca: View {
     let aoSelecionarRecentes: () -> Void
     let aoSelecionarFavoritos: () -> Void
     var compacto = false
-    /// Só o glifo — ver o mesmo parâmetro em `FiltroDeConversas`. O nome
-    /// continua no `.help()` de cada botão, como tooltip.
+    /// Só o glifo — ver o mesmo parâmetro em `FiltroDeConversas`. O nome continua no `.help()` de cada botão, como tooltip.
     var somenteIcone = false
 
     var body: some View {
@@ -54,10 +53,8 @@ struct BotaoTextualDeAtalhoDaBiblioteca: View {
     var somenteIcone = false
     @State private var pairando = false
 
-    /// Calculado antes da cadeia de modificadores — ver o mesmo ajuste em
-    /// `PastilhaDeFiltro`: ternários aninhados direto num argumento de
-    /// `.frame(minWidth:height:)` faziam o compilador perder a inferência de
-    /// tipo ("Cannot infer contextual base").
+    /// Calculado antes da cadeia de modificadores — ver o mesmo ajuste em `PastilhaDeFiltro`: ternários aninhados direto num
+    /// argumento de `.frame(minWidth:height:)` faziam o compilador perder a inferência de tipo ("Cannot infer contextual base").
     private var alturaDoBotao: CGFloat { compacto ? 36 : PapagaioTema.Altura.padrao }
     private var larguraMinima: CGFloat { somenteIcone ? alturaDoBotao : 0 }
     private var paddingHorizontal: CGFloat {
@@ -70,21 +67,16 @@ struct BotaoTextualDeAtalhoDaBiblioteca: View {
             .font((compacto ? Font.caption : Font.callout).weight(.semibold))
             .foregroundStyle(selecionado || pairando ? PapagaioTema.destaqueEscuro : PapagaioTema.textoSecundario)
             .padding(.horizontal, paddingHorizontal)
-            // Não existe `.frame(minWidth:height:)` — só `.frame(width:height:)`
-            // (tamanho fixo) ou a família `minWidth`/`minHeight`/`maxHeight`
-            // (flexível). Juntar `minWidth` com `height` sozinho parecia
-            // válido lendo o código, mas o compilador via um argumento
-            // "extra" que não bate com nenhum dos dois overloads.
+            // Não existe `.frame(minWidth:height:)` — só `.frame(width:height:)` (tamanho fixo) ou a família `minWidth`/`minHeight`/`maxHeight` (flexível). Juntar
+            // `minWidth` com `height` sozinho parecia válido lendo o código, mas o compilador via um argumento "extra" que não bate com nenhum dos dois overloads.
             .frame(minWidth: larguraMinima, minHeight: alturaDoBotao, maxHeight: alturaDoBotao)
             .background(fundo, in: Capsule())
             .overlay {
                 Capsule()
                     .stroke(selecionado ? PapagaioTema.destaque.opacity(0.54) : PapagaioTema.borda.opacity(pairando ? 1 : 0.86), lineWidth: 1)
             }
-            // Mesmo motivo do `.fixedSize()` em `PastilhaDeFiltro`: sem ele o
-            // texto comprimia numa janela estreita e quebrava com hífen
-            // ("Re-c...", "Fa-v..."). Numa janela apertada demais mesmo para
-            // isso, `somenteIcone` some com o rótulo em vez de comprimi-lo.
+            // Mesmo motivo do `.fixedSize()` em `PastilhaDeFiltro`: sem ele o texto comprimia numa janela estreita e quebrava com hífen
+            // ("Re-c...", "Fa-v..."). Numa janela apertada demais mesmo para isso, `somenteIcone` some com o rótulo em vez de comprimi-lo.
             .fixedSize()
             .contentShape(Capsule())
             .onHover { pairando = $0 }
@@ -92,8 +84,7 @@ struct BotaoTextualDeAtalhoDaBiblioteca: View {
             .animation(.easeOut(duration: 0.14), value: selecionado)
     }
 
-    /// Ícone sozinho no modo compacto — o nome continua acessível pelo
-    /// `.help()` de cada `Button` em `AtalhosDaBiblioteca`.
+    /// Ícone sozinho no modo compacto — o nome continua acessível pelo `.help()` de cada `Button` em `AtalhosDaBiblioteca`.
     @ViewBuilder
     private var conteudo: some View {
         if somenteIcone {

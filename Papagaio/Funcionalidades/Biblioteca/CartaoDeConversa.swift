@@ -28,9 +28,8 @@ struct CartaoDeConversa: View {
     let aoMoverParaLixeira: @MainActor @Sendable () -> Void
     let aoAbrirPasta: (String) -> Void
 
-    /// Preferência da grade inteira. `@AppStorage` porque um inteiro em
-    /// `UserDefaults` faz todos os cartões se redesenharem quando ela muda,
-    /// sem carregar um objeto observável por todo o caminho até aqui.
+    /// Preferência da grade inteira. `@AppStorage` porque um inteiro em `UserDefaults` faz todos os cartões se redesenharem
+    /// quando ela muda, sem carregar um objeto observável por todo o caminho até aqui.
     @AppStorage(CamposDoCartao.chave) private var camposBrutos = CamposDoCartao.padrao.rawValue
     @AppStorage(ModeloDeCartao.chave) private var modeloBruto = ModeloDeCartao.padrao.rawValue
 
@@ -122,24 +121,18 @@ struct CartaoDeConversa: View {
     private var titulo: String { arquivo.resumo?.titulo ?? arquivo.titulo }
 
 /// Arquivos gravados antes da diarização existir têm palavras com
-    /// timestamp, mas sem falante acústico: dá para distingui-los sem
-    /// re-transcrever. Sem palavras não há o que alinhar.
+    /// timestamp, mas sem falante acústico: dá para distingui-los sem re-transcrever. Sem palavras não há o que alinhar.
     private var podeDiarizar: Bool {
         arquivo.possuiPalavrasComTimestamp
             ?? arquivo.trechos.contains { !$0.palavras.isEmpty }
     }
 
-    /// Altura de todo cartão da biblioteca, independente dos campos ligados.
-    ///
-    /// 264 e não os 318 da grade de Mídia: sem a faixa de capa ocupando 88pt no
-    /// topo, o conteúdo cabe folgado em menos altura — e o que sobrava virava
-    /// vazio no meio do cartão. Mais achatado, entra uma fileira a mais na tela
-    /// sem rolagem.
+    /// Altura de todo cartão da biblioteca, independente dos campos ligados. 264 e não os 318 da grade de Mídia: sem a faixa de capa ocupando 88pt no topo, o
+    /// conteúdo cabe folgado em menos altura — e o que sobrava virava vazio no meio do cartão. Mais achatado, entra uma fileira a mais na tela sem rolagem.
     static let alturaDoCartao: CGFloat = 336
 
-    // As três medidas saem das proporções do cartão do Classroom, medidas na
-    // captura: faixa 36% da altura, rodapé 16%, círculo 26% — daí 106, 48 e 78
-    // num cartão de 300.
+    // As três medidas saem das proporções do cartão do Classroom, medidas na captura: faixa 36% da altura, rodapé 16%, círculo
+    // 26% — daí 106, 48 e 78 num cartão de 300.
 
     /// A faixa de atalhos no pé do cartão.
     static let alturaDaBarra: CGFloat = 48
@@ -147,22 +140,15 @@ struct CartaoDeConversa: View {
     /// A faixa colorida do topo.
     static let alturaDaFaixa: CGFloat = 124
 
-    /// A largura da tarja lateral do modelo compacto, no seu estado mais
-    /// grosso (em processamento). Serve de recuo para o que não pode ficar
-    /// atrás dela, como a linha sob o cabeçalho.
+    /// A largura da tarja lateral do modelo compacto, no seu estado mais grosso (em processamento). Serve de recuo para o que
+    /// não pode ficar atrás dela, como a linha sob o cabeçalho.
     static let larguraMaximaDaTarja: CGFloat = 16
 
-    /// A altura reservada para o título no cabeçalho do modelo compacto —
-    /// duas linhas a 25pt cada, sempre a mesma. Título mais curto que isso
-    /// sobra em branco; mais longo corta com reticências. As duas fixas são
-    /// o que garante que a linha divisória caia sempre na mesma altura,
-    /// cartão após cartão — variável, ela pulava de lugar conforme o título
-    /// e a descrição de cada conversa.
+    /// Duas linhas fixas de 25 pt mantêm a divisória alinhada entre cartões, inclusive com títulos truncados.
     static let alturaDoTituloCompacto: CGFloat = 50
 
-    /// A altura reservada para a descrição no cabeçalho do modelo compacto —
-    /// duas linhas a 20pt cada, sempre a mesma, tenha a descrição de fato
-    /// duas linhas, uma linha só, ou esteja em branco.
+    /// A altura reservada para a descrição no cabeçalho do modelo compacto — duas linhas a 20pt cada, sempre a mesma, tenha a
+    /// descrição de fato duas linhas, uma linha só, ou esteja em branco.
     static let alturaDaDescricaoCompacta: CGFloat = 40
 
     private var campos: CamposDoCartao {
@@ -174,17 +160,7 @@ struct CartaoDeConversa: View {
         ModeloDeCartao(rawValue: modeloBruto) ?? .padrao
     }
 
-    /// Só as pessoas que foram realmente preenchidas.
-    ///
-    /// Antes o cartão imprimia "Não informado" três vezes e dedicava a maior
-    /// área da sua superfície a dados ausentes. Campo vazio agora simplesmente
-    /// não ocupa espaço — quem preencheu vê a informação em destaque.
-    /// Só quem foi preenchido.
-    ///
-    /// "Não informado" em negrito, duas vezes por cartão, era o maior ruído da
-    /// grade: repetia a ausência com o mesmo peso visual de um nome de verdade
-    /// e competia com o título. Quando nada foi preenchido, uma única linha
-    /// discreta convida a preencher — ver `avisoDePessoas`.
+    /// Omita campos vazios para destacar nomes preenchidos. Sem nomes, um único aviso discreto convida a preencher.
     private var pessoasDoCard: [(simbolo: String, rotulo: String, valor: String)] {
         let entrevistado = listaDePessoas(metadados.entrevistado)
         let entrevistadores = listaDePessoas(metadados.entrevistadores)
@@ -207,11 +183,8 @@ struct CartaoDeConversa: View {
         return linhas
     }
 
-    /// Zero quando ninguém foi informado e a transcrição não separou falantes.
-    ///
-    /// O piso em 1 dizia "1 participante" para conversa nenhuma preenchida —
-    /// um dado inventado, e que a pessoa não tem como corrigir, já que o número
-    /// é calculado. Mesma regra da ficha, para as duas telas não discordarem.
+    /// Zero quando ninguém foi informado e a transcrição não separou falantes. O piso em 1 dizia "1 participante" para conversa nenhuma preenchida — um
+    /// dado inventado, e que a pessoa não tem como corrigir, já que o número é calculado. Mesma regra da ficha, para as duas telas não discordarem.
     private var participantes: Int {
         metadados.participantes ?? participantesDetectados
     }
@@ -233,21 +206,8 @@ struct CartaoDeConversa: View {
                 } else {
                     cabecalhoCompacto
 
-                    // No modelo com capa a própria faixa já separa o título
-                    // dos dados abaixo; sem faixa, título e descrição
-                    // encostavam direto nas linhas de data/duração/
-                    // participantes, sem nenhuma fronteira entre as duas
-                    // partes do cartão. Mesma linha do rodapé, ponta a
-                    // ponta — sem recuo nenhum, como a linha de baixo.
-                    // `maxWidth: .infinity` explícito: sem ele a régua fica
-                    // do tamanho do título, que é mais estreito que o cartão.
-                    //
-                    // Recuo à esquerda do tamanho máximo da tarja, e só
-                    // enquanto ela está em processamento: é só nesse estado
-                    // que ela sobe com um trecho de fundo translúcido
-                    // (opacity 0.22), e sem o recuo a linha aparecia
-                    // atravessando esse trecho por trás dela. Parada, a tarja
-                    // é fina e opaca — a linha pode ir ponta a ponta.
+                    // A régua do compacto separa o cabeçalho dos dados e usa maxWidth infinito para chegar às bordas.
+                    // Durante o processamento, recue pela largura máxima da tarja para a régua não aparecer sob o fundo translúcido de opacidade 0,22.
                     Rectangle()
                         .fill(progresso != nil ? PapagaioTema.borda : corDeAcento.opacity(0.28))
                         .frame(maxWidth: .infinity)
@@ -255,22 +215,9 @@ struct CartaoDeConversa: View {
                         .padding(.leading, progresso != nil ? Self.larguraMaximaDaTarja : 0)
                 }
 
-                // Espaçamento elástico entre as linhas: o corpo tem altura de
-                // sobra e três dados só; apertados no topo, deixavam metade do
-                // cartão em branco e a leitura ficava concentrada num canto.
-                // Com `spacing: 0` e um `vao` entre as linhas, a sobra vai para
-                // os intervalos — as linhas se espalham pelo corpo em vez de se
-                // empilharem no alto dele.
+                // Com spacing zero, os vãos dividem a altura excedente entre as linhas do cartão para evitar concentrá-las no topo.
                 VStack(alignment: .leading, spacing: 0) {
-                    // O selo só aparece quando há algo a dizer. "Transcrito e
-                    // resumido" é o estado de repouso de toda conversa madura:
-                    // estaria em quase todos os cartões, o tempo todo, gastando
-                    // uma linha para informar o esperado. Fila, processamento e
-                    // falha são exceções, e mudam o que dá para fazer ali.
-                    //
-                    // No modelo compacto o selo desceu para o rodapé, ao lado
-                    // da estrela — aqui em cima ele brigava por linha com os
-                    // outros dados. O modelo com capa continua mostrando aqui.
+                    // Mostre selo em fila, processamento ou falha, estados que mudam as ações disponíveis. O compacto o desloca para liberar espaço para os dados.
                     if estado != .transcritoEResumido, modelo == .comCapa {
                         HStack(spacing: PapagaioTema.Espaco.curto) {
                             SeloDeStatus(
@@ -282,10 +229,8 @@ struct CartaoDeConversa: View {
                         vao
                     }
 
-                    // No modelo compacto o andamento já aparece na tarja
-                    // lateral, subindo de baixo pra cima — repetir numa
-                    // barra horizontal aqui seria dizer a mesma coisa duas
-                    // vezes no mesmo cartão.
+                    // No modelo compacto o andamento já aparece na tarja lateral, subindo de baixo pra cima — repetir numa
+                    // barra horizontal aqui seria dizer a mesma coisa duas vezes no mesmo cartão.
                     if let progresso, modelo == .comCapa {
                         BarraDeProgressoDoProcessamento(
                             inicio: progresso.inicio,
@@ -294,13 +239,6 @@ struct CartaoDeConversa: View {
                         vao
                     }
 
-                    // Uma linha por dado, na ordem em que se pergunta: quando
-                    // foi, quanto durou, quem estava, de onde veio, como foi.
-                    // Enfileirados, dependiam da largura da janela para saber
-                    // onde quebravam — e o cartão tem altura de sobra.
-                    // Participantes primeiro: é a resposta a "com quem foi
-                    // essa conversa", a pergunta mais comum ao bater o olho
-                    // na grade — antes de quando foi ou quanto durou.
                     if campos.contains(.participantes) {
                         botaoDeParticipantes
                         vao
@@ -318,84 +256,35 @@ struct CartaoDeConversa: View {
                         linhaDoCorpo("clock", arquivo.duracao.comoDuracaoPorExtenso)
                     }
 
-                    // Uma folga fixa no fim, e não um `Spacer` elástico.
-                    //
-                    // O elástico engolia toda a sobra de altura e empurrava as
-                    // três linhas para o topo: elas ficavam coladas umas nas
-                    // outras com um vazio grande embaixo. Agora a sobra é
-                    // dividida entre as linhas pelos `vao`, e aqui fica só o
-                    // respiro que o rótulo dos participantes precisa para
-                    // aparecer sob os rostos sem ser cortado.
+                    // A folga fixa deixa o espaço elástico entre as linhas e evita cortar o rótulo sob os rostos.
                     Spacer(minLength: 0)
                         .frame(height: PapagaioTema.Espaco.medio)
                 }
                 .padding(PapagaioTema.Espaco.largo)
-                // No modelo compacto a tarja de cor mora na borda esquerda do
-                // próprio cartão — sem este respiro extra o texto encostaria
-                // nela. Mesmo recuo do título, para as linhas começarem
-                // alinhadas com ele — o total (largo + medio = 28pt) já cobre
-                // com folga a tarja mais larga (16pt) do estado em
-                // processamento.
+                // O recuo de 28 pt alinha os dados ao título e deixa espaço para a tarja de até 16 pt.
                 .padding(.leading, modelo == .compacto ? PapagaioTema.Espaco.medio : 0)
-                // A barra de atalhos é uma camada sobre o rodapé; sem esta
-                // reserva o último dado passaria por baixo dela.
+                // A barra de atalhos é uma camada sobre o rodapé; sem esta reserva o último dado passaria por baixo dela.
                 .padding(.bottom, Self.alturaDaBarra)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                // Trava de segurança: a altura do cartão é fixa e o conteúdo
-                // varia com o estado e com a personalização. Sem o corte, um
-                // caso que não couber invade a barra de atalhos e o cartão
-                // aparece com dois textos sobrepostos — foi o que acontecia
-                // com o selo de progresso somado às linhas de lacuna.
+                // A altura é fixa. O corte impede que conteúdo excedente invada a barra de atalhos.
                 .clipped()
             }
-            // O fundo é desenhado fora do link, então só o texto e a capa
-            // recebiam clique — o vazio entre eles não abria nada.
+            // Como o fundo fica fora do link, a área explícita de toque inclui os vazios entre texto e capa.
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(format: "Conversa %@. %@".localized, titulo, estado.descricao))
-        // Altura fixa, e não "o que o conteúdo pedir".
-        //
-        // Com os campos configuráveis, deixar a altura seguir o conteúdo fazia
-        // a grade inteira mudar de proporção a cada interruptor: desligando
-        // tudo, os cartões viravam faixas de 90pt e a primeira fileira ficava
-        // alta sozinha, presa ao cartão de nova conversa. Fixando, a grade é a
-        // mesma sempre — o cartão perde conteúdo por dentro, não muda de forma.
-        //
-        // 318 é a mesma altura dos cartões da aba Mídia, então as duas grades
-        // do app têm o mesmo módulo.
+        // A altura fixa estabiliza a grade conforme os campos visíveis e usa os mesmos 318 pt da aba Mídia.
         .frame(
             maxWidth: .infinity,
             minHeight: Self.alturaDoCartao,
             maxHeight: Self.alturaDoCartao,
             alignment: .top
         )
-        // As duas camadas vêm **depois** do `frame`, e não antes.
-        //
-        // Aplicadas sobre o `NavigationLink`, elas se alinhavam à altura
-        // natural do conteúdo — que é menor que a do cartão — e a barra de
-        // atalhos aparecia no meio, flutuando onde o texto acabava.
+        // Aplique as camadas após o frame para alinhá-las ao cartão inteiro.
         .overlay(alignment: .bottom) { barraDeAtalhos }
-        // No modelo compacto, o selo de status sai do rodapé e vai para o
-        // centro do cartão enquanto processa — é a informação mais
-        // importante ali naquele momento, e no canto ela dividia atenção com
-        // três ícones pequenos. No centro, sozinha, ela é a primeira coisa
-        // que se vê.
-        //
-        // O véu escurece o título e os metadados atrás do selo — sem ele o
-        // selo competia com o próprio texto do cartão pela mesma atenção.
-        // Só até o rodapé: os ícones de favoritar/pasta/menu continuam
-        // visíveis e clicáveis por baixo, sem véu nenhum em cima deles.
-        //
-        // O véu ocupa o cartão **inteiro** (`.frame(maxWidth/maxHeight:
-        // .infinity)`), e não só o tamanho do selo — encolhido ao conteúdo,
-        // ele virava uma caixa escura de cantos retos colada atrás do selo,
-        // em vez de esmaecer o cartão ao redor dele.
-        //
-        // Nada aqui recebe toque, exceto o botão "Cancelar": sem
-        // `allowsHitTesting(false)` em cada peça, elas ficariam na frente do
-        // `NavigationLink` e engoliriam o clique que deveria abrir a
-        // conversa (fora do botão) ou cancelar (dentro dele).
+        // O véu cobre o cartão para destacar o progresso no centro e mantém os atalhos acessíveis no rodapé.
+        // Só “Cancelar” recebe toque na camada para preservar o clique do NavigationLink.
         .overlay {
             if modelo == .compacto, estado != .transcritoEResumido {
                 ZStack {
@@ -410,10 +299,8 @@ struct CartaoDeConversa: View {
                         )
                         .allowsHitTesting(false)
 
-                        // Só aparece enquanto há de fato algo para
-                        // interromper — uma conversa que falhou já parou
-                        // sozinha, não faz sentido "cancelar" o que não está
-                        // mais rodando.
+                        // Só aparece enquanto há de fato algo para interromper — uma conversa que falhou já parou sozinha, não
+                        // faz sentido "cancelar" o que não está mais rodando.
                         if estado.ocupado {
                             botaoCancelarProcessamento
                         }
@@ -444,11 +331,8 @@ struct CartaoDeConversa: View {
                 .padding(.bottom, Self.alturaDaBarra)
             }
         }
-        // A tarja do modelo compacto: sem faixa de capa, é ela que carrega a
-        // cor da conversa/pasta — o mesmo papel que a faixa tinha no modelo
-        // com capa, só que reduzido a uma lateral. Encostada nos quatro
-        // cantos do cartão, do topo à base — o `.clipShape` logo abaixo é
-        // quem arredonda as pontas dela junto com o resto do cartão.
+        // A tarja do modelo compacto: sem faixa de capa, é ela que carrega a cor da conversa/pasta — o mesmo papel que a faixa tinha no modelo com capa, só que reduzido a
+        // uma lateral. Encostada nos quatro cantos do cartão, do topo à base — o `.clipShape` logo abaixo é quem arredonda as pontas dela junto com o resto do cartão.
         .overlay(alignment: .leading) {
             if modelo == .compacto {
                 tarjaLateral
@@ -457,16 +341,7 @@ struct CartaoDeConversa: View {
         // Recorta antes da moldura: sem isto a faixa colorida sai por cima dos
         // cantos arredondados e o cartão fica com dois cantos vivos no topo.
         .clipShape(RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous))
-        // A moldura na cor do cartão, e não no bege do tema. Bem mais fraca que
-        // os ícones do rodapé: contorno é o elemento mais periférico do cartão,
-        // e na intensidade dos acentos ele viraria um retângulo colorido em
-        // volta de tudo — a grade inteira acabaria listrada.
-        //
-        // Em processamento, a moldura volta a ser neutra: quem já é o sinal
-        // colorido ali é a tarja, subindo. Com a borda também colorida, o
-        // cartão inteiro parecia tingido — mais parecido com um cartão de
-        // cor própria do que com o painel neutro (ex.: "Biblioteca de
-        // Conversas") que ele deveria lembrar fora da tarja.
+        // Use um contorno menos intenso que os ícones. No processamento, a moldura neutra deixa a tarja como único sinal de cor.
         .cartaoPapagaio(borda: progresso != nil ? PapagaioTema.borda : corDeAcento.opacity(0.35))
         .onAppear(perform: sincronizarPreferenciasVisuais)
         .onChange(of: arquivo.id.rawValue) { _, _ in
@@ -517,24 +392,13 @@ struct CartaoDeConversa: View {
         .opacity(emOperacaoDeLixeira ? 0.72 : 1)
     }
 
-    /// A faixa colorida do topo, no modelo do Classroom.
-    ///
-    /// Três linhas, em ordem de importância decrescente: o título, a referência
-    /// temporal e a pessoa. É o mesmo esqueleto de "DSG1990 / 2026.2 / Guilherme
-    /// Xavier" — e funciona pelo mesmo motivo: as três respondem "que conversa é
-    /// esta, de quando, com quem" antes de qualquer detalhe.
-    ///
-    /// A cor vem da pasta. Conversas do mesmo projeto ficam da mesma cor, e a
-    /// grade se agrupa visualmente sem precisar de rótulo.
+    /// Título, referência temporal e pessoa identificam a conversa. A cor da pasta agrupa conversas do mesmo projeto sem rótulos extras.
     private var faixaDoTopo: some View {
         // Título no alto, e as linhas de apoio empurradas para a base da
-            // faixa — é o que dá ao cartão do Classroom aquele bloco de texto
-            // ancorado embaixo, e não centralizado.
+            // faixa — é o que dá ao cartão do Classroom aquele bloco de texto ancorado embaixo, e não centralizado.
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                // Sem reticências: em vez de cortar o nome da conversa, o
-                // título quebra em duas linhas e encolhe até caber. Título
-                // truncado obriga a abrir a conversa para saber qual é —
-                // exatamente o que a grade existe para evitar.
+                // Sem reticências: em vez de cortar o nome da conversa, o título quebra em duas linhas e encolhe até caber.
+                // Título truncado obriga a abrir a conversa para saber qual é — exatamente o que a grade existe para evitar.
                 Text(titulo)
                     .font(.system(size: 20, weight: .regular))
                     .foregroundStyle(corDoTextoDaFaixa)
@@ -546,10 +410,8 @@ struct CartaoDeConversa: View {
 
                 Spacer(minLength: PapagaioTema.Espaco.medio)
 
-                // Só título e descrição na faixa. Os nomes desceram para o
-                // corpo, atrás do contador de participantes: eram quatro linhas
-                // de texto branco disputando a mesma área, e nomes próprios
-                // longos empurravam tudo para fora.
+                // Só título e descrição na faixa. Os nomes desceram para o corpo, atrás do contador de participantes: eram
+                // quatro linhas de texto branco disputando a mesma área, e nomes próprios longos empurravam tudo para fora.
                 if campos.contains(.descricao), !metadados.descricao.isEmpty {
                     Text(metadados.descricao)
                         .font(.system(size: 15, weight: .medium))
@@ -566,50 +428,26 @@ struct CartaoDeConversa: View {
                 maxHeight: Self.alturaDaFaixa,
                 alignment: .topLeading
             )
-            // A imagem entra como **fundo**, e não como irmã do texto num
-            // `ZStack`.
-            //
-            // Com `scaledToFill` dentro do ZStack, a foto passa a ser o maior
-            // filho e define o tamanho da pilha: o bloco de texto ia parar no
-            // centro dessa área enorme e sumia no recorte. Como fundo, ela não
-            // participa do layout — o texto fica sempre sobre a faixa.
+            // A imagem entra como **fundo**, e não como irmã do texto num `ZStack`. Com `scaledToFill` dentro do ZStack, a foto passa a ser o maior filho e define o tamanho da
+            // pilha: o bloco de texto ia parar no centro dessa área enorme e sumia no recorte. Como fundo, ela não participa do layout — o texto fica sempre sobre a faixa.
             .background(fundoDaFaixa)
             .clipped()
     }
 
-    /// O cabeçalho do modelo compacto: só o título e a descrição, sem faixa
-    /// nem imagem.
-    ///
-    /// A cor da conversa continua presente — só que na tarja lateral
-    /// (`corDeAcento`, aplicada como `overlay` no cartão inteiro), não mais
-    /// atrás do título. O título aqui fica na cor de texto do tema, e não
-    /// numa cor calculada para contraste sobre uma faixa que deixou de existir.
+    /// O compacto usa o texto do tema porque o acento fica na tarja lateral, fora do fundo do título.
     private var cabecalhoCompacto: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
             Text(titulo)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(PapagaioTema.texto)
-                // Duas linhas, com reticências passando disso — não mais
-                // altura livre. Título comprido empurrava a linha divisória
-                // (e tudo abaixo dela) para baixo, cartão a cartão numa
-                // altura diferente; a `.help(titulo)` continua mostrando o
-                // título inteiro ao passar o mouse, para quem precisar ler.
+                // Duas linhas, com reticências passando disso — não mais altura livre. Título comprido empurrava a linha divisória (e tudo abaixo dela) para baixo,
+                // cartão a cartão numa altura diferente; a `.help(titulo)` continua mostrando o título inteiro ao passar o mouse, para quem precisar ler.
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .frame(height: Self.alturaDoTituloCompacto, alignment: .top)
                 .help(titulo)
 
-            // A mesma descrição da faixa do modelo com capa — só que aqui, sem
-            // faixa nenhuma, ela é só mais uma linha de texto, na cor
-            // secundária do tema.
-            //
-            // Altura fixa de duas linhas, sempre reservada quando o campo
-            // está ligado — tenha a conversa descrição, uma linha só, ou
-            // nenhuma. Sem essa reserva, a linha divisória logo abaixo caía
-            // numa altura diferente em cada cartão, conforme o tamanho da
-            // descrição de cada um: uma bagunça na grade. Passando de duas
-            // linhas, corta com reticências — não empurra a divisória mais
-            // ainda.
+            // Reserve duas linhas com a descrição habilitada, inclusive vazia, para alinhar a divisória entre cartões. Trunque o excedente.
             if campos.contains(.descricao) {
                 Text(metadados.descricao)
                     .font(.system(size: 15, weight: .medium))
@@ -619,9 +457,8 @@ struct CartaoDeConversa: View {
                     .frame(height: Self.alturaDaDescricaoCompacta, alignment: .top)
             }
         }
-        // Recuo maior da esquerda: a tarja de cor mora bem na borda, e rente
-        // a ela o título ficava com menos respiro que qualquer outra linha
-        // do cartão.
+        // Recuo maior da esquerda: a tarja de cor mora bem na borda, e rente a ela o título ficava com menos respiro que
+        // qualquer outra linha do cartão.
         .padding(.leading, PapagaioTema.Espaco.largo + PapagaioTema.Espaco.medio)
         .padding(.trailing, PapagaioTema.Espaco.largo)
         .padding(.top, PapagaioTema.Espaco.largo + PapagaioTema.Espaco.minimo)
@@ -629,14 +466,7 @@ struct CartaoDeConversa: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// A tarja lateral do modelo compacto — e o que ela mostra enquanto a
-    /// conversa está sendo transcrita ou resumida.
-    ///
-    /// Parada, ela só diz a cor da conversa. Com o cartão em processamento,
-    /// ela também é onde o andamento aparece: em vez de crescer da esquerda
-    /// pra direita como a barra horizontal de outros lugares do app, aqui
-    /// ela preenche de baixo pra cima, na própria faixa que já existe — sem
-    /// disputar espaço com o título ou os metadados do corpo.
+    /// A tarja também mostra avanço de baixo para cima durante o processamento sem ocupar espaço dos metadados.
     @ViewBuilder
     private var tarjaLateral: some View {
         if let progresso {
@@ -658,21 +488,7 @@ struct CartaoDeConversa: View {
         }
     }
 
-    /// O jeito de desistir de uma gravação enquanto ela ainda está sendo
-    /// transcrita ou resumida.
-    ///
-    /// Antes disso a única saída era abrir o menu "..." e reconhecer "Mover
-    /// para Lixeira" como também servindo para cancelar — nada dizia isso.
-    /// Aqui a ação certa aparece no centro do cartão, no momento exato em
-    /// que a pergunta "dá pra parar isso?" surge, com o nome que responde a
-    /// ela. É a mesma ação de sempre (`aoMoverParaLixeira`, que já cancela o
-    /// `Task` em andamento antes de mover para a lixeira) — só nomeada para
-    /// quem está processando, e não para quem já processou.
-    ///
-    /// `highPriorityGesture`, e não `Button`: este botão mora dentro do
-    /// `NavigationLink` do cartão (é um overlay sobre ele), e um botão comum
-    /// aninhado ali perderia o toque para o link — a conversa abriria em vez
-    /// de cancelar. Mesmo truque de `botaoDeParticipantes`.
+    /// Ao mover para a lixeira, cancela o Task em andamento. O gesto prioritário impede que o NavigationLink capture o toque.
     private var botaoCancelarProcessamento: some View {
         HStack(spacing: PapagaioTema.Espaco.minimo) {
             Image(systemName: "xmark.circle.fill")
@@ -694,18 +510,8 @@ struct CartaoDeConversa: View {
         .help("Cancelar o processamento e mover para a lixeira".localized)
     }
 
-    /// O "i" ao lado da data, na cor do cartão (a mesma da tarja) — mesma
-    /// lógica de datas que já aparece na lixeira, só que aqui, aberta.
-    ///
-    /// Sempre visível, e não só em arquivos importados: mesmo numa gravação
-    /// normal ele confirma "gravado em" com hora, que a linha de fora só
-    /// mostra até o minuto. Importado, ganha uma segunda linha com a data
-    /// real da importação — a mesma distinção que já existe no cartão da
-    /// lixeira, só que aqui antes de a conversa ser apagada.
-    ///
-    /// `onHover`, como o `BotaoDeAjudaPapagaio`: não precisa de clique para
-    /// abrir, e não disputa o toque com o `NavigationLink` do cartão — só um
-    /// clique dispararia os dois ao mesmo tempo.
+    /// O popover confirma o horário da gravação e, para arquivos importados, também a data de importação.
+    /// Abre por hover para evitar disputar o clique com o NavigationLink.
     private var botaoInformacoesDeData: some View {
         Image(systemName: "info.circle")
             .font(.system(size: 13, weight: .semibold))
@@ -749,11 +555,8 @@ struct CartaoDeConversa: View {
         }
     }
 
-    /// Ícone e texto com a mesma largura de ícone em todas as linhas.
-    ///
-    /// `Label` deixava cada linha com um recuo diferente, porque o glifo do
-    /// calendário e o do relógio não têm a mesma largura — e três linhas
-    /// levemente desalinhadas leem como descuido.
+    /// Ícone e texto com a mesma largura de ícone em todas as linhas. `Label` deixava cada linha com um recuo diferente, porque
+    /// o glifo do calendário e o do relógio não têm a mesma largura — e três linhas levemente desalinhadas leem como descuido.
     private func linhaDoCorpo(_ simbolo: String, _ texto: String) -> some View {
         HStack(spacing: PapagaioTema.Espaco.curto) {
             Image(systemName: simbolo)
@@ -791,12 +594,8 @@ struct CartaoDeConversa: View {
         .help("Ver a conversa".localized)
     }
 
-    /// Os participantes, e o clique que abre a ficha com os nomes.
-    ///
-    /// O ícone tem a mesma largura fixa das linhas de data e duração, e o
-    /// bloco é alinhado ao topo: com os rostos em 30pt e o texto em 16, o
-    /// alinhamento central deslocava o ícone para baixo e a coluna da esquerda
-    /// deixava de bater com as outras duas linhas.
+    /// Os participantes, e o clique que abre a ficha com os nomes. O ícone tem a mesma largura fixa das linhas de data e duração, e o bloco é alinhado ao topo: com
+    /// os rostos em 30pt e o texto em 16, o alinhamento central deslocava o ícone para baixo e a coluna da esquerda deixava de bater com as outras duas linhas.
     @ViewBuilder
     private var botaoDeParticipantes: some View {
         if mostraParticipantes {
@@ -810,11 +609,8 @@ struct CartaoDeConversa: View {
                         .font(.system(size: 10, weight: .semibold))
                 }
                 .padding(.top, 5)
-                // A ficha nasce **no chevron**, e não na linha inteira.
-                //
-                // Ancorada na linha, ela saía do meio de um bloco que pode ter
-                // quatro rostos de largura, e aparecia longe do que foi clicado
-                // — com a seta apontando para o vazio entre dois avatares.
+                // A ficha nasce **no chevron**, e não na linha inteira. Ancorada na linha, ela saía do meio de um bloco que pode ter quatro
+                // rostos de largura, e aparecia longe do que foi clicado — com a seta apontando para o vazio entre dois avatares.
                 .popover(isPresented: $mostrandoParticipantes, arrowEdge: .bottom) {
                     fichaDoCartao
                 }
@@ -833,9 +629,8 @@ struct CartaoDeConversa: View {
             }
             .foregroundStyle(PapagaioTema.textoSecundario)
             .contentShape(Rectangle())
-            // `highPriorityGesture`, e não um `Button`: esta linha mora dentro
-            // do `NavigationLink` do cartão, e um botão aninhado ali perde o
-            // clique para o link — a conversa abriria em vez do popover.
+            // `highPriorityGesture`, e não um `Button`: esta linha mora dentro do `NavigationLink` do cartão, e um botão
+            // aninhado ali perde o clique para o link — a conversa abriria em vez do popover.
             .highPriorityGesture(TapGesture().onEnded { mostrandoParticipantes = true })
             .help("Ver quem participou".localized)
         } else if campos.contains(.lacunas) && !emProcessamento {
@@ -843,45 +638,25 @@ struct CartaoDeConversa: View {
         }
     }
 
-    /// O intervalo entre duas linhas do corpo.
-    ///
-    /// Tem um piso — as linhas nunca encostam — e cresce até um teto quando há
-    /// altura sobrando. O teto existe porque sem ele, num cartão com um campo
-    /// só ligado, o intervalo viraria metade do cartão e a linha solitária
-    /// flutuaria no meio do nada.
+    /// O intervalo entre duas linhas do corpo. Tem um piso — as linhas nunca encostam — e cresce até um teto quando há altura sobrando. O teto existe
+    /// porque sem ele, num cartão com um campo só ligado, o intervalo viraria metade do cartão e a linha solitária flutuaria no meio do nada.
     private var vao: some View {
         Spacer(minLength: PapagaioTema.Espaco.medio)
             .frame(maxHeight: 34)
     }
 
-    /// O cartão está ocupado: fila, transcrição ou resumo em andamento.
-    ///
-    /// Nesse estado o selo e a barra de progresso ocupam duas linhas que não
-    /// existem em repouso, e a altura do cartão é fixa — então as linhas de
-    /// lacuna, que só dizem o que **falta**, saem de cena. Elas são o conteúdo
-    /// mais dispensável do cartão justamente agora: quem ainda está
-    /// transcrevendo não tem como ter informado participante nenhum.
+    /// Com altura fixa, omita as linhas de dados ausentes para abrir espaço ao selo e ao progresso.
     private var emProcessamento: Bool {
         processando || naFila || progresso != nil
     }
 
-    /// Só mostra a linha quando ela diz alguma coisa.
-    ///
-    /// "1 participante" sem nome nenhum era ruído: toda gravação tem ao menos
-    /// uma voz, então o número não distinguia uma conversa da outra, e quem
-    /// clicava para ver quem era encontrava a ficha vazia — a linha prometia
-    /// uma informação que não existia. Com dois ou mais o número volta a
-    /// significar algo, mesmo sem nomes: diz que houve conversa, e não monólogo.
+    /// Omitir a contagem de uma voz sem nome evita prometer uma identificação. A partir de duas vozes, a contagem indica diálogo.
     private var mostraParticipantes: Bool {
         !nomesDosParticipantes.isEmpty || participantes > 1
     }
 
-    /// A mesma ficha das outras telas, em miniatura.
-    ///
-    /// Quem participou, de onde veio o áudio e como a conversa aconteceu são
-    /// dados de contexto: você olha uma vez ao abrir a conversa e não de novo.
-    /// Na face do cartão gastavam três linhas em todos os cartões da grade;
-    /// aqui ficam a um clique, agrupados como na ficha da tela de detalhe.
+    /// A mesma ficha das outras telas, em miniatura. Quem participou, de onde veio o áudio e como a conversa aconteceu são dados de contexto: você olha uma vez ao abrir a
+    /// conversa e não de novo. Na face do cartão gastavam três linhas em todos os cartões da grade; aqui ficam a um clique, agrupados como na ficha da tela de detalhe.
     private var fichaDoCartao: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.largo) {
             grupoDePessoas(
@@ -903,9 +678,7 @@ struct CartaoDeConversa: View {
         .frame(width: 280, alignment: .leading)
     }
 
-    /// Cada pessoa numa linha, com o rosto ao lado do nome.
-    ///
-    /// Nome corrido separado por vírgula obrigava a ler tudo para achar
+    /// Cada pessoa numa linha, com o rosto ao lado do nome. Nome corrido separado por vírgula obrigava a ler tudo para achar
     /// alguém. Em linhas, com a foto à esquerda, encontra-se pelo rosto.
     @ViewBuilder
     private func grupoDePessoas(_ rotulo: String, _ nomes: [String]) -> some View {
@@ -964,41 +737,19 @@ struct CartaoDeConversa: View {
         return AparenciaDasPastas.corResolvida(de: pasta)
     }
 
-    /// Sem cor vence tudo: é uma escolha explícita, e não a ausência de uma.
-    ///
-    /// Nem toda conversa quer uma tarja colorida no topo. Quem organiza pela
-    /// foto, ou simplesmente prefere a grade sóbria, precisava de uma saída que
-    /// não fosse "escolher branco na roda" — cor branca escolhida à mão some
-    /// contra o cartão e some junto com a borda dele.
+    /// “Sem cor” é uma escolha explícita que prevalece sobre as fontes de cor e evita o contorno apagado de uma faixa branca.
     private var corDaFaixa: Color {
         if faixaSemCor { return PapagaioTema.superficieSuave }
         return corDaFaixaEscolhida ?? corPadraoDaFaixa
     }
 
-    /// A cor que os controles do rodapé seguem.
-    ///
-    /// O rodapé pertence ao cartão, e o cartão tem uma cor: deixar a linha, o
-    /// hover dos ícones e a estrela acesa no laranja da marca fazia todo cartão
-    /// azul, verde ou roxo ter um rodapé emprestado de outro lugar.
-    ///
-    /// Com capa, a cor vem da própria imagem — é a única forma de o rodapé
-    /// concordar com um cartão que não tem cor declarada. E qualquer que seja a
-    /// origem, ela passa por `acentoSobreSuperficie`: estes acentos são lidos
-    /// sobre o branco do cartão, não sobre a faixa, e um amarelo que funciona
-    /// atrás do título some sobre o branco.
+    /// Derive o acento da capa quando a conversa não tem cor declarada. Ajuste-o para contraste com a superfície branca do cartão.
     private var corDeAcento: Color {
         if let imagem = imagemDaFaixa,
            let dominante = CorDominanteDeImagem.cor(de: imagem, chave: arquivo.id.rawValue.uuidString) {
             return dominante.acentoSobreSuperficie
         }
-        // "Sem cor" é uma opção do modelo **com capa**: ela esvazia a faixa
-        // colorida do topo, que só existe nesse modelo. No compacto não há
-        // faixa nenhuma para esvaziar — a tarja lateral sempre mostra cor
-        // (da pasta, ou a de marca), então o resto do cartão (borda, "i" da
-        // data, estrela, pasta no rodapé) tem que concordar com ela. Sem
-        // este `modelo == .comCapa`, uma conversa marcada "sem cor" no
-        // compacto ficava com a tarja azul (da pasta) e tudo o mais em
-        // laranja — a opção nem deveria valer aqui.
+        // “Sem cor” esvazia a faixa do modelo com capa. No compacto, ícones e borda acompanham a tarja lateral.
         if modelo == .comCapa {
             if faixaSemCor {
                 if let pasta { return AparenciaDasPastas.corResolvida(de: pasta).acentoSobreSuperficie }
@@ -1006,29 +757,14 @@ struct CartaoDeConversa: View {
             }
             return corDaFaixa.acentoSobreSuperficie
         }
-        // Compacto ignora `faixaSemCor` por completo, e não só aqui — usa
-        // `corDaFaixaEscolhida`/`corPadraoDaFaixa` direto, sem passar por
-        // `corDaFaixa`: aquela também esvazia para cinza quando `faixaSemCor`
-        // está ligado (é o que o modelo com capa precisa para a faixa
-        // sumir), o que devolveria um acento sem graça mesmo tendo pulado a
-        // checagem aqui em cima.
-        //
-        // E, numa pasta, a pasta vence a cor escolhida à mão — mesma
-        // prioridade de `corDaTarjaLateral` logo abaixo. Sem isto, uma
-        // conversa com cor própria salva (mesmo que "sem cor" nunca tenha
-        // sido marcado) dentro de uma pasta azul mostrava a tarja azul (que
-        // já respeitava essa prioridade) e a borda/ícones na cor escolhida à
-        // mão — as duas cores do mesmo cartão discordando de novo.
+        // No compacto, a cor da pasta prevalece sobre a escolhida e mantém os ícones e a borda alinhados à tarja.
+        // Leia as cores diretamente porque corDaFaixa fica cinza com faixaSemCor.
         if let pasta { return AparenciaDasPastas.corResolvida(de: pasta).acentoSobreSuperficie }
         return (corDaFaixaEscolhida ?? PapagaioTema.destaque).acentoSobreSuperficie
     }
 
-    /// A cor da tarja lateral do modelo compacto.
-    ///
-    /// Numa pasta, a tarja segue a cor **da pasta**, mesmo que a conversa
-    /// tenha uma cor ou capa próprias — é o que faz todo cartão da mesma
-    /// pasta se reconhecer de longe na grade, com a mesma cor da pastilha
-    /// no rodapé. Sem pasta, cai no acento de sempre.
+    /// A cor da tarja lateral do modelo compacto. Numa pasta, a tarja segue a cor **da pasta**, mesmo que a conversa tenha uma cor ou capa próprias — é
+    /// o que faz todo cartão da mesma pasta se reconhecer de longe na grade, com a mesma cor da pastilha no rodapé. Sem pasta, cai no acento de sempre.
     private var corDaTarjaLateral: Color {
         if let pasta {
             return AparenciaDasPastas.corResolvida(de: pasta).acentoSobreSuperficie
@@ -1036,37 +772,20 @@ struct CartaoDeConversa: View {
         return corDeAcento
     }
 
-    /// Branco ou escuro, conforme a cor da faixa.
-    ///
-    /// Com imagem é sempre branco: o véu escuro em degradê já garante o
-    /// contraste, e a foto pode ter regiões claras e escuras na mesma faixa.
+    /// Branco ou escuro, conforme a cor da faixa. Com imagem é sempre branco: o véu escuro em degradê já garante o contraste, e
+    /// a foto pode ter regiões claras e escuras na mesma faixa.
     private var corDoTextoDaFaixa: Color {
         if bannerURL != nil { return .white }
-        // Sem cor a faixa é a própria superfície do tema, que já vira escura no
-        // modo escuro. `textoLegivel` mede uma cor fixa e não enxerga isso —
-        // aqui o certo é a cor de texto do tema, que acompanha a aparência.
+        // Sem cor a faixa é a própria superfície do tema, que já vira escura no modo escuro. `textoLegivel` mede uma cor fixa e
+        // não enxerga isso — aqui o certo é a cor de texto do tema, que acompanha a aparência.
         if faixaSemCor { return PapagaioTema.texto }
         return corDaFaixa.textoLegivel
     }
 
-    /// A barra do rodapé: favoritar, pasta e o menu.
-    ///
-    /// Antes esses controles flutuavam sobre o canto superior do cartão, onde
-    /// competiam com o título — a estrela chegava a cobrir as primeiras letras
-    /// quando não havia capa. No rodapé, separados por uma linha, eles têm um
-    /// lugar próprio: o de cima é a conversa, o de baixo é o que dá para fazer
-    /// com ela.
-    ///
-    /// Fora do `NavigationLink`, senão qualquer clique aqui abriria a conversa.
+    /// O rodapé separa as ações do título. Mantenha-o fora do NavigationLink para que seus cliques não abram a conversa.
     private var barraDeAtalhos: some View {
         VStack(spacing: 0) {
-            // A linha na cor do cartão, e não no cinza do tema: ela é a costura
-            // entre a conversa e o que dá para fazer com ela, e no cinza
-            // pertencia à moldura do app em vez de a este cartão.
-            //
-            // Só recuada enquanto a tarja está em processamento (mesmo
-            // motivo da linha do cabeçalho) — parada, ela é fina e opaca, e a
-            // linha vai ponta a ponta como sempre foi.
+            // A divisória usa a cor do cartão. Recue durante o processamento para que ela não apareça sob a tarja translúcida.
             Rectangle()
                 .fill(progresso != nil ? PapagaioTema.borda : corDeAcento.opacity(0.28))
                 .frame(height: 1)
@@ -1075,16 +794,13 @@ struct CartaoDeConversa: View {
             // Alinhados à direita, como no Classroom: são ações secundárias, e
             // à esquerda competiriam com a leitura do conteúdo acima.
             HStack(spacing: PapagaioTema.Espaco.medio) {
-                // No modelo compacto, o selo de status agora mora no centro
-                // do cartão (ver overlay do corpo) enquanto processa — o
-                // rodapé, nesse momento, fica só com os ícones à direita.
+                // No modelo compacto, o selo de status agora mora no centro do cartão (ver overlay do corpo) enquanto processa
+                // — o rodapé, nesse momento, fica só com os ícones à direita.
                 if modelo == .compacto, estado != .transcritoEResumido {
                     EmptyView()
                 } else if let pastaVisivel {
-                    // A pasta ocupa o canto esquerdo do rodapé: é rótulo, não
-                    // ação, e aqui ela fica na mesma linha do ícone que a
-                    // muda, à direita — o que se lê e o que se altera, lado a
-                    // lado.
+                    // A pasta ocupa o canto esquerdo do rodapé: é rótulo, não ação, e aqui ela fica na mesma linha do ícone que
+                    // a muda, à direita — o que se lê e o que se altera, lado a lado.
                     SeloDaPastaDoCartao(nome: pastaVisivel) { aoAbrirPasta(pastaVisivel) }
                         .padding(.leading, PapagaioTema.Espaco.largo)
                 }
@@ -1094,8 +810,7 @@ struct CartaoDeConversa: View {
                 Button(action: alternarFavorito) {
                     Image(systemName: favorito ? "star.fill" : "star")
                         .font(.system(size: 16, weight: .regular))
-                        // Favoritada fica acesa na cor do cartão; sob o cursor,
-                        // a mesma cor antecipa o que o clique vai fazer.
+                        // Favoritada fica acesa na cor do cartão; sob o cursor, a mesma cor antecipa o que o clique vai fazer.
                         .foregroundStyle(favorito || pairandoNaEstrela ? corDeAcento : PapagaioTema.textoSecundario)
                         .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
@@ -1107,9 +822,8 @@ struct CartaoDeConversa: View {
                 Button {
                     abrirMoverParaPasta()
                 } label: {
-                    // Sempre no mesmo estado: a pastilha logo acima já diz em
-                    // qual pasta a conversa está. Um ícone preenchido e colorido
-                    // repetia a informação e ainda parecia um botão ligado.
+                    // Sempre no mesmo estado: a pastilha logo acima já diz em qual pasta a conversa está. Um ícone preenchido e
+                    // colorido repetia a informação e ainda parecia um botão ligado.
                     Image(systemName: "folder")
                         .font(.system(size: 16, weight: .regular))
                         .foregroundStyle(pairandoNaPasta || escolhendoPastaDestino ? corDeAcento : PapagaioTema.textoSecundario)
@@ -1119,10 +833,8 @@ struct CartaoDeConversa: View {
                 .buttonStyle(.plain)
                 .onHover { pairandoNaPasta = $0 }
                 .help(pasta.map { String(format: "Na pasta %@".localized, $0) } ?? "Mover para pasta".localized)
-                // Popover, e não `confirmationDialog`: o diálogo do macOS
-                // empilha um botão por pasta, sem rolagem, e a partir de umas
-                // poucas pastas simplesmente para de mostrar o resto — foi o
-                // que escondeu metade da lista.
+                // Popover, e não `confirmationDialog`: o diálogo do macOS empilha um botão por pasta, sem rolagem, e a partir
+                // de umas poucas pastas simplesmente para de mostrar o resto — foi o que escondeu metade da lista.
                 .popover(isPresented: $escolhendoPastaDestino, arrowEdge: .bottom) {
                     seletorDePasta
                 }
@@ -1138,16 +850,7 @@ struct CartaoDeConversa: View {
         .animation(.easeOut(duration: 0.12), value: favorito)
     }
 
-    /// O menu é um **popover**, e não uma camada dentro do cartão.
-    ///
-    /// Como overlay ele era desenhado dentro da árvore do cartão, e a grade
-    /// recorta cada fileira: o menu era cortado na borda de baixo — "Mover para
-    /// Lixeira" ficava pela metade — e passava por trás dos cartões vizinhos.
-    /// Nenhum `zIndex` resolve isso, porque o problema é o recorte, não a ordem.
-    ///
-    /// Popover vive numa janela própria do sistema: não tem como ser cortado
-    /// nem ficar atrás de nada, fecha sozinho ao clicar fora e some junto com a
-    /// rolagem. É o que o macOS já faz em todo menu de contexto.
+    /// O popover tem janela própria e escapa ao recorte das fileiras e à sobreposição dos cartões vizinhos. zIndex só muda a ordem.
     private var menuDoCard: some View {
         Button {
             if menuAberto {
@@ -1198,9 +901,8 @@ struct CartaoDeConversa: View {
         }
     }
 
-    /// O estado de aberto continua morando na biblioteca, que garante um menu
-    /// por vez; o popover só precisa saber avisar quando o próprio sistema o
-    /// fecha — clique fora, `Esc`, rolagem.
+    /// O estado de aberto continua morando na biblioteca, que garante um menu por vez; o popover só precisa saber avisar quando
+    /// o próprio sistema o fecha — clique fora, `Esc`, rolagem.
     private var menuVisivel: Binding<Bool> {
         Binding(
             get: { menuAberto },
@@ -1215,10 +917,8 @@ struct CartaoDeConversa: View {
     ) -> @MainActor @Sendable () -> Void {
         {
             aoFecharMenu()
-            // Um salto de runloop antes de agir: apresentar uma folha ou um
-            // painel no mesmo ciclo em que o popover se fecha faz o AppKit
-            // descartar uma das duas apresentações, e a folha simplesmente não
-            // abre. O atraso é invisível.
+            // Um salto de runloop antes de agir: apresentar uma folha ou um painel no mesmo ciclo em que o popover se fecha faz
+            // o AppKit descartar uma das duas apresentações, e a folha simplesmente não abre. O atraso é invisível.
             DispatchQueue.main.async(execute: acao)
         }
     }
@@ -1249,11 +949,7 @@ struct CartaoDeConversa: View {
         let tituloLimpo = tituloEditado.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tituloLimpo.isEmpty else { return }
 
-        // Contado a partir dos nomes que a pessoa **acabou de digitar**, e não
-        // de `participantesEditados`, que é preenchido ao abrir o formulário e
-        // nunca mais muda. Lendo dali, adicionar dois entrevistados e salvar
-        // gravava o número antigo — o cartão mostrava um total, a ficha
-        // mostrava outro, e nenhum dos dois batia com a lista de nomes.
+        // Conte os nomes atuais ao salvar. participantesEditados conserva o valor da abertura e pode divergir da lista editada.
         let quantidade = quantidadeDeNomes(entrevistadoEditado)
             + quantidadeDeNomes(entrevistadoresEditados)
         let novosMetadados = MetadadosVisuaisDoArquivo(
@@ -1263,9 +959,8 @@ struct CartaoDeConversa: View {
             emailDosEntrevistadores: emailDosEntrevistadoresEditado.trimmingCharacters(in: .whitespacesAndNewlines),
             descricao: descricaoEditada.trimmingCharacters(in: .whitespacesAndNewlines),
             formato: formatoEditado.trimmingCharacters(in: .whitespacesAndNewlines),
-            // `nil` quando ninguém foi informado: guardar zero afirmaria que a
-            // conversa não teve participantes, e o certo é dizer que não se
-            // sabe. É o `nil` que faz o cartão cair na detecção por falante.
+            // `nil` quando ninguém foi informado: guardar zero afirmaria que a conversa não teve participantes, e o certo é
+            // dizer que não se sabe. É o `nil` que faz o cartão cair na detecção por falante.
             participantes: quantidade > 0 ? quantidade : nil
         )
 
@@ -1336,8 +1031,7 @@ struct CartaoDeConversa: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            // Teto de altura em vez de crescer sem fim: com trinta pastas o
-            // popover viraria uma coluna do tamanho da tela.
+            // Teto de altura em vez de crescer sem fim: com trinta pastas o popover viraria uma coluna do tamanho da tela.
             .frame(maxHeight: 220)
 
             SeparadorPapagaio()
@@ -1396,17 +1090,12 @@ struct CartaoDeConversa: View {
         metadados = PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
     }
 
-    /// Salva o dossiê da conversa numa pasta escolhida pela pessoa.
-    ///
-    /// O mesmo pacote do compartilhamento — documento e áudio juntos —, mas
-    /// indo para o disco em vez de para o painel do sistema. São coisas
-    /// diferentes: compartilhar é mandar para alguém, baixar é ficar com uma
-    /// cópia, e o menu da pasta já oferecia as duas.
+    /// Salva o dossiê da conversa numa pasta escolhida pela pessoa. O mesmo pacote do compartilhamento — documento e áudio juntos —, mas indo para o disco em vez
+    /// de para o painel do sistema. São coisas diferentes: compartilhar é mandar para alguém, baixar é ficar com uma cópia, e o menu da pasta já oferecia as duas.
     private func baixar() {
         #if os(macOS)
-        // O destino vem primeiro: montar o pacote (cópia do áudio + zip, até
-        // gigabytes) antes de a pessoa escolher a pasta era trabalho jogado
-        // fora num "Cancelar" — e rodava na thread principal.
+        // O destino vem primeiro: montar o pacote (cópia do áudio + zip, até gigabytes) antes de a pessoa escolher a pasta era
+        // trabalho jogado fora num "Cancelar" — e rodava na thread principal.
         let painel = NSOpenPanel()
         painel.title = String(format: "Escolha onde salvar %@".localized, titulo)
         painel.prompt = "Salvar aqui".localized
@@ -1481,15 +1170,7 @@ struct CartaoDeConversa: View {
     }
 }
 
-/// Os participantes como círculos sobrepostos, com as iniciais de cada um.
-///
-/// Substituiu a imagem grande da conversa. Aquela imagem era decoração: uma
-/// foto qualquer que não dizia quem estava na sala. Estes círculos ocupam menos
-/// e respondem à pergunta que o cartão de fato levanta — quem participou —
-/// antes de a pessoa clicar em nada.
-///
-/// Três é o teto visível; acima disso entra um `+N`. Quatro círculos já viram
-/// mancha, e a lista completa está a um clique.
+/// Mostre até três círculos para manter as iniciais legíveis. +N indica os demais, disponíveis na lista completa.
 struct PilhaDeParticipantes: View {
     let nomes: [String]
     var diametro: CGFloat = 30
@@ -1500,24 +1181,21 @@ struct PilhaDeParticipantes: View {
     private static let maximo = 4
 
     var body: some View {
-        // Lado a lado, sem sobreposição: sobrepostos, metade de cada rosto
-        // ficava escondida atrás do vizinho — e rosto pela metade não se
-        // reconhece. O ganho de espaço não valia o que se perdia.
+        // Lado a lado, sem sobreposição: sobrepostos, metade de cada rosto ficava escondida atrás do vizinho — e rosto pela
+        // metade não se reconhece. O ganho de espaço não valia o que se perdia.
         HStack(spacing: PapagaioTema.Espaco.minimo) {
             ForEach(Array(nomes.prefix(Self.maximo).enumerated()), id: \.offset) { _, nome in
                 AvatarDePessoa(nome: nome, diametro: diametro)
                     .opacity(emDestaque == nil || emDestaque == nome ? 1 : 0.5)
-                    // A legenda é do rosto, e não da fileira: presa ao avatar,
-                    // ela nasce centrada nele sozinha — do mesmo jeito que a
-                    // legenda dos atalhos da barra nasce centrada no ícone.
+                    // A legenda é do rosto, e não da fileira: presa ao avatar, ela nasce centrada nele sozinha — do mesmo jeito
+                    // que a legenda dos atalhos da barra nasce centrada no ícone.
                     .overlay(alignment: .top) {
                         if emDestaque == nome {
                             legenda(nome)
                                 .offset(y: diametro + PapagaioTema.Espaco.minimo)
                         }
                     }
-                    // Sem isto a legenda de um rosto passaria por baixo do
-                    // rosto seguinte, que é desenhado depois dele.
+                    // Sem isto a legenda de um rosto passaria por baixo do rosto seguinte, que é desenhado depois dele.
                     .zIndex(emDestaque == nome ? 10 : 0)
                     .onHover { dentro in
                         withAnimation(.easeOut(duration: 0.12)) {
@@ -1538,14 +1216,7 @@ struct PilhaDeParticipantes: View {
         }
     }
 
-    /// A mesma cápsula das legendas da barra superior: fundo de superfície,
-    /// contorno fino e sombra baixa.
-    ///
-    /// Repetida aqui em vez de reaproveitar `LegendaGlobalDaBarra` porque
-    /// aquela desenha numa camada global, posicionada por coordenadas de tela —
-    /// coisa que a barra precisa (os ícones ficam dentro de uma faixa de 36pt
-    /// que recortaria a legenda) e o cartão não: aqui sobra espaço abaixo dos
-    /// rostos, e um overlay local acompanha o avatar sem plumbing nenhum.
+    /// O overlay local acompanha o avatar e tem espaço livre abaixo. A barra precisa da legenda global porque a faixa de 36 pt a recortaria.
     private func legenda(_ nome: String) -> some View {
         Text(nome)
             .font(.caption2.weight(.semibold))
@@ -1563,20 +1234,16 @@ struct PilhaDeParticipantes: View {
             }
             .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            // A legenda não recebe cliques: o alvo continua sendo a linha, que
-            // abre a ficha.
+            // A legenda não recebe cliques: o alvo continua sendo a linha, que abre a ficha.
             .allowsHitTesting(false)
     }
 }
 
-/// A pastilha da pasta no cartão da conversa, na cor escolhida para a pasta.
-///
-/// Não usa `SeloDeStatus` porque aquele componente só aceita a paleta fechada
-/// de estados — sucesso, aviso, erro, neutro. Aqui a cor é dado do usuário.
+/// A pastilha da pasta no cartão da conversa, na cor escolhida para a pasta. Não usa `SeloDeStatus` porque aquele componente só
+/// aceita a paleta fechada de estados — sucesso, aviso, erro, neutro. Aqui a cor é dado do usuário.
 struct SeloDaPastaDoCartao: View {
     let nome: String
-    /// Levar para a pasta. `nil` onde a pastilha é só rótulo — no exemplo das
-    /// Configurações, por exemplo.
+    /// Levar para a pasta. `nil` onde a pastilha é só rótulo — no exemplo das Configurações, por exemplo.
     var aoAbrir: (() -> Void)?
 
     @State private var cor: Color = PapagaioTema.destaque
@@ -1584,11 +1251,8 @@ struct SeloDaPastaDoCartao: View {
     @State private var imagem: NSImage?
     @State private var ajuste: AjusteDeImagem = .preencher
 
-    /// A miniatura da pasta, quando ela usa imagem em vez de cor.
-    ///
-    /// Sem isto a pastilha mostrava um ícone de pasta colorido para uma pasta
-    /// que a pessoa identificou por foto — dois vocabulários diferentes para a
-    /// mesma pasta, um em cada tela.
+    /// A miniatura da pasta, quando ela usa imagem em vez de cor. Sem isto a pastilha mostrava um ícone de pasta colorido para
+    /// uma pasta que a pessoa identificou por foto — dois vocabulários diferentes para a mesma pasta, um em cada tela.
     @ViewBuilder
     private var marca: some View {
         if let imagem {
@@ -1613,13 +1277,8 @@ struct SeloDaPastaDoCartao: View {
         }
     }
 
-    /// Imagem e cor convivem: quem manda é "sem cor", não a imagem.
-    ///
-    /// Antes a imagem apagava a cor, na suposição de que uma tivesse substituído
-    /// a outra. Com "Sem cor" existindo como escolha própria, a suposição virou
-    /// erro: a pasta com foto **e** cor chegava aqui cinza, perdendo a cor que a
-    /// pessoa tinha escolhido de propósito. Só quem pediu para não ter cor fica
-    /// neutro.
+    /// Imagem e cor convivem: quem manda é "sem cor", não a imagem. Antes a imagem apagava a cor, na suposição de que uma tivesse substituído a outra. Com "Sem cor" existindo como escolha
+    /// própria, a suposição virou erro: a pasta com foto **e** cor chegava aqui cinza, perdendo a cor que a pessoa tinha escolhido de propósito. Só quem pediu para não ter cor fica neutro.
     private var selo: some View {
         HStack(spacing: PapagaioTema.Espaco.minimo) {
             marca
@@ -1643,9 +1302,8 @@ struct SeloDaPastaDoCartao: View {
     var body: some View {
         Group {
             if let aoAbrir {
-                // A pastilha diz onde a conversa está; clicar nela é o gesto
-                // natural de "me leva lá". Sem isso, era um rótulo bonito que
-                // obrigava a voltar até Pastas e procurar o nome na grade.
+                // A pastilha diz onde a conversa está; clicar nela é o gesto natural de "me leva lá". Sem isso, era um rótulo
+                // bonito que obrigava a voltar até Pastas e procurar o nome na grade.
                 Button(action: aoAbrir) {
                     selo.contentShape(Capsule())
                 }
@@ -1671,28 +1329,13 @@ struct SeloDaPastaDoCartao: View {
 
 
 
-/// A tarja lateral do cartão compacto, preenchendo de baixo pra cima
-/// conforme o processamento avança.
-///
-/// Mesmo relógio da `BarraDeProgressoDoProcessamento` — reaproveita
-/// `fracao(decorrido:estimativa:)` para as duas leituras nunca discordarem
-/// sobre "quanto já andou". A trilha de fundo fica na cor apagada da tarja
-/// parada; o preenchimento é a cor cheia, subindo por cima dela.
+/// Compartilhe fracao(decorrido:estimativa:) com a barra para manter as duas leituras de progresso sincronizadas.
 struct TarjaDeProgressoDoCartao: View {
     let cor: Color
     let inicio: Date
     let estimativa: TimeInterval
 
-    /// O que a tarja mostra agora — separado da fração real (`fracao`,
-    /// calculada a cada tique do relógio) para a barra poder nascer do zero
-    /// e subir até lá, em vez de aparecer já no meio do caminho.
-    ///
-    /// Sem essa separação, um cartão que entra na tela com o processamento
-    /// já em andamento há alguns segundos (rolando a grade, reabrindo o
-    /// app no meio de um resumo) mostrava o número direto em "8%", "15%" —
-    /// como se tivesse pulado etapas. Começando daqui, a primeira coisa que
-    /// se vê é sempre "0%" subindo, e só depois ela acompanha o relógio de
-    /// verdade.
+    /// Separe o progresso desenhado do relógio real para animar desde zero quando um cartão entra na tela com trabalho em andamento.
     @State private var fracaoExibida: Double = 0
 
     var body: some View {
@@ -1713,31 +1356,19 @@ struct TarjaDeProgressoDoCartao: View {
                         .frame(height: alturaPreenchida)
                 }
 
-                // O número sobe junto com o preenchimento, e não fica
-                // parado no meio da tarja — é ele quem "anda" com a barra,
-                // não um rótulo estático do lado. `.position`, e não
-                // alinhamento + offset: os dois combinados ficam difíceis de
-                // acertar o sinal certo; posição absoluta é direta.
+                // O número sobe junto com o preenchimento, e não fica parado no meio da tarja — é ele quem "anda" com a barra, não um rótulo estático do
+                // lado. `.position`, e não alinhamento + offset: os dois combinados ficam difíceis de acertar o sinal certo; posição absoluta é direta.
                 Text("\(Int((fracaoExibida * 100).rounded()))%")
                     .font(.system(size: 10, weight: .bold))
                     .monospacedDigit()
-                    // Branco fixo, com uma sombra escura por baixo — e não
-                    // `cor.textoLegivel`. O número não fica só sobre o
-                    // preenchimento sólido: perto do início do
-                    // processamento ele cai sobre a trilha translúcida
-                    // (22% de opacidade), que é um fundo bem mais escuro e
-                    // dessaturado que a cor cheia — contraste calculado para
-                    // uma coisa aparecia errado sobre a outra, e o número
-                    // sumia quase na própria cor da tarja. A sombra garante
-                    // leitura nos dois fundos, sólido ou translúcido.
+                    // O branco com sombra mantém contraste sobre o preenchimento sólido e a trilha a 22% de opacidade.
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.55), radius: 1.5)
                     .fixedSize()
                     .rotationEffect(.degrees(-90))
                     .position(
                         x: geometria.size.width / 2,
-                        // 12pt abaixo do topo do preenchimento: perto da
-                        // ponta de cima, sem sair da área colorida em quase
+                        // 12pt abaixo do topo do preenchimento: perto da ponta de cima, sem sair da área colorida em quase
                         // nenhum estágio do andamento.
                         y: max(12, geometria.size.height - alturaPreenchida + 12)
                     )
@@ -1748,37 +1379,27 @@ struct TarjaDeProgressoDoCartao: View {
             }
             .onAppear {
                 guard fracao > 0 else { return }
-                // A entrada é mais lenta que o tique normal (0.3s): 0% até a
-                // fração real é um salto maior que "mais um segundo se
-                // passou", e merece se notar como uma subida, não um pulo.
+                // A entrada é mais lenta que o tique normal (0.3s): 0% até a fração real é um salto maior que "mais um segundo
+                // se passou", e merece se notar como uma subida, não um pulo.
                 withAnimation(.easeOut(duration: 0.7)) {
                     fracaoExibida = fracao
                 }
             }
         }
-        // Mais espessa que a tarja parada (4pt): em processamento ela é o
-        // único sinal de que algo está acontecendo, e precisa se notar sem
-        // precisar ler a porcentagem. Ainda dentro do cartão — quem arredonda
-        // as pontas é o `.clipShape` do cartão, então ela nunca escapa do
-        // canto mesmo mais grossa.
+        // Mais espessa que a tarja parada (4pt): em processamento ela é o único sinal de que algo está acontecendo, e precisa se notar sem precisar ler a
+        // porcentagem. Ainda dentro do cartão — quem arredonda as pontas é o `.clipShape` do cartão, então ela nunca escapa do canto mesmo mais grossa.
         .frame(width: CartaoDeConversa.larguraMaximaDaTarja)
     }
 }
 
-/// Barra fina com o andamento do processamento.
-///
-/// Mostra só a porcentagem, à direita. O tempo restante saiu porque era a parte
-/// menos confiável e a mais lida: dizer "cerca de 40 min" e terminar em 12 faz
-/// a pessoa desconfiar do número seguinte. A porcentagem que avança sozinha já
-/// responde à pergunta real, que é "isto está vivo?".
+/// Mostre só a porcentagem em movimento. A estimativa de duração restante é menos confiável.
 struct BarraDeProgressoDoProcessamento: View {
     let inicio: Date
     let estimativa: TimeInterval
 
     var body: some View {
-        // `TimelineView` porque o progresso é função do relógio, não de estado:
-        // sem uma batida de fora, a barra ficaria congelada até a fase mudar —
-        // e a fase muda duas vezes em vários minutos.
+        // `TimelineView` porque o progresso é função do relógio, não de estado: sem uma batida de fora, a barra ficaria
+        // congelada até a fase mudar — e a fase muda duas vezes em vários minutos.
         TimelineView(.periodic(from: inicio, by: 1)) { contexto in
             corpo(fracao: Self.fracao(
                 decorrido: contexto.date.timeIntervalSince(inicio),
@@ -1810,20 +1431,7 @@ struct BarraDeProgressoDoProcessamento: View {
         .animation(.easeOut(duration: 0.3), value: fracao)
     }
 
-    /// Avança rápido até a estimativa e desacelera depois, sem nunca travar.
-    ///
-    /// A versão anterior era linear e saturava em 95%: se a estimativa errasse
-    /// para menos, a barra ficava parada nesse número por minutos, que é a
-    /// aparência exata de um app travado.
-    ///
-    /// Aqui são duas partes. Até a estimativa, avanço proporcional até 90% — é
-    /// o trecho em que a previsão vale alguma coisa. Passando dela, o que sobra
-    /// é consumido de forma assintótica: cada minuto extra come uma fração do
-    /// que falta, então o número sempre sobe, sempre menos, e chega perto de
-    /// 100 sem nunca prometer o fim antes da hora.
-    ///
-    /// Errar para menos deixou de ser um congelamento e virou uma desaceleração
-    /// — que é como a espera realmente se comporta.
+    /// Avance até 90% no tempo estimado. Depois, avance de forma assintótica para sinalizar atividade sem chegar a 100% antes da conclusão.
     static func fracao(decorrido: TimeInterval, estimativa: TimeInterval) -> Double {
         guard estimativa > 0, decorrido > 0 else { return 0 }
 

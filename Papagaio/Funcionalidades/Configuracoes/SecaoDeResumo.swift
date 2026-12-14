@@ -1,11 +1,8 @@
 import PapagaioCore
 import SwiftUI
 
-/// Onde o resumo é gerado: no Mac (Qwen) ou na nuvem privada da Apple.
-///
-/// A escolha fica à vista com o que ela custa — o que sai do dispositivo e o
-/// limite diário —, porque trocar o modo muda uma promessa do app: até aqui
-/// nada da conversa saía do Mac.
+/// Onde o resumo é gerado: no Mac (Qwen) ou na nuvem privada da Apple. A escolha fica à vista com o que ela custa — o que sai
+/// do dispositivo e o limite diário —, porque trocar o modo muda uma promessa do app: até aqui nada da conversa saía do Mac.
 struct SecaoDeResumo: View {
     let modelos: ModelosViewModel
 
@@ -85,8 +82,7 @@ struct SecaoDeResumo: View {
         }
     }
 
-    /// Rótulo permanente, não alerta: é o que a Apple pede para o limite de
-    /// uso — a pessoa vê onde está sem ser interrompida.
+    /// Rótulo permanente, não alerta: é o que a Apple pede para o limite de uso — a pessoa vê onde está sem ser interrompida.
     @ViewBuilder
     private var estadoDaCota: some View {
         let cota = NuvemPrivada.cota

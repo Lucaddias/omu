@@ -60,9 +60,8 @@ enum MidiasDaConversa {
         )
     }
 
-    /// Constrói novos bookmarks para os anexos que já foram copiados junto
-    /// com a pasta da conversa. Bookmarks são ligados ao caminho original;
-    /// reutilizá-los faria a cópia apontar para os arquivos da conversa mãe.
+    /// Constrói novos bookmarks para os anexos que já foram copiados junto com a pasta da conversa. Bookmarks são ligados ao
+    /// caminho original; reutilizá-los faria a cópia apontar para os arquivos da conversa mãe.
     static func anexosCopiados(
         de arquivoID: ArquivoID,
         da pastaOriginal: URL,
@@ -87,9 +86,8 @@ enum MidiasDaConversa {
         }
     }
 
-    /// Copia o anexo para dentro de uma subpasta nomeada com o título da
-    /// conversa — não "Midia" genérico — para que quem abrir "Mostrar no
-    /// Finder" reconheça a pasta de cara, sem cair num UUID sem sentido.
+    /// Copia o anexo para dentro de uma subpasta nomeada com o título da conversa — não "Midia" genérico — para que quem abrir
+    /// "Mostrar no Finder" reconheça a pasta de cara, sem cair num UUID sem sentido.
     static func copiar(_ origem: URL, para pastaDaConversa: URL, tituloDaConversa: String) throws -> URL {
         let pastaDeMidia = pastaDaConversa.appendingPathComponent(
             NomeDeArquivoSeguro.gerar(de: tituloDaConversa),
@@ -103,9 +101,8 @@ enum MidiasDaConversa {
         return destino
     }
 
-    /// Copia e só mantém o arquivo se o estado que vai referenciá-lo também
-    /// for gravado. A cópia mora dentro do container do app, portanto uma
-    /// falha posterior não pode deixá-la invisível e ocupando disco.
+    /// Copia e só mantém o arquivo se o estado que vai referenciá-lo também for gravado. A cópia mora dentro do container do
+    /// app, portanto uma falha posterior não pode deixá-la invisível e ocupando disco.
     @discardableResult
     static func copiar(
         _ origem: URL,
@@ -121,9 +118,8 @@ enum MidiasDaConversa {
             do {
                 try FileManager.default.removeItem(at: destino)
             } catch {
-                // Se até a limpeza falhar, a cópia continua fisicamente
-                // presente. Não escondemos esse estado como se a importação
-                // tivesse sido totalmente revertida.
+                // Se até a limpeza falhar, a cópia continua fisicamente presente. Não escondemos esse estado como se a
+                // importação tivesse sido totalmente revertida.
                 throw Erro.falhaAoReverterCopia
             }
             throw error

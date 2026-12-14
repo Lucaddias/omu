@@ -2,15 +2,8 @@ import Foundation
 import PapagaioCore
 
 enum TarefasDaConversa {
-    /// As tarefas guardadas, acrescidas das sugestões do resumo que ainda
-    /// não foram oferecidas.
-    ///
-    /// Antes, a primeira abertura gravava o resultado mesmo vazio: quem abria
-    /// a conversa enquanto ela ainda transcrevia ficava com `[]` salvo e nunca
-    /// mais via as sugestões, nem depois de "Gerar novo resumo". Agora a lista
-    /// vazia não é gravada, e ao lado das tarefas fica a **assinatura** dos
-    /// próximos passos já oferecidos — um passo novo vira sugestão uma única
-    /// vez, sem tocar nas tarefas existentes nem ressuscitar as descartadas.
+    /// As tarefas guardadas, acrescidas das sugestões do resumo que ainda não foram oferecidas. Antes, a primeira abertura gravava o resultado mesmo vazio: quem abria a conversa enquanto ela ainda transcrevia ficava com `[]` salvo e nunca mais via as sugestões, nem
+    /// depois de "Gerar novo resumo". Agora a lista vazia não é gravada, e ao lado das tarefas fica a **assinatura** dos próximos passos já oferecidos — um passo novo vira sugestão uma única vez, sem tocar nas tarefas existentes nem ressuscitar as descartadas.
     static func carregar(
         _ arquivoID: ArquivoID,
         base proximosPassos: [ProximoPasso],
@@ -25,9 +18,8 @@ enum TarefasDaConversa {
         if let conhecidos = passosOferecidos(arquivoID, em: defaults) {
             oferecidos = conhecidos
         } else if let guardadas, !guardadas.isEmpty {
-            // Dados de antes da assinatura, com tarefas: as sugestões do
-            // resumo atual já passaram pela pessoa (aceitas, editadas ou
-            // descartadas) — oferecê-las de novo duplicaria tudo.
+            // Dados de antes da assinatura, com tarefas: as sugestões do resumo atual já passaram pela pessoa (aceitas,
+            // editadas ou descartadas) — oferecê-las de novo duplicaria tudo.
             oferecidos = Set(proximosPassos.map(assinatura))
             guardar(oferecidos, de: arquivoID, em: defaults)
         } else {
@@ -41,19 +33,16 @@ enum TarefasDaConversa {
             novos.append(passo)
         }
         guard !novos.isEmpty else {
-            // Marca que a conversa já foi carregada por este caminho, para
-            // que tarefas criadas à mão antes do resumo não bloqueiem as
-            // sugestões quando ele chegar.
+            // Marca que a conversa já foi carregada por este caminho, para que tarefas criadas à mão antes do resumo não
+            // bloqueiem as sugestões quando ele chegar.
             if passosOferecidos(arquivoID, em: defaults) == nil {
                 guardar(oferecidos, de: arquivoID, em: defaults)
             }
             return guardadas ?? []
         }
 
-        // O resumo não informa prazo nem prioridade (`ProximoPasso` só tem
-        // descrição e responsável). Inventar "data da conversa + 7 dias" fazia
-        // toda conversa antiga nascer com as tarefas vencidas e promovidas a
-        // prioridade alta.
+        // O resumo não informa prazo nem prioridade (`ProximoPasso` só tem descrição e responsável). Inventar "data da conversa
+        // + 7 dias" fazia toda conversa antiga nascer com as tarefas vencidas e promovidas a prioridade alta.
         let sugestoes = novos.map { passo in
             TarefaDaConversa(
                 titulo: passo.descricao,
@@ -62,8 +51,7 @@ enum TarefasDaConversa {
                 status: .naoIniciado,
                 responsavel: TarefaDaConversa.responsavelSaneado(passo.responsavel),
                 prazo: nil,
-                // Extraída da transcrição, não escrita pela pessoa — fica como
-                // sugestão até ela aceitar, editar ou descartar.
+                // Extraída da transcrição, não escrita pela pessoa — fica como sugestão até ela aceitar, editar ou descartar.
                 sugestaoPendente: true
             )
         }

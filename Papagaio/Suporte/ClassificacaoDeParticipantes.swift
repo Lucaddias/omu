@@ -1,10 +1,8 @@
 import Foundation
 import PapagaioCore
 
-/// Classifica participantes do Calendar em Equipe vs Externos com base nos
-/// emails da equipe ativa (só equipe ativa, conforme decisão).
-///
-/// Mantém a ordem original do evento. O próprio email (self) vai para Equipe.
+/// Classifica participantes do Calendar em Equipe vs Externos com base nos emails da equipe ativa (só equipe ativa, conforme
+/// decisão). Mantém a ordem original do evento. O próprio email (self) vai para Equipe.
 enum ClassificacaoDeParticipantes {
     struct Resultado {
         var equipeNomes: String      // "\n" separado
@@ -56,9 +54,8 @@ enum ClassificacaoDeParticipantes {
                     if nomeEfetivo?.isEmpty == true { nomeEfetivo = nil }
                 }
             }
-            // Complementa email faltante via cache inverso (nome->email) se houver
-            // (por enquanto só usa cache email->nome; o inverso exigiria mapa nome->email
-            //  que pode colidir — não fazemos).
+            // Complementa email faltante via cache inverso (nome->email) se houver (por enquanto só usa cache email->nome; o
+            // inverso exigiria mapa nome->email que pode colidir — não fazemos).
 
             let isEquipe: Bool
             if let eNorm = emailNorm {

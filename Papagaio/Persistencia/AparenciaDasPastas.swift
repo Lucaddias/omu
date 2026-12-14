@@ -2,15 +2,8 @@ import AppKit
 import Foundation
 import SwiftUI
 
-/// Cor e imagem de cada pasta da biblioteca.
-///
-/// Guardado por **nome** da pasta, que é o que a identifica no resto do app —
-/// não há um id próprio. Renomear transfere o estado completo para a nova
-/// chave; a lixeira guarda esse mesmo estado para restaurá-lo.
-///
-/// A cor existe por um motivo prático, não estético: quem organiza por cliente
-/// ou por projeto reconhece a pasta pela cor antes de ler o nome, e a grade de
-/// pastas é exatamente o lugar onde se procura sem ler.
+/// Cor e imagem de cada pasta da biblioteca. Guardado por **nome** da pasta, que é o que a identifica no resto do app — não há um id próprio. Renomear transfere o estado completo para a nova chave; a lixeira guarda esse mesmo estado
+/// para restaurá-lo. A cor existe por um motivo prático, não estético: quem organiza por cliente ou por projeto reconhece a pasta pela cor antes de ler o nome, e a grade de pastas é exatamente o lugar onde se procura sem ler.
 enum AparenciaDasPastas {
     private static let prefixoCor = "corDaPasta."
     private static let prefixoCapa = "capaDaPasta."
@@ -19,28 +12,21 @@ enum AparenciaDasPastas {
 
     private static let prefixoCriacao = "pastaCriadaEm."
 
-    /// Marca a data de criação, uma vez só.
-    ///
-    /// Idempotente de propósito: `criarPasta` é chamada toda vez que uma
-    /// conversa é movida, e sem essa guarda a "data de criação" viraria a data
-    /// da última movimentação.
+    /// Marca a data de criação, uma vez só. Idempotente de propósito: `criarPasta` é chamada toda vez que uma conversa é
+    /// movida, e sem essa guarda a "data de criação" viraria a data da última movimentação.
     static func registrarCriacao(de pasta: String) {
         let chave = prefixoCriacao + pasta
         guard UserDefaults.standard.object(forKey: chave) == nil else { return }
         UserDefaults.standard.set(Date(), forKey: chave)
     }
 
-    /// `nil` para pastas criadas antes desta versão — quem chama decide o que
-    /// mostrar no lugar.
+    /// `nil` para pastas criadas antes desta versão — quem chama decide o que mostrar no lugar.
     static func criadaEm(_ pasta: String) -> Date? {
         UserDefaults.standard.object(forKey: prefixoCriacao + pasta) as? Date
     }
 
-    /// Tudo o que define a aparência de uma pasta, num valor só.
-    ///
-    /// Existe para a lixeira: apagar uma pasta precisa poder ser desfeito, e
-    /// desfazer significa devolver cor, imagem, favorito e data de criação —
-    /// não só o nome na lista.
+    /// Tudo o que define a aparência de uma pasta, num valor só. Existe para a lixeira: apagar uma pasta precisa poder ser
+    /// desfeito, e desfazer significa devolver cor, imagem, favorito e data de criação — não só o nome na lista.
     struct Estado: Codable, Equatable {
         var preset: String?
         var corLivre: String?
@@ -90,9 +76,8 @@ enum AparenciaDasPastas {
         restaurar(guardado, para: novo)
     }
 
-    /// Some com tudo o que era só desta pasta: cor, imagem, favorito e a data
-    /// de criação. Chamado quando a pasta é apagada — deixar os restos faria a
-    /// próxima pasta de mesmo nome nascer com a aparência da anterior.
+    /// Some com tudo o que era só desta pasta: cor, imagem, favorito e a data de criação. Chamado quando a pasta é apagada —
+    /// deixar os restos faria a próxima pasta de mesmo nome nascer com a aparência da anterior.
     @MainActor
     static func esquecer(_ pasta: String) {
         removerCapa(de: pasta)
@@ -123,12 +108,8 @@ enum AparenciaDasPastas {
         }
     }
 
-    /// Paleta fechada, e não um seletor livre de cores.
-    ///
-    /// Cor arbitrária num app com identidade forte produz pasta rosa-choque ao
-    /// lado do laranja da marca. Oito tons cobrem qualquer esquema de
-    /// organização — mais que isso ninguém distingue de relance, que é
-    /// justamente o que a cor serve para fazer.
+    /// Paleta fechada, e não um seletor livre de cores. Cor arbitrária num app com identidade forte produz pasta rosa-choque ao lado do laranja da marca.
+    /// Oito tons cobrem qualquer esquema de organização — mais que isso ninguém distingue de relance, que é justamente o que a cor serve para fazer.
     enum Cor: String, CaseIterable, Identifiable {
         case padrao, laranja, ambar, verde, agua, azul, roxo, rosa
 
@@ -163,12 +144,8 @@ enum AparenciaDasPastas {
 
     private static let prefixoCorLivre = "corLivreDaPasta."
 
-    /// A cor que a pasta realmente usa: a escolhida à mão, se houver, senão a
-    /// da paleta.
-    ///
-    /// Todo lugar que pinta algo de uma pasta — o cartão dela, a pastilha na
-    /// conversa, a faixa do cartão de conversa — lê daqui. Ler o `enum` direto
-    /// faria a cor livre valer só na tela onde foi escolhida.
+    /// A cor que a pasta realmente usa: a escolhida à mão, se houver, senão a da paleta. Todo lugar que pinta algo de uma pasta — o cartão dela, a
+    /// pastilha na conversa, a faixa do cartão de conversa — lê daqui. Ler o `enum` direto faria a cor livre valer só na tela onde foi escolhida.
     static func corResolvida(de pasta: String) -> Color {
         if semCor(de: pasta) { return PapagaioTema.superficieSuave }
         return corLivre(de: pasta) ?? cor(de: pasta).cor
@@ -215,13 +192,11 @@ enum AparenciaDasPastas {
 
     // MARK: - Imagem
 
-    /// Mesma estratégia da capa das conversas: bookmark com escopo de
-    /// segurança, porque sob sandbox um caminho solto deixa de abrir assim que
-    /// o app reinicia.
+    /// Mesma estratégia da capa das conversas: bookmark com escopo de segurança, porque sob sandbox um caminho solto deixa de
+    /// abrir assim que o app reinicia.
     @MainActor private static let decodificadas = NSCache<NSString, NSImage>()
 
-    /// Mesma memoização do cartão: resolver bookmark por fileira, a cada
-    /// redesenho da grade, era leitura de disco em série.
+    /// Mesma memoização do cartão: resolver bookmark por fileira, a cada redesenho da grade, era leitura de disco em série.
     @MainActor private static var urlsResolvidas: [String: URL?] = [:]
 
     @MainActor
@@ -269,10 +244,8 @@ enum AparenciaDasPastas {
         decodificadas.removeObject(forKey: pasta as NSString)
     }
 
-    /// Imagem pronta para desenhar, decodificada no máximo uma vez.
-    ///
-    /// Sem o cache, `NSImage(contentsOf:)` rodaria a cada avaliação de body do
-    /// cartão — leitura de disco por pasta, por atualização da grade.
+    /// Imagem pronta para desenhar, decodificada no máximo uma vez. Sem o cache, `NSImage(contentsOf:)` rodaria a cada
+    /// avaliação de body do cartão — leitura de disco por pasta, por atualização da grade.
     @MainActor
     static func imagem(de pasta: String) -> NSImage? {
         let chave = pasta as NSString

@@ -3,14 +3,11 @@ import SwiftUI
 struct MenuDeArquivoAberto: View {
     let bloqueioDeEdicao: Bool
     let bloqueioDeLixeira: Bool
-    /// A conversa ainda está na fila ou sendo transcrita/resumida — mover
-    /// para a lixeira agora também interrompe esse trabalho, e não só
-    /// descarta um resultado pronto. O item de baixo muda de nome para dizer
-    /// isso, em vez de deixar "Mover para Lixeira" fazer o dobro do que diz.
+    /// A conversa ainda está na fila ou sendo transcrita/resumida — mover para a lixeira agora também interrompe esse trabalho, e não só descarta
+    /// um resultado pronto. O item de baixo muda de nome para dizer isso, em vez de deixar "Mover para Lixeira" fazer o dobro do que diz.
     var cancelavel: Bool = false
     let podeDiarizar: Bool
-    /// Conversas sem áudio (Granola, recebidas da equipe) não têm o que
-    /// transcrever de novo.
+    /// Conversas sem áudio (Granola, recebidas da equipe) não têm o que transcrever de novo.
     var podeReprocessar: Bool = true
     let aoDiarizar: @MainActor @Sendable () -> Void
     let aoReprocessar: @MainActor @Sendable () -> Void
@@ -21,21 +18,12 @@ struct MenuDeArquivoAberto: View {
     let aoEditarAparencia: @MainActor @Sendable () -> Void
     let aoMoverParaLixeira: @MainActor @Sendable () -> Void
 
-    /// A ordem é por frequência, com a aparência no fim.
-    ///
-    /// "Cor e imagem" estava no topo por ser a mais nova, não por ser a mais
-    /// usada — e ocupava o primeiro item, que é onde o olho cai e onde deveria
-    /// estar o que se faz todo dia. Ela é decisão de arrumação: escolhe-se uma
-    /// vez e não se volta. Vai para o fim da lista, encostada no separador que
-    /// a distingue da lixeira.
-    ///
-    /// Mesmo desenho do menu da pasta, que já tinha Baixar antes de
-    /// Compartilhar — "guardar comigo" antes de "mandar para alguém".
+    /// A ordem é por frequência, com a aparência no fim. "Cor e imagem" estava no topo por ser a mais nova, não por ser a mais usada — e ocupava o primeiro item, que é onde o olho cai e onde deveria estar o que se faz todo dia. Ela é decisão de arrumação:
+    /// escolhe-se uma vez e não se volta. Vai para o fim da lista, encostada no separador que a distingue da lixeira. Mesmo desenho do menu da pasta, que já tinha Baixar antes de Compartilhar — "guardar comigo" antes de "mandar para alguém".
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Diarização retroativa: arquivos gravados antes da diarização
-            // existir têm palavras sem falante — distinguir é leve (só os
-            // modelos pequenos), reprocessar re-transcreve tudo.
+            // Diarização retroativa: arquivos gravados antes da diarização existir têm palavras sem falante — distinguir é leve
+            // (só os modelos pequenos), reprocessar re-transcreve tudo.
             ItemDoMenuDeArquivo(
                 simbolo: "person.2.wave.2",
                 titulo: "Distinguir falantes".localized,
@@ -53,9 +41,8 @@ struct MenuDeArquivoAberto: View {
             ItemDoMenuDeArquivo(simbolo: "arrow.down.circle", titulo: "Baixar".localized, acao: aoBaixar)
             ItemDoMenuDeArquivo(simbolo: "square.and.arrow.up", titulo: "Compartilhar".localized, acao: aoCompartilhar)
             ItemDoMenuDeArquivo(simbolo: "rectangle.on.rectangle", titulo: "Duplicar".localized, desabilitado: bloqueioDeEdicao, acao: aoDuplicar)
-            // Favoritar e mover para pasta saem daqui: são botões no rodapé do
-            // cartão. Repetir a ação no menu só alonga a lista e faz a pessoa
-            // procurar em dois lugares o mesmo comando.
+            // Favoritar e mover para pasta saem daqui: são botões no rodapé do cartão. Repetir a ação no menu só alonga a lista
+            // e faz a pessoa procurar em dois lugares o mesmo comando.
             ItemDoMenuDeArquivo(simbolo: "paintpalette", titulo: "Cor e imagem".localized, acao: aoEditarAparencia)
 
             SeparadorPapagaio()
@@ -72,9 +59,8 @@ struct MenuDeArquivoAberto: View {
         }
         .frame(width: 220)
         .padding(.vertical, PapagaioTema.Espaco.minimo)
-        // Sem fundo, moldura e sombra próprios: agora isto vive dentro de um
-        // popover, que já traz os três do sistema. Somados, davam duas bordas
-        // e duas sombras — a aparência de um cartão colado em cima de outro.
+        // Sem fundo, moldura e sombra próprios: agora isto vive dentro de um popover, que já traz os três do sistema. Somados,
+        // davam duas bordas e duas sombras — a aparência de um cartão colado em cima de outro.
     }
 }
 

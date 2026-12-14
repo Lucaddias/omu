@@ -2,45 +2,29 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// A janela que hospeda o painel de gravação por cima dos outros apps.
-///
-/// É um `NSPanel`, e não uma `Window` do SwiftUI, por três exigências que só o
-/// AppKit atende:
-///
-/// - **Sobrevive à troca de app.** `.floating` a mantém acima das janelas dos
-///   outros programas, que é o ponto de gravar enquanto se trabalha em outro
-///   lugar. `hidesOnDeactivate = false` impede que ela suma quando o Papagaio
-///   deixa de ser o app da frente.
-/// - **Não rouba o foco ao aparecer.** `.nonactivatingPanel` com
-///   `becomesKeyOnlyIfNeeded` deixa a pessoa continuar digitando no Zoom, no
-///   Notion ou onde estiver; o painel só toma o teclado quando ela clica no
-///   campo de nota.
-/// - **Acompanha em todos os espaços.** `.canJoinAllSpaces` faz a janela seguir
-///   quem troca de Mission Control no meio da conversa.
+/// NSPanel flutuante permanece visível após desativação e acompanha todos os Spaces.
+/// nonactivatingPanel com becomesKeyOnlyIfNeeded mantém o foco no outro app até a pessoa editar uma nota.
 @MainActor
 final class JanelaFlutuanteDeGravacao {
     private var painel: NSPanel?
     private var observadorAparencia: NSObjectProtocol?
 
-    /// A moldura de antes de minimizar, para voltar exatamente ao mesmo
-    /// lugar e tamanho ao restaurar.
+    /// A moldura de antes de minimizar, para voltar exatamente ao mesmo lugar e tamanho ao restaurar.
     private var quadroAntesDeMinimizar: NSRect?
 
     /// Tamanho inicial: o "padrão" da `PainelFlutuanteDeGravacao`, com o campo
     /// de nota visível. Cabe folgado em qualquer Mac, inclusive num Air de 13".
     private static let tamanhoInicial = NSSize(width: 360, height: 190)
 
-    /// Piso e teto do arrasto — valem o tempo todo, inclusive minimizado: é o
-    /// mesmo painel resizável, só que no menor tamanho dele, e continua
-    /// respondendo a arrastar a borda pra aumentar ou diminuir normalmente.
+    /// Piso e teto do arrasto — valem o tempo todo, inclusive minimizado: é o mesmo painel resizável, só que no menor tamanho
+    /// dele, e continua respondendo a arrastar a borda pra aumentar ou diminuir normalmente.
     private static let tamanhoMinimo = NSSize(width: 240, height: 84)
     private static let tamanhoMaximo = NSSize(width: 620, height: 460)
 
     func exibir(gravador: GravadorViewModel, aoAbrirNoApp: @escaping () -> Void) {
         if let painel {
-            // A aparência pode ter mudado em Configurações desde a última
-            // vez que o painel apareceu — sem atualizar aqui, ele ficava
-            // preso na aparência de quando nasceu até o app reiniciar.
+            // A aparência pode ter mudado em Configurações desde a última vez que o painel apareceu — sem atualizar aqui, ele
+            // ficava preso na aparência de quando nasceu até o app reiniciar.
             observarAparenciaSeNecessario()
             atualizarAparencia()
             painel.orderFrontRegardless()
@@ -56,9 +40,8 @@ final class JanelaFlutuanteDeGravacao {
             aoAbrirNoApp: aoAbrirNoApp,
             aoAlternarTamanho: { [weak self] in self?.alternarTamanho() }
         )
-        // `.preferredColorScheme` só vale dentro do próprio `NSHostingView`:
-        // este painel vive fora da hierarquia do `ContentView`, então nunca
-        // herdava a escolha manual de tema — só a aparência real do Mac.
+        // `.preferredColorScheme` só vale dentro do próprio `NSHostingView`: este painel vive fora da hierarquia do
+        // `ContentView`, então nunca herdava a escolha manual de tema — só a aparência real do Mac.
         .preferredColorScheme(aparenciaAtual.esquemaPreferido)
 
         let novo = NSPanel(
@@ -76,35 +59,24 @@ final class JanelaFlutuanteDeGravacao {
         novo.becomesKeyOnlyIfNeeded = true
         novo.isReleasedWhenClosed = false
         novo.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        // Os três botões de tráfego (fechar/minimizar/zoom) não têm função
-        // aqui — pausar/finalizar/cancelar já são os botões do próprio
-        // painel — e no tamanho mínimo (84pt de altura) eles disputavam
-        // espaço com o cronômetro e ficavam sobrepostos, com um aspecto
-        // "quebrado".
+        // Os três botões de tráfego (fechar/minimizar/zoom) não têm função aqui — pausar/finalizar/cancelar já são os botões do próprio painel
+        // — e no tamanho mínimo (84pt de altura) eles disputavam espaço com o cronômetro e ficavam sobrepostos, com um aspecto "quebrado".
         novo.standardWindowButton(.closeButton)?.isHidden = true
         novo.standardWindowButton(.miniaturizeButton)?.isHidden = true
         novo.standardWindowButton(.zoomButton)?.isHidden = true
-        // `minSize`/`maxSize` entram antes de qualquer `setFrame`, e ficam —
-        // sem exceção, nunca mais removidos depois (nem ao minimizar): uma
-        // janela real maior que o próprio teto declarado, ainda que por uma
-        // fração de segundo, deixava o redimensionamento por arrasto
-        // travado dali em diante.
+        // `minSize`/`maxSize` entram antes de qualquer `setFrame`, e ficam — sem exceção, nunca mais removidos depois (nem ao minimizar): uma janela
+        // real maior que o próprio teto declarado, ainda que por uma fração de segundo, deixava o redimensionamento por arrasto travado dali em diante.
         novo.minSize = Self.tamanhoMinimo
         novo.maxSize = Self.tamanhoMaximo
-        // As cores do `PapagaioTema` resolvem contra a `NSAppearance` da
-        // janela, não contra o `colorScheme` do SwiftUI — sem isto, mesmo
-        // com o `.preferredColorScheme` acima, o fundo e os controles do
-        // painel continuavam claros num Mac claro, aparência forçada ou não.
+        // As cores do `PapagaioTema` resolvem contra a `NSAppearance` da janela, não contra o `colorScheme` do SwiftUI — sem isto, mesmo
+        // com o `.preferredColorScheme` acima, o fundo e os controles do painel continuavam claros num Mac claro, aparência forçada ou não.
         novo.appearance = aparenciaAtual.nsAppearance
         novo.contentView = NSHostingView(rootView: conteudo)
 
         let destino = retanguloDeDestino(para: novo)
 
-        // Se sabemos de onde o cartão de gravação está saindo na janela
-        // principal, o painel nasce ali — mas dentro do teto acima, nunca
-        // maior — e encolhe animado até o canto, como o PiP do FaceTime. Sem
-        // essa origem (por exemplo, gravação iniciada com o foco fora da
-        // tela de captura) ele só aparece direto no destino.
+        // Se sabemos de onde o cartão de gravação está saindo na janela principal, o painel nasce ali — mas dentro do teto acima, nunca maior — e encolhe animado até o
+        // canto, como o PiP do FaceTime. Sem essa origem (por exemplo, gravação iniciada com o foco fora da tela de captura) ele só aparece direto no destino.
         if let origem = gravador.origemDoPainelNaTela, origem.width > 40, origem.height > 40 {
             novo.setFrame(dentroDosLimites(origem), display: false)
             novo.orderFrontRegardless()
@@ -121,9 +93,8 @@ final class JanelaFlutuanteDeGravacao {
         painel = novo
     }
 
-    /// Encaixa um retângulo dentro do piso/teto do painel, preservando o
-    /// centro — usado para o cartão de origem, que costuma ser bem maior que
-    /// os 620×460 do teto.
+    /// Encaixa um retângulo dentro do piso/teto do painel, preservando o centro — usado para o cartão de origem, que costuma
+    /// ser bem maior que os 620×460 do teto.
     private func dentroDosLimites(_ retangulo: NSRect) -> NSRect {
         let largura = min(max(retangulo.width, Self.tamanhoMinimo.width), Self.tamanhoMaximo.width)
         let altura = min(max(retangulo.height, Self.tamanhoMinimo.height), Self.tamanhoMaximo.height)
@@ -135,19 +106,15 @@ final class JanelaFlutuanteDeGravacao {
         )
     }
 
-    /// Lida direto do `UserDefaults`, e não via `@AppStorage`: esta classe
-    /// não é uma `View`, e o painel pode ser mostrado sem que nenhuma tela
-    /// SwiftUI esteja de olho nesse valor no momento.
+    /// Lida direto do `UserDefaults`, e não via `@AppStorage`: esta classe não é uma `View`, e o painel pode ser mostrado sem
+    /// que nenhuma tela SwiftUI esteja de olho nesse valor no momento.
     private var aparenciaAtual: AparenciaDoApp {
         let bruta = UserDefaults.standard.string(forKey: "aparenciaDoApp") ?? AparenciaDoApp.sistema.rawValue
         return AparenciaDoApp(rawValue: bruta) ?? .sistema
     }
 
-    /// Atualiza o painel ao vivo quando o tema muda em Configurações.
-    /// Só `window.appearance = nil` reconsulta `NSApp.effectiveAppearance`
-    /// num NSPanel nonactivating; `displayIfNeeded` evita esperar virar key.
-    /// Não recria o `NSHostingView` de propósito: recriar perderia o foco do
-    /// campo de nota no meio da gravação.
+    /// Atualiza o painel ao vivo quando o tema muda em Configurações. Só `window.appearance = nil` reconsulta `NSApp.effectiveAppearance` num NSPanel nonactivating;
+    /// `displayIfNeeded` evita esperar virar key. Não recria o `NSHostingView` de propósito: recriar perderia o foco do campo de nota no meio da gravação.
     private func atualizarAparencia() {
         guard let painel else { return }
         painel.appearance = aparenciaAtual.nsAppearance
@@ -166,10 +133,8 @@ final class JanelaFlutuanteDeGravacao {
         }
     }
 
-    /// Some com o painel. Quando `origem` aponta para um lugar válido da tela
-    /// (o cartão de gravação voltou a aparecer na janela principal), ele
-    /// encolhe animado de volta para lá antes de fechar — o mesmo gesto de
-    /// "nascer" em `exibir(gravador:aoAbrirNoApp:)`, só que ao contrário.
+    /// Some com o painel. Quando `origem` aponta para um lugar válido da tela (o cartão de gravação voltou a aparecer na janela principal), ele
+    /// encolhe animado de volta para lá antes de fechar — o mesmo gesto de "nascer" em `exibir(gravador:aoAbrirNoApp:)`, só que ao contrário.
     func esconder(origem: CGRect? = nil) {
         guard let painel else { return }
         self.painel = nil
@@ -194,11 +159,8 @@ final class JanelaFlutuanteDeGravacao {
 
     // MARK: - Minimizar / restaurar
 
-    /// Alterna entre o tamanho mínimo (barra de transporte) e o tamanho de
-    /// antes — sempre o mesmo painel, sempre redimensionável por arrasto nos
-    /// 240×84 a 620×460 de sempre. Chamado só pelo botão do próprio painel:
-    /// tentar detectar isso sozinho por arrasto (borda da tela) já atrapalhou
-    /// o arrasto normal e outras animações antes.
+    /// Alterna entre o tamanho mínimo (barra de transporte) e o tamanho de antes — sempre o mesmo painel, sempre redimensionável por arrasto nos 240×84 a 620×460 de
+    /// sempre. Chamado só pelo botão do próprio painel: tentar detectar isso sozinho por arrasto (borda da tela) já atrapalhou o arrasto normal e outras animações antes.
     private func alternarTamanho() {
         guard let painel else { return }
         let atual = painel.frame
@@ -227,15 +189,8 @@ final class JanelaFlutuanteDeGravacao {
         }
     }
 
-    /// Canto inferior direito da tela onde está o cursor, com folga.
-    ///
-    /// Escolhido por eliminação: o topo tem a barra de menus e o notch, a
-    /// esquerda costuma ter o Dock em telas pequenas, e o centro é onde a
-    /// pessoa está trabalhando. Também é onde o macOS já coloca avisos, então a
-    /// pessoa olha para lá naturalmente.
-    ///
-    /// A tela é a do cursor, e não a principal: em setup de dois monitores, a
-    /// janela precisa nascer onde a pessoa está olhando.
+    /// Canto inferior direito da tela onde está o cursor, com folga. Escolhido por eliminação: o topo tem a barra de menus e o notch, a esquerda costuma ter o Dock em telas pequenas, e o centro é onde a pessoa está
+    /// trabalhando. Também é onde o macOS já coloca avisos, então a pessoa olha para lá naturalmente. A tela é a do cursor, e não a principal: em setup de dois monitores, a janela precisa nascer onde a pessoa está olhando.
     private func retanguloDeDestino(para painel: NSPanel) -> NSRect {
         let tela = NSScreen.screens.first {
             NSMouseInRect(NSEvent.mouseLocation, $0.frame, false)

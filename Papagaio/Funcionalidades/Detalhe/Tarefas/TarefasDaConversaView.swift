@@ -2,9 +2,8 @@ import SwiftUI
 
 struct TarefasDaConversaView: View {
     let tarefas: [TarefaDaConversa]
-    /// Sugestões da IA ainda não revisadas — não fazem parte de `tarefas`
-    /// (que já vem só com as aceitas) e ganham uma seção própria acima do
-    /// quadro, ver `secaoDeSugestoes`.
+    /// Sugestões da IA ainda não revisadas — não fazem parte de `tarefas` (que já vem só com as aceitas) e ganham uma seção
+    /// própria acima do quadro, ver `secaoDeSugestoes`.
     let sugestoes: [TarefaDaConversa]
     @Binding var filtro: FiltroDeTarefas
     let aoAdicionar: () -> Void
@@ -21,9 +20,8 @@ struct TarefasDaConversaView: View {
     @AppStorage("ocultarSecaoConcluidas") private var ocultarSecaoConcluidas = false
     @AppStorage("ocultarSecaoAtrasada") private var ocultarSecaoAtrasada = false
     @State private var tarefasOcultas: Set<String> = TarefasOcultasStore.carregar()
-    /// Sem isto ligado, uma tarefa oculta some do quadro por completo — não
-    /// dava pra saber que existia, nem pra desmarcá-la de volta. Mesmo par
-    /// do Painel de Tarefas geral (ver `TarefasView`).
+    /// Sem isto ligado, uma tarefa oculta some do quadro por completo — não dava pra saber que existia, nem pra desmarcá-la de
+    /// volta. Mesmo par do Painel de Tarefas geral (ver `TarefasView`).
     @AppStorage("mostrarTarefasOcultasDaConversa") private var mostrarTarefasOcultas = false
 
     private var tarefasFiltradas: [TarefaDaConversa] {
@@ -63,17 +61,13 @@ struct TarefasDaConversaView: View {
         tarefasVisiveis.filter { $0.status == .concluida }
     }
 
-    /// Recorte, não status: reúne "Não iniciado" e "Em andamento" com prazo
-    /// vencido, tirando as duas de onde estariam normalmente — mesma
-    /// lógica de `TarefasView.tarefasAtrasadas`.
+    /// Recorte, não status: reúne "Não iniciado" e "Em andamento" com prazo vencido, tirando as duas de onde estariam
+    /// normalmente — mesma lógica de `TarefasView.tarefasAtrasadas`.
     private var atrasadas: [TarefaDaConversa] {
         tarefasVisiveis.filter { $0.status != .concluida && atrasada($0) }
     }
 
-    /// Dia contra dia, não hora contra hora — mesmo critério de
-    /// `CartaoDeTarefaGeral.atrasada`. Já reconhecida (a pessoa arrastou
-    /// pra uma coluna de status manualmente) nunca conta como atrasada,
-    /// mesmo com o prazo ainda vencido — ver `TarefaDaConversa.atrasoReconhecido`.
+    /// Compare dias para coincidir com os selos dos cartões. Exclua tarefas com atraso reconhecido ao movê-las.
     private func atrasada(_ tarefa: TarefaDaConversa) -> Bool {
         guard let prazo = tarefa.prazo, tarefa.status != .concluida, !tarefa.atrasoFoiReconhecido else { return false }
         return Calendar.current.startOfDay(for: prazo) < Calendar.current.startOfDay(for: Date())
@@ -131,9 +125,8 @@ struct TarefasDaConversaView: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                // O conteúdo das tags tem largura intrínseca. Sem limitar o
-                // viewport, ele tomava o espaço do botão de criar e a última
-                // tag acabava cortada, em vez de poder ser rolada.
+                // O conteúdo das tags tem largura intrínseca. Sem limitar o viewport, ele tomava o espaço do botão de criar e a
+                // última tag acabava cortada, em vez de poder ser rolada.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .layoutPriority(0)
 
@@ -155,9 +148,8 @@ struct TarefasDaConversaView: View {
 
                 Button(action: aoAdicionar) {
                     Image(systemName: "plus")
-                        // Altura.destaque (44) é a medida do sistema para ação
-                        // principal/alvo mínimo — o 48 de antes vivia fora da
-                        // escala que o próprio botão deveria exemplificar.
+                        // Altura.destaque (44) é a medida do sistema para ação principal/alvo mínimo — o 48 de antes vivia fora
+                        // da escala que o próprio botão deveria exemplificar.
                         .font(.title2.weight(.medium))
                         .foregroundStyle(PapagaioTema.textoSobrePrimario)
                         .frame(width: PapagaioTema.Altura.destaque, height: PapagaioTema.Altura.destaque)
@@ -255,10 +247,8 @@ struct TarefasDaConversaView: View {
         )
     }
 
-    /// Destino "Não iniciado", igual à coluna "Atrasada" do Painel de
-    /// Tarefas geral: se o prazo continuar vencido, o recorte pega a tarefa
-    /// de volta pra cá no próximo recálculo; senão ela só vira "Não
-    /// iniciado" mesmo.
+    /// Destino "Não iniciado", igual à coluna "Atrasada" do Painel de Tarefas geral: se o prazo continuar vencido, o recorte
+    /// pega a tarefa de volta pra cá no próximo recálculo; senão ela só vira "Não iniciado" mesmo.
     private func secaoAtrasada(tarefas: [TarefaDaConversa]) -> some View {
         SecaoDeTarefas(
             titulo: "Atrasada".localized,

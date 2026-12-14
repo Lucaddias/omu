@@ -2,9 +2,8 @@ import Foundation
 import PapagaioCore
 
 enum PreferenciasVisuaisDoArquivo {
-    /// `UserDefaults` não publica mudanças para as views que já estão na tela.
-    /// Este aviso mantém cartão, ficha e detalhe sincronizados assim que a
-    /// entrevista é salva — sem depender de abrir o editor novamente.
+    /// `UserDefaults` não publica mudanças para as views que já estão na tela. Este aviso mantém cartão, ficha e detalhe
+    /// sincronizados assim que a entrevista é salva — sem depender de abrir o editor novamente.
     static let metadadosDidChange = Notification.Name("PreferenciasVisuaisDoArquivo.metadadosDidChange")
     private static let prefixoFavorito = "arquivoFavorito."
     private static let prefixoPasta = "arquivoPasta."
@@ -12,9 +11,8 @@ enum PreferenciasVisuaisDoArquivo {
     private static let prefixoMetadados = "arquivoMetadados."
     private static let prefixoNomesDeVoz = "arquivoNomesDeVoz."
 
-    /// Avisa a aba de Transcrição para reler os nomes das vozes — mesmo
-    /// motivo de `metadadosDidChange`: `UserDefaults` não empurra a mudança
-    /// sozinho para quem já está na tela.
+    /// Avisa a aba de Transcrição para reler os nomes das vozes — mesmo motivo de `metadadosDidChange`: `UserDefaults` não
+    /// empurra a mudança sozinho para quem já está na tela.
     static let nomesDeVozDidChange = Notification.Name("PreferenciasVisuaisDoArquivo.nomesDeVozDidChange")
 
     static func favorito(_ id: ArquivoID) -> Bool {
@@ -56,14 +54,8 @@ enum PreferenciasVisuaisDoArquivo {
         AparenciaDasPastas.registrarCriacao(de: nome)
     }
 
-    /// Tira a pasta da lista e o rótulo de quem o carregava, guardando o
-    /// retrato na lixeira de pastas.
-    ///
-    /// Esta função cuida só do rótulo. Quem apaga uma pasta pela interface
-    /// passa por `PastasDaBiblioteca.apagar`, que **antes** move as conversas
-    /// dela para a lixeira — é isso que a confirmação da tela anuncia. Limpar
-    /// o rótulo evita conversas apontando para uma pasta que não existe mais,
-    /// invisíveis em "Pastas" e marcadas com um nome fantasma no cartão.
+    /// Tira a pasta da lista e o rótulo de quem o carregava, guardando o retrato na lixeira de pastas. Esta função cuida só do rótulo. Quem apaga uma pasta pela interface passa por `PastasDaBiblioteca.apagar`, que **antes** move as
+    /// conversas dela para a lixeira — é isso que a confirmação da tela anuncia. Limpar o rótulo evita conversas apontando para uma pasta que não existe mais, invisíveis em "Pastas" e marcadas com um nome fantasma no cartão.
     @MainActor
     static func apagarPasta(_ pasta: String) {
         let padroes = UserDefaults.standard
@@ -94,11 +86,8 @@ enum PreferenciasVisuaisDoArquivo {
         AparenciaDasPastas.esquecer(pasta)
     }
 
-    /// Renomeia a pasta e leva junto tudo o que aponta para o nome antigo.
-    ///
-    /// O nome **é** a identidade da pasta aqui — não há id. Trocar só a entrada
-    /// da lista deixaria as conversas rotuladas com o nome velho, órfãs de uma
-    /// pasta que não existe mais, e a aparência presa ao nome anterior.
+    /// Renomeia a pasta e leva junto tudo o que aponta para o nome antigo. O nome **é** a identidade da pasta aqui — não há id. Trocar só a entrada
+    /// da lista deixaria as conversas rotuladas com o nome velho, órfãs de uma pasta que não existe mais, e a aparência presa ao nome anterior.
     @MainActor
     static func renomearPasta(_ antigo: String, para novo: String) {
         let limpo = novo.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -140,16 +129,8 @@ enum PreferenciasVisuaisDoArquivo {
         NotificationCenter.default.post(name: metadadosDidChange, object: id.rawValue)
     }
 
-    /// Nomes escolhidos para as vozes da diarização deste arquivo, chaveados
-    /// pelo rótulo acústico bruto ("S1", "S2"...) que vem do diarizador — não
-    /// por "Voz 1", que é só como ele aparece quando ninguém ainda deu nome.
-    ///
-    /// Fica em `UserDefaults`, e não em `Trecho.palavras[].falanteAcustico`
-    /// (SwiftData): o rótulo acústico é um dado de domínio, comparado
-    /// internamente para saber "quem é quem" dentro da gravação — sobrescrever
-    /// com o nome digitado mudaria esse contrato e reescreveria todos os
-    /// trechos do arquivo a cada renomeação. Isto aqui é só a etiqueta de
-    /// exibição, no mesmo espírito de `favorito`/`pasta`/`metadados`.
+    /// Nomes escolhidos para as vozes da diarização deste arquivo, chaveados pelo rótulo acústico bruto ("S1", "S2"...) que vem do diarizador — não por "Voz 1", que é só como ele aparece quando ninguém ainda deu nome. Fica em `UserDefaults`, e não em `Trecho.palavras[].falanteAcustico` (SwiftData): o rótulo
+    /// acústico é um dado de domínio, comparado internamente para saber "quem é quem" dentro da gravação — sobrescrever com o nome digitado mudaria esse contrato e reescreveria todos os trechos do arquivo a cada renomeação. Isto aqui é só a etiqueta de exibição, no mesmo espírito de `favorito`/`pasta`/`metadados`.
     static func nomesDeVoz(_ id: ArquivoID) -> [String: String] {
         guard let dados = UserDefaults.standard.data(forKey: prefixoNomesDeVoz + id.rawValue.uuidString),
               let mapa = try? JSONDecoder().decode([String: String].self, from: dados)
@@ -193,8 +174,7 @@ enum PreferenciasVisuaisDoArquivo {
         }
     }
 
-    /// Esquece tudo que pertence a um arquivo só: favorito, pasta, capa,
-    /// metadados e nomes das vozes.
+    /// Esquece tudo que pertence a um arquivo só: favorito, pasta, capa, metadados e nomes das vozes.
     @MainActor
     static func remover(_ id: ArquivoID, em defaults: UserDefaults = .standard) {
         let sufixo = id.rawValue.uuidString

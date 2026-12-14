@@ -1,10 +1,7 @@
 import Foundation
 
-/// Formatação de posições e durações de áudio.
-///
-/// Existia copiada **catorze vezes** em seis arquivos, e não igual: metade
-/// usava `%d:%02d`, metade `%02d:%02d`, e só uma tratava valores não finitos —
-/// o que aparecia como inconsistência real na tela, não só como duplicação.
+/// Formatação de posições e durações de áudio. Existia copiada **catorze vezes** em seis arquivos, e não igual: metade usava `%d:%02d`,
+/// metade `%02d:%02d`, e só uma tratava valores não finitos — o que aparecia como inconsistência real na tela, não só como duplicação.
 extension TimeInterval {
     /// `3:07` — posições e durações no meio do texto.
     var comoRelogio: String {
@@ -12,8 +9,7 @@ extension TimeInterval {
         return "\(total / 60):\(Self.doisDigitos(total % 60))"
     }
 
-    /// `03:07` — cronômetro da gravação, onde a largura fixa evita o número
-    /// "pular" a cada dígito que entra.
+    /// `03:07` — cronômetro da gravação, onde a largura fixa evita o número "pular" a cada dígito que entra.
     var comoCronometro: String {
         let total = Self.segundosValidos(self)
         return "\(Self.doisDigitos(total / 60)):\(Self.doisDigitos(total % 60))"
@@ -27,12 +23,8 @@ extension TimeInterval {
         return minutos > 0 ? "\(minutos) min \(segundos) s" : "\(segundos) s"
     }
 
-    /// `1 h 5 min`, `45 min 30 s`, `12 segundos` — duração de um arquivo, onde
-    /// o formato de relógio não ajuda a estimar tamanho.
-    ///
-    /// Também existia em duas versões que discordavam: uma devolvia `"30 s"`
-    /// para meio minuto, a outra `"30 segundos"`, e uma nunca mostrava os
-    /// segundos junto dos minutos.
+    /// `1 h 5 min`, `45 min 30 s`, `12 segundos` — duração de um arquivo, onde o formato de relógio não ajuda a estimar tamanho. Também existia em duas
+    /// versões que discordavam: uma devolvia `"30 s"` para meio minuto, a outra `"30 segundos"`, e uma nunca mostrava os segundos junto dos minutos.
     var comoDuracaoPorExtenso: String {
         let total = Self.segundosValidos(self)
         let horas = total / 3600

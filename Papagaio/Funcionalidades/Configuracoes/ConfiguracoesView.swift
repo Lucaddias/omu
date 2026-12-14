@@ -1,8 +1,7 @@
 import PapagaioCore
 import SwiftUI
 
-/// Preferências que mudam a aparência do app e o gatilho do pipeline local,
-/// sem criar um caminho de processamento paralelo.
+/// Preferências que mudam a aparência do app e o gatilho do pipeline local, sem criar um caminho de processamento paralelo.
 struct ConfiguracoesView: View {
     @Binding var processamentoAutomatico: Bool
     @Binding var exibirFichaAutomaticamente: Bool
@@ -55,10 +54,8 @@ struct ConfiguracoesView: View {
         .background(PapagaioTema.fundo)
     }
 
-    /// O cabeçalho da tela, no mesmo molde do cartão de "Biblioteca de
-    /// Conversas" e do de "Lixeira": título e um botão "i" com a explicação
-    /// — em vez do subtítulo fixo, texto que se lê uma vez e depois só
-    /// ocupa espaço — dentro de um cartão com borda e sombra.
+    /// O cabeçalho da tela, no mesmo molde do cartão de "Biblioteca de Conversas" e do de "Lixeira": título e um botão "i" com a explicação
+    /// — em vez do subtítulo fixo, texto que se lê uma vez e depois só ocupa espaço — dentro de um cartão com borda e sombra.
     private var cabecalhoDeConfiguracoes: some View {
         HStack(alignment: .center, spacing: PapagaioTema.Espaco.medio) {
             Text("Configurações".localized)
@@ -68,10 +65,8 @@ struct ConfiguracoesView: View {
                 .minimumScaleFactor(0.6)
                 .layoutPriority(1)
 
-            // Nudge de +3pt: mesmo ajuste de
-            // `BibliotecaHomeView.cabecalhoDaBiblioteca` — o círculo do "i"
-            // ficava acima do centro óptico da letra bold de 30pt mesmo com
-            // `alignment: .center`.
+            // Nudge de +3pt: mesmo ajuste de `BibliotecaHomeView.cabecalhoDaBiblioteca` — o círculo do "i" ficava acima do
+            // centro óptico da letra bold de 30pt mesmo com `alignment: .center`.
             BotaoDeAjudaPapagaio(
                 texto: "Aparência do app, os cartões da biblioteca e quando as transcrições começam.".localized,
                 ajuda: "Sobre Configurações".localized,
@@ -102,9 +97,8 @@ struct ConfiguracoesView: View {
 
             SeparadorPapagaio()
 
-            // Amostras em vez de um menu: a escolha é visual, então mostrar as
-            // três superfícies lado a lado responde à pergunta sem obrigar a
-            // aplicar e desfazer para comparar.
+            // Amostras em vez de um menu: a escolha é visual, então mostrar as três superfícies lado a lado responde à pergunta
+            // sem obrigar a aplicar e desfazer para comparar.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
                     opcoesDeAparencia
@@ -121,10 +115,8 @@ struct ConfiguracoesView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(PapagaioTema.Espaco.secao)
-        // Largura cheia: os 760pt fixos deixavam metade da janela vazia à
-        // direita e faziam cada seção terminar num ponto diferente do painel
-        // de baixo. O limite de leitura já vem do `larguraDeConteudoPapagaio`
-        // da página.
+        // Largura cheia: os 760pt fixos deixavam metade da janela vazia à direita e faziam cada seção terminar num ponto
+        // diferente do painel de baixo. O limite de leitura já vem do `larguraDeConteudoPapagaio` da página.
         .frame(maxWidth: .infinity, alignment: .leading)
         .cartaoPapagaio()
     }
@@ -142,8 +134,7 @@ struct ConfiguracoesView: View {
         }
     }
 
-    /// Ligar pede o acesso ao macOS na hora, com a explicação ao lado; se a
-    /// pessoa negar, a chave volta a ficar desligada.
+    /// Ligar pede o acesso ao macOS na hora, com a explicação ao lado; se a pessoa negar, a chave volta a ficar desligada.
     private var nomesDeContatosECalendario: Binding<Bool> {
         Binding(
             get: { usaContatosECalendario },
@@ -255,10 +246,8 @@ struct ConfiguracoesView: View {
             .tint(PapagaioTema.preenchimentoPrimario)
         }
         .padding(PapagaioTema.Espaco.secao)
-        // Largura cheia: os 760pt fixos deixavam metade da janela vazia à
-        // direita e faziam cada seção terminar num ponto diferente do painel
-        // de baixo. O limite de leitura já vem do `larguraDeConteudoPapagaio`
-        // da página.
+        // Largura cheia: os 760pt fixos deixavam metade da janela vazia à direita e faziam cada seção terminar num ponto
+        // diferente do painel de baixo. O limite de leitura já vem do `larguraDeConteudoPapagaio` da página.
         .frame(maxWidth: .infinity, alignment: .leading)
         .cartaoPapagaio()
     }
@@ -677,13 +666,8 @@ private struct AmostraDeAparencia: View {
                         lineWidth: selecionada ? 2 : 1
                     )
             }
-            // A forma vai **dentro** do rótulo, e não no botão.
-            //
-            // Fora, ela descreve o botão para quem o contém — o botão continua
-            // decidindo o próprio alvo pelo desenho do rótulo, que aqui é a
-            // miniatura e o texto. Na opção não selecionada, cujo fundo é
-            // transparente, sobrava só isso de clicável e o resto do cartão era
-            // buraco. Dentro, ela é o alvo.
+            // A forma vai **dentro** do rótulo, e não no botão. Fora, ela descreve o botão para quem o contém — o botão continua decidindo o próprio alvo pelo desenho do rótulo, que
+            // aqui é a miniatura e o texto. Na opção não selecionada, cujo fundo é transparente, sobrava só isso de clicável e o resto do cartão era buraco. Dentro, ela é o alvo.
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -693,9 +677,8 @@ private struct AmostraDeAparencia: View {
         .accessibilityAddTraits(selecionada ? [.isSelected] : [])
     }
 
-    /// Miniatura desenhada com cores fixas — ela precisa mostrar como o tema
-    /// **ficaria**, então não pode usar os tokens dinâmicos: eles responderiam à
-    /// aparência atual e deixariam as três amostras idênticas.
+    /// Miniatura desenhada com cores fixas — ela precisa mostrar como o tema **ficaria**, então não pode usar os tokens
+    /// dinâmicos: eles responderiam à aparência atual e deixariam as três amostras idênticas.
     private var miniatura: some View {
         let escuro = opcao == .escuro
         let claroFundo = Color(red: 0.980, green: 0.976, blue: 0.969)

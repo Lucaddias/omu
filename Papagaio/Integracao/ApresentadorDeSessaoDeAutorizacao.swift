@@ -2,14 +2,8 @@ import AppKit
 import os
 import PapagaioCore
 
-/// `ApresentadorDeAutorizacaoOAuth` do app: abre a autorização no navegador
-/// padrão do sistema (`NSWorkspace`) e devolve o código de autorização —
-/// validando o `state` da própria URL que abriu (defesa contra o callback
-/// chegar fora de ordem ou de outra sessão).
-///
-/// O retorno `papagaio://` é entregue pelo `GerenciadorDeCallbackDeAutorizacao`
-/// via `onOpenURL` do app (scheme declarado no Info.plist). Um tempo limite de
-/// 5 minutos encerra qualquer espera que sobrar.
+/// `ApresentadorDeAutorizacaoOAuth` do app: abre a autorização no navegador padrão do sistema (`NSWorkspace`) e devolve o código de autorização — validando o `state` da própria URL que abriu (defesa contra o callback chegar fora de
+/// ordem ou de outra sessão). O retorno `papagaio://` é entregue pelo `GerenciadorDeCallbackDeAutorizacao` via `onOpenURL` do app (scheme declarado no Info.plist). Um tempo limite de 5 minutos encerra qualquer espera que sobrar.
 struct ApresentadorDeSessaoDeAutorizacao: ApresentadorDeAutorizacaoOAuth {
     private let registro = Logger(subsystem: "Papagaio", category: "Granola")
 
@@ -37,9 +31,8 @@ struct ApresentadorDeSessaoDeAutorizacao: ApresentadorDeAutorizacaoOAuth {
                     return
                 }
 
-                // Garantia contra espera eterna: encerra a autorização depois de
-                // 5 minutos, não importa o caminho (navegador perdido, aba
-                // fechada sem voltar ao app etc.).
+                // Garantia contra espera eterna: encerra a autorização depois de 5 minutos, não importa o caminho (navegador
+                // perdido, aba fechada sem voltar ao app etc.).
                 Task {
                     try? await Task.sleep(for: .seconds(300))
                     GerenciadorDeCallbackDeAutorizacao.compartilhado.resolver(

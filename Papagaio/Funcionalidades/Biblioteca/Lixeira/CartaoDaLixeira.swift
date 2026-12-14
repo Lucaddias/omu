@@ -86,12 +86,8 @@ struct CartaoDaLixeira: View {
             }
 
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-                // Sem `.lineLimit`: título e resumo vêm de conteúdo real da
-                // conversa, sem tamanho garantido — cortar com "..." escondia
-                // parte do que a pessoa está prestes a apagar de vez. O
-                // cartão não tem `maxHeight` (só `minHeight` mais abaixo), e
-                // o `.fixedSize` já força a altura a acompanhar o texto por
-                // inteiro, então deixar crescer não corta nada.
+                // Sem `.lineLimit`: título e resumo vêm de conteúdo real da conversa, sem tamanho garantido — cortar com "..." escondia parte do que a pessoa está prestes a apagar de vez.
+                // O cartão não tem `maxHeight` (só `minHeight` mais abaixo), e o `.fixedSize` já força a altura a acompanhar o texto por inteiro, então deixar crescer não corta nada.
                 Text(titulo)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(PapagaioTema.textoSecundario.opacity(0.68))
@@ -110,12 +106,8 @@ struct CartaoDaLixeira: View {
             SeparadorPapagaio()
 
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                // Exatamente a mesma data e duração do cartão da biblioteca —
-                // `DataDigitada.textoComHora` e `comoDuracaoPorExtenso`, e não
-                // um formato próprio da lixeira. A conversa aqui é a mesma
-                // que já apareceu lá; mostrar as datas de outro jeito faria
-                // parecer um dado diferente, quando é o mesmo dado, só
-                // noutro lugar.
+                // Exatamente a mesma data e duração do cartão da biblioteca — `DataDigitada.textoComHora` e `comoDuracaoPorExtenso`, e não um formato próprio da lixeira. A
+                // conversa aqui é a mesma que já apareceu lá; mostrar as datas de outro jeito faria parecer um dado diferente, quando é o mesmo dado, só noutro lugar.
                 HStack(spacing: PapagaioTema.Espaco.largo) {
                     Label(DataDigitada.textoComHora(de: arquivo.criadoEm), systemImage: "calendar")
                     Label(arquivo.duracao.comoDuracaoPorExtenso, systemImage: "clock")
@@ -131,13 +123,8 @@ struct CartaoDaLixeira: View {
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(PapagaioTema.textoSecundario.opacity(0.62))
 
-                // O que aconteceu com o arquivo depois de gravado: se foi
-                // importado, quando — e quando foi para a lixeira. As duas
-                // são datas reais e independentes uma da outra: importar e
-                // apagar não precisam ter acontecido no mesmo dia, alguém
-                // pode ter importado um arquivo e só semanas depois decidido
-                // apagá-lo. Cada uma mostra a data que de fato lhe pertence,
-                // não uma suposição de que elas coincidem.
+                // O que aconteceu com o arquivo depois de gravado: se foi importado, quando — e quando foi para a lixeira. As duas são datas reais e independentes uma da outra: importar e apagar não precisam ter
+                // acontecido no mesmo dia, alguém pode ter importado um arquivo e só semanas depois decidido apagá-lo. Cada uma mostra a data que de fato lhe pertence, não uma suposição de que elas coincidem.
                 if arquivo.importadoEm != nil || arquivo.apagadoEm != nil {
                     HStack(spacing: PapagaioTema.Espaco.medio) {
                         if let importadoEm = arquivo.importadoEm {

@@ -23,11 +23,8 @@ struct FichaDaEntrevista {
     var duracao = ""
 }
 
-/// Coordenador da interface inicial.
-///
-/// Mantém a identidade dos view models e as integrações de sistema (navegação,
-/// importação e Sign in with Apple). A composição visual vive em componentes
-/// menores para que o redesign não altere o ciclo de vida do áudio.
+/// Coordenador da interface inicial. Mantém a identidade dos view models e as integrações de sistema (navegação, importação e Sign
+/// in with Apple). A composição visual vive em componentes menores para que o redesign não altere o ciclo de vida do áudio.
 struct ContentView: View {
     /// A gravação é criada no `App` e passada para cá: o item da barra de menus
     /// precisa observar exatamente o mesmo objeto que a janela.
@@ -45,8 +42,7 @@ struct ContentView: View {
     @State private var biblioteca: Biblioteca?
     @State private var tarefaDeSelecaoDeEspaco: Task<Void, Never>?
     @State private var modelos: ModelosViewModel?
-    /// A conexão com o Granola. Nasce junto com a biblioteca (`abrir`), que é
-    /// quem também entrega o destino das importações.
+    /// A conexão com o Granola. Nasce junto com a biblioteca (`abrir`), que é quem também entrega o destino das importações.
     @State private var granola: GranolaViewModel?
     /// A conexão com o Google Calendar.
     @State private var googleCalendar: GoogleCalendarViewModel?
@@ -61,23 +57,16 @@ struct ContentView: View {
     @State private var mostrandoImportador = false
     @State private var arquivoParaConfigurar: Arquivo?
     @State private var arquivosAguardandoFicha: Set<ArquivoID> = []
-    /// Caixa de referência para a pendente em gravação: o handler
-    /// `modelo.aoProduzirAudio` é instalado uma vez e sobrevive a
-    /// reconstruções da View. Um `@State` puro seria capturado com valor
-    /// obsoleto; a caixa mantém a referência viva.
+    /// O handler instalado uma vez lê a pendência atual por referência após reconstruções da view.
     @StateObject private var pendenteEmGravacao = CaixaPendente()
-    /// O formulário da ficha num valor só: abrir, salvar e resetar viram uma
-    /// operação cada, no lugar de dez estados soltos que precisavam andar em
-    /// sincronia na mão.
+    /// Um único valor mantém os campos da ficha em sincronia ao abrir, salvar ou limpar.
     @State private var ficha = FichaDaEntrevista()
     @State private var consulta = ""
     @State private var legendaDaBarra: LegendaDaBarra?
     @State private var confirmandoCancelamentoDaGravacao = false
     /// Espaço ocupado pelo player na tela atual, anunciado por quem o desenha.
     @State private var alturaDoPlayer: CGFloat = 0
-    /// Criado somente quando uma ação de equipe realmente pede CloudKit.
-    /// Construir `CKContainer` junto com a view derruba o host unsigned dos
-    /// testes antes mesmo de a primeira asserção executar.
+    /// Adie a criação do CKContainer até a primeira ação de equipe para preservar o host de testes sem assinatura.
     private var servicoDeEquipesCloudKit: ServicoDeEquipesCloudKit {
         ServicoDeEquipesCloudKit()
     }
@@ -148,21 +137,10 @@ struct ContentView: View {
                 conteudoDaTela
             }
             .background(PapagaioTema.fundo.ignoresSafeArea())
-            // A seleção de texto **não** fica na raiz.
-            //
-            // `.textSelection(.enabled)` aqui vale para toda a árvore, e no
-            // macOS cada `Text` selecionável monta a máquina de seleção do
-            // AppKit. Numa grade de vinte cartões — cada um com título,
-            // descrição, datas e nomes — e numa transcrição de milhares de
-            // palavras, isso é o suficiente para a janela parar de responder.
-            //
-            // Ela vive onde a leitura acontece: no conteúdo da conversa, em
-            // `ArquivoDetalheView`. Cartão da biblioteca não é texto para
-            // copiar, é alvo de clique.
+            // Habilite seleção de texto apenas no conteúdo da conversa. No macOS, o AppKit cria mecanismos de seleção por Text e pode travar a janela em árvores grandes.
         .toolbarBackground(.hidden, for: .windowToolbar)
             .overlay(alignment: .top) {
-                // Sem padding: a legenda se ancora na base do próprio ícone,
-                // então a folga vive dentro de LegendaGlobalDaBarra.
+                // Sem padding: a legenda se ancora na base do próprio ícone, então a folga vive dentro de LegendaGlobalDaBarra.
                 LegendaGlobalDaBarra(texto: legendaDaBarra)
             }
             .navigationDestination(for: UUID.self) { id in
@@ -178,22 +156,8 @@ struct ContentView: View {
                 .accessibilityHidden(true)
         }
 #endif
-        // Piso de conforto, não de correção: quem garante que nada transborda é
-        // a própria barra superior, que colapsa em estágios. Este mínimo só
-        // evita abrir a janela num tamanho em que a grade de cartões fica com
-        // uma coluna só. Note que `windowResizability(.contentMinSize)` não
-        // propaga isto de forma confiável através do `NavigationStack` — por
-        // isso nenhum layout depende deste número.
-        // O selo fica **fora** do `NavigationStack`: dentro dele, abrir uma
-        // conversa substituía a raiz e levava o selo junto — justamente quando
-        // ele mais importa, que é longe da tela de captura.
-        // Dentro de uma conversa o selo vai para o topo, centralizado: embaixo
-        // ele disputa espaço com o player, e subir só um pouco o deixava
-        // pairando no meio do caminho. Em cima há uma faixa livre entre o
-        // voltar e o compartilhar, e ele não cobre nada.
-        //
-        // Nas outras telas fica no canto inferior direito, longe do conteúdo e
-        // perto de onde a pessoa espera avisos do sistema.
+        // A largura mínima evita a grade de uma coluna. O layout colapsa por conta própria porque o NavigationStack pode não propagar a largura mínima.
+        // O selo fica fora da pilha para sobreviver à navegação. No detalhe, sobe para liberar o player; nas demais telas, fica no canto inferior direito.
         .overlay(alignment: seloNoTopo ? .top : .bottomTrailing) {
             seloDeGravacaoEmAndamento
         }
@@ -201,10 +165,8 @@ struct ContentView: View {
             alturaDoPlayer = altura
         }
         .frame(minWidth: 460, minHeight: 520)
-        // Atalhos globais da janela: ⌘R alterna a gravação e ⌘[ volta um
-        // passo, de qualquer tela. São botões invisíveis de propósito —
-        // existem só para o sistema rotear as teclas; as ações vivem nos
-        // mesmos lugares de sempre (selo, barra superior).
+        // Atalhos globais da janela: ⌘R alterna a gravação e ⌘[ volta um passo, de qualquer tela. São botões invisíveis de propósito —
+        // existem só para o sistema rotear as teclas; as ações vivem nos mesmos lugares de sempre (selo, barra superior).
         .background {
             Group {
                 Button("") {
@@ -219,17 +181,15 @@ struct ContentView: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
-        // `nil` em "Sistema": sem esquema preferido a janela herda a aparência
-        // do Mac. Nos outros dois casos isto fixa a aparência da janela, e as
-        // cores dinâmicas do tema resolvem em cima dela.
+        // `nil` em "Sistema": sem esquema preferido a janela herda a aparência do Mac. Nos outros dois casos isto fixa a
+        // aparência da janela, e as cores dinâmicas do tema resolvem em cima dela.
         .preferredColorScheme(aparencia.wrappedValue.esquemaPreferido)
         .onChange(of: aparenciaRaw) { _, novoRaw in
             let nova = AparenciaDoApp(rawValue: novoRaw) ?? .sistema
             SincroniaDeAparencia.aplicar(nova)
         }
         .onAppear {
-            // Relançamento com claro/escuro salvo: preferredColorScheme aplica,
-            // mas window.appearance ainda é nil sem isto.
+            // Relançamento com claro/escuro salvo: preferredColorScheme aplica, mas window.appearance ainda é nil sem isto.
             SincroniaDeAparencia.aplicar(AparenciaDoApp(rawValue: aparenciaRaw) ?? .sistema)
         }
         .onReceive(NotificationCenter.default.publisher(for: .equipeCloudKitAceita)) { notificacao in
@@ -282,8 +242,7 @@ struct ContentView: View {
             }
 #endif
         }
-        // Retorno do navegador quando a autorização do Granola roda no
-        // navegador padrão do sistema.
+        // Retorno do navegador quando a autorização do Granola roda no navegador padrão do sistema.
         .onOpenURL { url in
             _ = GerenciadorDeCallbackDeAutorizacao.compartilhado.entregar(url)
         }
@@ -295,9 +254,8 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $mostrandoImportador,
-            // Sai da mesma lista do arraste: antes o painel aceitava menos
-            // formatos que o drop, e o mesmo arquivo entrava por um caminho e
-            // era recusado pelo outro.
+            // Sai da mesma lista do arraste: antes o painel aceitava menos formatos que o drop, e o mesmo arquivo entrava por
+            // um caminho e era recusado pelo outro.
             allowedContentTypes: Self.tiposDeAudio
         ) { resultado in
             guard case let .success(url) = resultado,
@@ -362,11 +320,8 @@ struct ContentView: View {
     private var barraSuperior: some View {
         BarraSuperiorPapagaioView(
             consulta: $consulta, legendaAtiva: $legendaDaBarra,
-            // Sem o chevron nas telas que já têm atalho próprio na barra:
-            // Tarefas, Mídias e Lixeira. Ali o botão de voltar seria um
-            // segundo caminho para a Biblioteca, redundante e não obrigatório
-            // como é numa conversa aberta ou na captura. Configurações mantém
-            // o chevron (além dos atalhos) para garantir saída explícita.
+            // Sem o chevron nas telas que já têm atalho próprio na barra: Tarefas, Mídias e Lixeira. Ali o botão de voltar seria um segundo caminho para a Biblioteca,
+            // redundante e não obrigatório como é numa conversa aberta ou na captura. Configurações mantém o chevron (além dos atalhos) para garantir saída explícita.
             exibindoBotaoVoltar: !naTelaInicial
                 && telaSelecionada != .tarefas
                 && telaSelecionada != .midias
@@ -402,9 +357,8 @@ struct ContentView: View {
                                aoEscolherPastaDeModelos: escolherPastaDeModelos, aoUsarPastaDoApp: usarPastaDoApp,
                                aoSoltarArquivos: importarArrastados,
  aoPrepararGravacaoParaReuniao: { (pendente: ReuniaoPendenteCalendar) in
-                                    // Marca ANTES de iniciar: se a pessoa
-                                    // finalizar rápido, o handler de áudio
-                                    // já precisa saber que é uma pendente.
+                                    // Marca ANTES de iniciar: se a pessoa finalizar rápido, o handler de áudio já precisa saber
+                                    // que é uma pendente.
                                     pendenteEmGravacao.pendente = pendente
                                     let equipe = equipes.first { $0.id == equipeAtivaID } ?? equipes.first
                                     let res = ClassificacaoDeParticipantes.classificar(pendente.participantes, equipe: equipe)
@@ -487,9 +441,8 @@ struct ContentView: View {
 #endif
                 guard arquivosAguardandoFicha.contains(arquivo.id) else { return }
                 arquivosAguardandoFicha.remove(arquivo.id)
-                // Sempre marca como pendente; a exibição automática é decidida
-                // pela View (onChange de arquivosComFichaPendente + preferência)
-                // para manter a decisão de UI na camada de View.
+                // Sempre marca como pendente; a exibição automática é decidida pela View (onChange de arquivosComFichaPendente
+                // + preferência) para manter a decisão de UI na camada de View.
                 nova?.marcarFichaPendente(arquivo.id)
             }
             biblioteca = nova
@@ -535,11 +488,7 @@ struct ContentView: View {
             }
             modelos = gerenciador
 
-            // A gravação entrega o áudio; a biblioteca salva e processa. Esta
-            // ligação permanece na raiz para não desaparecer ao redesenhar uma
-            // subview de biblioteca.
-            // Caixa capturada por referência: `@State` não pode ser lido
-            // diretamente num handler instalado uma vez (captura obsoleta).
+            // Mantenha o handler na raiz para sobreviver ao redesenho da biblioteca. Capture a pendência por referência para evitar ler um @State obsoleto.
             let caixaPendente = pendenteEmGravacao
             modelo.aoCancelarGravacao = {
                 caixaPendente.pendente = nil
@@ -548,8 +497,7 @@ struct ContentView: View {
             let gcalCapturado = googleCalendar
             modelo.aoProduzirAudio = { titulo, pasta, duracao, notas, dataDeGravacao, usavaFones in
                 if let pendente = caixaPendente.pendente {
-                    // Gravação iniciada a partir de uma reunião pendente do
-                    // Calendar: o título vem do evento, não do relógio.
+                    // Gravação iniciada a partir de uma reunião pendente do Calendar: o título vem do evento, não do relógio.
                     let audioURL = nova.armazenamento.resolver(relativo: pasta)
                         .appendingPathComponent(Armazenamento.Nome.microfone)
                     let criado = await gcalCapturado?.importarAudioParaReuniao(
@@ -562,10 +510,8 @@ struct ContentView: View {
                     )
                     caixaPendente.pendente = nil
                     focoNaGravacao = false
-                    // A reunião pode já ter virado conversa (mesmo
-                    // `idExterno`) ou o salvamento pode ter falhado. O áudio
-                    // recém-gravado não fica órfão no disco por isso: entra
-                    // como gravação comum, com o título do evento.
+                    // A reunião pode já ter virado conversa (mesmo `idExterno`) ou o salvamento pode ter falhado. O áudio
+                    // recém-gravado não fica órfão no disco por isso: entra como gravação comum, com o título do evento.
                     if criado == nil {
                         let avulso = await nova.registrar(
                             titulo: pendente.titulo,
@@ -623,17 +569,14 @@ struct ContentView: View {
             if politicaDeInicializacaoExterna.permiteServicosExternos {
                 ExpurgoDaLixeira.lojasAuxiliares()
             }
-            // Gravações que um encerramento forçado deixou sem registro. Fora
-            // do host de testes; e nunca enquanto o gravador não souber dizer
-            // quais pastas são dele (uma importação copiando).
+            // Gravações que um encerramento forçado deixou sem registro. Fora do host de testes; e nunca enquanto o gravador
+            // não souber dizer quais pastas são dele (uma importação copiando).
             if politicaDeInicializacaoExterna.permiteServicosExternos,
                let pastasEmUso = modelo.pastasEmUso {
                 await nova.recuperarGravacoesOrfas(ignorando: pastasEmUso)
             }
-            // Só depois de a biblioteca estar na tela: a consulta ao banco
-            // público (uma por equipe) esperava a rede antes de `preparar()`,
-            // e com conexão lenta a biblioteca aparecia vazia até o iCloud
-            // responder ou expirar.
+            // Só depois de a biblioteca estar na tela: a consulta ao banco público (uma por equipe) esperava a rede antes de
+            // `preparar()`, e com conexão lenta a biblioteca aparecia vazia até o iCloud responder ou expirar.
             if politicaDeInicializacaoExterna.permiteServicosExternos {
                 Task { await reconciliarEquipesExcluidas() }
                 Task { await nova.sincronizarComICloud() }
@@ -749,9 +692,8 @@ struct ContentView: View {
         let tituloLimpo = ficha.titulo.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tituloLimpo.isEmpty else { return }
 
-        // Participantes deixou de ser um campo digitável na ficha: sai da soma
-        // dos nomes que a pessoa acabou de preencher. Ler do estado antigo
-        // deixava sempre "1", independente de quantos nomes havia.
+        // Participantes deixou de ser um campo digitável na ficha: sai da soma dos nomes que a pessoa acabou de preencher. Ler
+        // do estado antigo deixava sempre "1", independente de quantos nomes havia.
         let quantidade = max(
             1,
             nomesInformados(ficha.entrevistado) + nomesInformados(ficha.entrevistadores)
@@ -766,9 +708,8 @@ struct ContentView: View {
             participantes: quantidade
         )
 
-        // Antes de sobrescrever: depois, os metadados antigos já não estão
-        // por aqui para comparar, e a foto ficaria presa numa chave que nada
-        // mais lê.
+        // Antes de sobrescrever: depois, os metadados antigos já não estão por aqui para comparar, e a foto ficaria presa numa
+        // chave que nada mais lê.
         let metadadosAntigos = PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
         FotosDePessoas.migrarAoEditarNomes(de: metadadosAntigos.entrevistado, para: metadados.entrevistado)
         FotosDePessoas.migrarAoEditarNomes(de: metadadosAntigos.entrevistadores, para: metadados.entrevistadores)
@@ -781,10 +722,8 @@ struct ContentView: View {
             await biblioteca.atualizarMetadados(arquivo, titulo: tituloLimpo, criadoEm: ficha.data, duracao: duracao)
             await MainActor.run {
                 arquivoParaConfigurar = nil
-                // Depois de preencher a ficha, a próxima coisa que se quer
-                // ver é a própria conversa — o mesmo destino que o cartão
-                // abre com um clique (`NavigationLink(value:
-                // arquivo.id.rawValue)`), sem precisar desse clique extra.
+                // Depois de preencher a ficha, a próxima coisa que se quer ver é a própria conversa — o mesmo destino que o
+                // cartão abre com um clique (`NavigationLink(value: arquivo.id.rawValue)`), sem precisar desse clique extra.
                 conversaAberta.append(arquivo.id.rawValue)
             }
         }
@@ -798,12 +737,7 @@ struct ContentView: View {
             .count
     }
 
-    /// Importa arquivos soltos do Finder.
-    ///
-    /// Vindo do `.dropDestination`, a URL **não** é security-scoped como a do
-    /// `.fileImporter`: o próprio arraste é a autorização do usuário, e chamar
-    /// `startAccessingSecurityScopedResource` aqui devolveria `false` e
-    /// abortaria a importação de um arquivo perfeitamente acessível.
+    /// A URL de dropDestination vem autorizada pelo arraste. startAccessingSecurityScopedResource retornaria falso e abortaria uma importação válida.
     private func importarArrastados(_ urls: [URL]) {
         let audios = urls.filter { Self.extensoesDeAudio.contains($0.pathExtension.lowercased()) }
         guard !audios.isEmpty else { return }
@@ -822,9 +756,8 @@ struct ContentView: View {
         "m4a", "mp3", "wav", "aac", "aiff", "aif", "caf", "flac", "mp4", "mov",
     ]
 
-    /// Os mesmos formatos do arraste, como `UTType`, para o painel de
-    /// importação. Extensão sem tipo conhecido não entra no painel — o
-    /// caminho do arraste continua cobrindo.
+    /// Os mesmos formatos do arraste, como `UTType`, para o painel de importação. Extensão sem tipo conhecido não entra no
+    /// painel — o caminho do arraste continua cobrindo.
     private static var tiposDeAudio: [UTType] {
         extensoesDeAudio.sorted().compactMap { UTType(filenameExtension: $0) }
     }
@@ -877,9 +810,8 @@ struct ContentView: View {
         EquipesDoUsuario.salvar(equipes)
     }
 
-    /// Só é chamado depois de o serviço confirmar a exclusão da zona remota.
-    /// Assim a interface não esconde a equipe nem apaga este Mac por uma ação
-    /// que falhou no CloudKit.
+    /// Só é chamado depois de o serviço confirmar a exclusão da zona remota. Assim a interface não esconde a equipe nem apaga
+    /// este Mac por uma ação que falhou no CloudKit.
     private func excluirEquipe(_ equipe: EquipeDisponivel) async throws {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
         try await servicoDeEquipesCloudKit.excluirEquipeGlobalmente(equipe)
@@ -896,9 +828,8 @@ struct ContentView: View {
         }
     }
 
-    /// A exclusão da zona remota não acorda Macs desligados. Ao abrir o app,
-    /// cada instalação consulta o marcador público e só então remove a cópia
-    /// local, inclusive mídia e itens na lixeira daquele espaço.
+    /// A exclusão da zona remota não acorda Macs desligados. Ao abrir o app, cada instalação consulta o marcador público e só
+    /// então remove a cópia local, inclusive mídia e itens na lixeira daquele espaço.
     private func reconciliarEquipesExcluidas() async {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
         let candidatas = equipes.filter { $0.zonaCloudKit != nil }
@@ -923,10 +854,8 @@ struct ContentView: View {
         }
     }
 
-    /// Complementa a exclusão do SwiftData: tarefas, anexos, aparência e
-    /// lixeiras vivem em stores locais separados, todos indexados pelo ID da
-    /// conversa. Sem essa cascata a equipe sumiria da biblioteca, mas deixaria
-    /// dados pessoais acessíveis em outros painéis do mesmo Mac.
+    /// Complementa a exclusão do SwiftData: tarefas, anexos, aparência e lixeiras vivem em stores locais separados, todos indexados pelo ID
+    /// da conversa. Sem essa cascata a equipe sumiria da biblioteca, mas deixaria dados pessoais acessíveis em outros painéis do mesmo Mac.
     private func limparDadosLocais(da equipe: EquipeDisponivel) async throws {
         try await biblioteca?.descartarOperacoesPendentes(daEquipeComID: equipe.id)
         guard let texto = equipe.espacoID, let espaco = UUID(uuidString: texto) else { return }
@@ -1037,8 +966,7 @@ struct ContentView: View {
                         EquipesDoUsuario.salvar(equipes)
                     }
                 } catch {
-                    // A fila ainda tenta recuperar a referência antiga por
-                    // conta própria; o estado de sincronização exibirá uma
+                    // A fila ainda tenta recuperar a referência antiga por conta própria; o estado de sincronização exibirá uma
                     // falha acionável se a zona não estiver disponível.
                 }
             }
@@ -1054,9 +982,8 @@ struct ContentView: View {
         voltarParaBiblioteca()
     }
 
-    /// Limpa apenas os dados que pertencem à conta local atual. Preferências
-    /// do app e modelos baixados são preservados para que uma nova conta não
-    /// precise reconfigurar a aparência nem baixar pesos novamente.
+    /// Limpa apenas os dados que pertencem à conta local atual. Preferências do app e modelos baixados são preservados para que
+    /// uma nova conta não precise reconfigurar a aparência nem baixar pesos novamente.
     private func excluirConta() async throws {
         tarefaDeSelecaoDeEspaco?.cancel()
         if modelo.gravando {
@@ -1066,9 +993,8 @@ struct ContentView: View {
         await googleCalendar?.encerrarLocalmenteParaExclusaoDoPerfil()
         await granola?.encerrarLocalmenteParaExclusaoDoPerfil()
 
-        // Excluir o perfil pessoal não pode apagar a equipe que por acaso
-        // esteja aberta. O identificador pessoal é capturado antes de remover
-        // sua chave, e a biblioteca devolve exatamente os arquivos do espaço.
+        // Excluir o perfil pessoal não pode apagar a equipe que por acaso esteja aberta. O identificador pessoal é capturado
+        // antes de remover sua chave, e a biblioteca devolve exatamente os arquivos do espaço.
         let espacoPessoalExcluido = Biblioteca.espacoPessoal()
         let arquivosExcluidos = try await biblioteca?.excluirDadosDaConta(
             espaco: espacoPessoalExcluido
@@ -1090,9 +1016,8 @@ struct ContentView: View {
         focoNaGravacao = false
         telaSelecionada = .biblioteca
 
-        // A chave do espaço pessoal foi removida pela cascata. Abrir um novo
-        // espaço vazio impede que a interface continue exibindo a equipe que
-        // estava ativa e simula corretamente o próximo relançamento do app.
+        // A chave do espaço pessoal foi removida pela cascata. Abrir um novo espaço vazio impede que a interface continue
+        // exibindo a equipe que estava ativa e simula corretamente o próximo relançamento do app.
         await biblioteca?.usarEspaco(Biblioteca.espacoPessoal())
         // Os outros aparelhos da conta passam a usar o espaço novo.
         if politicaDeInicializacaoExterna.permiteServicosExternos {
@@ -1100,8 +1025,7 @@ struct ContentView: View {
         }
     }
 
-    /// A raiz do app: biblioteca, em "Todas", sem conversa aberta e fora da
-    /// captura. Em qualquer outro lugar o chevron aparece.
+    /// A raiz do app: biblioteca, em "Todas", sem conversa aberta e fora da captura. Em qualquer outro lugar o chevron aparece.
     private var naTelaInicial: Bool {
         conversaAberta.isEmpty
             && !focoNaGravacao
@@ -1109,10 +1033,8 @@ struct ContentView: View {
             && secaoDaBiblioteca == .todos
     }
 
-    /// Um passo por vez, e sempre em direção à tela inicial: fecha a conversa,
-    /// sai da captura, volta para a biblioteca. Antes, de Equipe o botão ia
-    /// para Perfil — hierarquia que fazia o mesmo botão significar coisas
-    /// diferentes conforme a tela.
+    /// Um passo por vez, e sempre em direção à tela inicial: fecha a conversa, sai da captura, volta para a biblioteca. Antes,
+    /// de Equipe o botão ia para Perfil — hierarquia que fazia o mesmo botão significar coisas diferentes conforme a tela.
     private func voltar() {
         if !conversaAberta.isEmpty {
             conversaAberta.removeLast()
@@ -1125,9 +1047,8 @@ struct ContentView: View {
         voltarParaBiblioteca()
     }
 
-    /// Selo que segue a pessoa por todas as telas enquanto a gravação continua
-    /// rodando fora da tela de captura. Sem ele, sair da captura escondia a
-    /// gravação inteira e o microfone seguia ligado sem sinal na janela.
+    /// Selo que segue a pessoa por todas as telas enquanto a gravação continua rodando fora da tela de captura. Sem ele, sair
+    /// da captura escondia a gravação inteira e o microfone seguia ligado sem sinal na janela.
     @ViewBuilder
     private var seloDeGravacaoEmAndamento: some View {
         if modelo.gravando && !focoNaGravacao {
@@ -1224,8 +1145,7 @@ struct ContentView: View {
     private func aoPausarGravacao() async { await modelo.pausar() }
     private func aoContinuarGravacao() async { await modelo.continuar() }
 
-    /// Botão "Cancelar" da tela de gravação: confirma antes, como o selo. O
-    /// contexto (pendente do Calendar, foco) é limpo por
+    /// Botão "Cancelar" da tela de gravação: confirma antes, como o selo. O contexto (pendente do Calendar, foco) é limpo por
     /// `modelo.aoCancelarGravacao` quando o cancelamento acontece de fato.
     private func aoPedirCancelamentoDaGravacao() async {
         await modelo.cancelarComConfirmacao()
@@ -1299,10 +1219,8 @@ private struct ArquivoCompletoCarregado<Conteudo: View>: View {
                 ProgressView()
             }
         }
-        // A revisão sobe a cada mudança gravada (edição, processamento,
-        // sincronização). Recarregar por ela é o que mantém a tela de
-        // detalhe trabalhando sobre a versão atual: sem isso, ela seguia com
-        // a cópia da abertura e cada correção desfazia a anterior.
+        // A revisão sobe a cada mudança gravada (edição, processamento, sincronização). Recarregar por ela é o que mantém a tela de
+        // detalhe trabalhando sobre a versão atual: sem isso, ela seguia com a cópia da abertura e cada correção desfazia a anterior.
         .task(id: Chave(id: id, revisao: biblioteca.revisao(de: id))) { await carregar() }
     }
 
@@ -1313,9 +1231,8 @@ private struct ArquivoCompletoCarregado<Conteudo: View>: View {
 
     @MainActor
     private func carregar() async {
-        // Só esvazia ao trocar de conversa. Numa recarga da mesma conversa a
-        // versão antiga fica na tela até a nova chegar — trocar por um
-        // spinner destruiria o estado do detalhe (aba, rolagem, player).
+        // Só esvazia ao trocar de conversa. Numa recarga da mesma conversa a versão antiga fica na tela até a nova chegar —
+        // trocar por um spinner destruiria o estado do detalhe (aba, rolagem, player).
         if arquivo?.id.rawValue != id {
             arquivo = nil
         }
@@ -1344,8 +1261,7 @@ private struct ArquivoCompletoCarregado<Conteudo: View>: View {
     ContentView(gravador: GravadorViewModel())
 }
 
-/// Faixa discreta enquanto o áudio de uma conversa gravada em outro aparelho
-/// chega do iCloud.
+/// Faixa discreta enquanto o áudio de uma conversa gravada em outro aparelho chega do iCloud.
 private struct AvisoDeAudioDoICloud: View {
     var body: some View {
         HStack(spacing: 8) {

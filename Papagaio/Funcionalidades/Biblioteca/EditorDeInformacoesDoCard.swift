@@ -1,10 +1,8 @@
 import SwiftUI
 
 struct EditorDeInformacoesDoCard: View {
-    /// Exemplo neutro e válido, usado ao cadastrar alguém da equipe.
-    ///
-    /// Não é um domínio corporativo real: o formulário não deve sugerir que a
-    /// pessoa precise ter e-mail em uma empresa para preencher a ficha.
+    /// Exemplo neutro e válido, usado ao cadastrar alguém da equipe. Não é um domínio corporativo real: o formulário não deve
+    /// sugerir que a pessoa precise ter e-mail em uma empresa para preencher a ficha.
     static let emailSugeridoDaEquipe = "joao.santos@email.com"
 
     let modo: Modo
@@ -18,10 +16,8 @@ struct EditorDeInformacoesDoCard: View {
     @Binding var participantes: String
     @Binding var data: Date
     @Binding var duracao: String
-    /// Só em arquivos importados: quando o arquivo entrou no app, distinto
-    /// de `data` — que aqui já é a data real da gravação, lida do arquivo
-    /// original. Somente leitura: é um registro do que aconteceu, não algo
-    /// que se edita.
+    /// Só em arquivos importados: quando o arquivo entrou no app, distinto de `data` — que aqui já é a data real da gravação,
+    /// lida do arquivo original. Somente leitura: é um registro do que aconteceu, não algo que se edita.
     var importadoEm: Date? = nil
     let aoCancelar: () -> Void
     let aoSalvar: () -> Void
@@ -46,9 +42,8 @@ struct EditorDeInformacoesDoCard: View {
 
         var botao: String {
             switch self {
-            // Mesmo rótulo nos dois modos: o formulário não leva a lugar
-            // nenhum, ele grava a ficha e fecha. "Continuar" prometia uma
-            // próxima etapa que não existe.
+            // Mesmo rótulo nos dois modos: o formulário não leva a lugar nenhum, ele grava a ficha e fecha. "Continuar"
+            // prometia uma próxima etapa que não existe.
             case .nova: "Salvar informações".localized
             case .edicao: "Salvar informações".localized
             }
@@ -90,9 +85,8 @@ struct EditorDeInformacoesDoCard: View {
 
             SeparadorPapagaio()
 
-            // Só o miolo rola: cabeçalho e botão de salvar ficam fixos, então
-            // a ação principal nunca sai da tela por causa do tamanho do
-            // formulário nem da altura da janela.
+            // Só o miolo rola: cabeçalho e botão de salvar ficam fixos, então a ação principal nunca sai da tela por causa do
+            // tamanho do formulário nem da altura da janela.
             ScrollView {
                 VStack(alignment: .leading, spacing: PapagaioTema.Espaco.secao) {
                 campo("Título da entrevista".localized, obrigatorio: true) {
@@ -101,10 +95,8 @@ struct EditorDeInformacoesDoCard: View {
                         .campoPapagaio()
                 }
 
-                // A descrição pertence ao título, não ao rodapé do formulário:
-                // é a continuação do "sobre o que é esta conversa". Em largura
-                // cheia e com várias linhas, porque uma linha só forçava a
-                // pessoa a resumir o resumo.
+                // A descrição pertence ao título, não ao rodapé do formulário: é a continuação do "sobre o que é esta
+                // conversa". Em largura cheia e com várias linhas, porque uma linha só forçava a pessoa a resumir o resumo.
                 campo("Descrição".localized) {
                     TextField(
                         "Adicione uma descrição".localized,
@@ -150,9 +142,8 @@ struct EditorDeInformacoesDoCard: View {
 
             SeparadorPapagaio()
 
-            // Sem "Cancelar" no rodapé: o X do topo já fecha sem salvar, e
-            // dois caminhos para a mesma saída só dividem a atenção com a
-            // ação principal.
+            // Sem "Cancelar" no rodapé: o X do topo já fecha sem salvar, e dois caminhos para a mesma saída só dividem a
+            // atenção com a ação principal.
             HStack(spacing: PapagaioTema.Espaco.medio) {
                 Spacer()
 
@@ -174,12 +165,8 @@ struct EditorDeInformacoesDoCard: View {
         .background(PapagaioTema.fundo, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
     }
 
-    /// Participantes sai da soma de entrevistados e entrevistadores, e a
-    /// duração vem do próprio arquivo de áudio. Os dois eram campos livres, o
-    /// que permitia salvar "3 participantes" numa conversa com cinco nomes na
-    /// ficha — dado editável que contradiz outro dado da mesma tela.
-    /// Zero enquanto ninguém foi preenchido: o campo mostra o que a ficha tem,
-    /// e "1 participante" com o formulário em branco é um número inventado.
+    /// Participantes sai da soma de entrevistados e entrevistadores, e a duração vem do próprio arquivo de áudio. Os dois eram campos livres, o que permitia salvar "3 participantes" numa conversa com cinco nomes na
+    /// ficha — dado editável que contradiz outro dado da mesma tela. Zero enquanto ninguém foi preenchido: o campo mostra o que a ficha tem, e "1 participante" com o formulário em branco é um número inventado.
     private var participantesCalculados: Int {
         quantidadeDeLinhas(entrevistado) + quantidadeDeLinhas(entrevistadores)
     }
@@ -249,10 +236,8 @@ struct EditorDeInformacoesDoCard: View {
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
                 CampoDeDataPapagaio(data: $data, rotuloAcessivel: "Data da entrevista".localized)
 
-                // Só aparece em arquivos importados: aqui "Data" já é a data
-                // real da gravação, e esta legenda deixa claro que ela não é
-                // o dia em que o arquivo apareceu na biblioteca — os dois
-                // podem ser bem diferentes.
+                // Só aparece em arquivos importados: aqui "Data" já é a data real da gravação, e esta legenda deixa claro que
+                // ela não é o dia em que o arquivo apareceu na biblioteca — os dois podem ser bem diferentes.
                 if let importadoEm {
                     Text("Importado para o app em %@".localized(DataDigitada.texto(de: importadoEm)))
                         .font(.caption)
@@ -284,11 +269,8 @@ struct EditorDeInformacoesDoCard: View {
     }
 }
 
-/// O avatar clicável do formulário: troca ou remove a foto da pessoa.
-///
-/// Guardado pelo **nome**, então a foto escolhida aqui vale para todas as
-/// conversas com aquela pessoa — que é o que se espera de quem entrevista a
-/// mesma equipe várias vezes.
+/// O avatar clicável do formulário: troca ou remove a foto da pessoa. Guardado pelo **nome**, então a foto escolhida aqui vale
+/// para todas as conversas com aquela pessoa — que é o que se espera de quem entrevista a mesma equipe várias vezes.
 struct BotaoDeFotoDaPessoa: View {
     let nome: String
 
@@ -375,9 +357,8 @@ struct PessoasDaFichaDaEntrevista: View {
 
     private func camposDaPessoa(_ indice: Int) -> some View {
         Group {
-            // A foto vive ao lado do nome, e não numa tela à parte: é aqui que
-            // a pessoa está pensando naquele participante. O avatar já mostra
-            // as iniciais, então o botão nunca é um vazio — é uma troca.
+            // A foto vive ao lado do nome, e não numa tela à parte: é aqui que a pessoa está pensando naquele participante. O
+            // avatar já mostra as iniciais, então o botão nunca é um vazio — é uma troca.
             campo("Foto".localized) {
                 BotaoDeFotoDaPessoa(nome: valorDaLinha(nome, indice: indice))
             }

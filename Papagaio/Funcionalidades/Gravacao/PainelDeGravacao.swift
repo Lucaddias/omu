@@ -11,9 +11,8 @@ struct PainelDeGravacao: View {
     let aoCancelar: () async -> Void
 
 
-    /// Numa janela estreita os três botões espremiam a waveform até ela sumir e
-    /// os rótulos hifenizarem. `ViewThatFits` tenta a linha única e, quando não
-    /// cabe, empilha: medidor em cima, controles embaixo em largura cheia.
+    /// Numa janela estreita os três botões espremiam a waveform até ela sumir e os rótulos hifenizarem. `ViewThatFits` tenta a
+    /// linha única e, quando não cabe, empilha: medidor em cima, controles embaixo em largura cheia.
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: PapagaioTema.Espaco.largo) {
@@ -78,12 +77,8 @@ struct PainelDeGravacao: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    /// O que era título e subtítulo da página cabe aqui.
-    ///
-    /// Durante a captura, "Gravações — grave, transcreva e revise suas
-    /// conversas" descrevia a tela para quem já está com o microfone ligado, e
-    /// empurrava o painel para baixo. Atrás do "i", a frase continua para quem
-    /// nunca gravou.
+    /// O que era título e subtítulo da página cabe aqui. Durante a captura, "Gravações — grave, transcreva e revise suas conversas" descrevia a
+    /// tela para quem já está com o microfone ligado, e empurrava o painel para baixo. Atrás do "i", a frase continua para quem nunca gravou.
     private var botaoDeAjuda: some View {
         BotaoDeAjudaPapagaio(
             texto: "Grave, transcreva e revise suas conversas. A prévia mostra o microfone ao vivo quando o reconhecimento local está disponível. Ao finalizar, o Mac transcreve os canais gravados.".localized,
@@ -153,9 +148,8 @@ struct AvisosDaGravacao: View {
 }
 
 
-/// A falha de captura/importação fazia parte do texto de estado da tela
-/// anterior. Mantê-la visível evita transformar um erro operacional em um
-/// cartão silencioso depois do redesign.
+/// A falha de captura/importação fazia parte do texto de estado da tela anterior. Mantê-la visível evita transformar um erro
+/// operacional em um cartão silencioso depois do redesign.
 struct FalhaDaGravacao: View {
     let mensagem: String
 
