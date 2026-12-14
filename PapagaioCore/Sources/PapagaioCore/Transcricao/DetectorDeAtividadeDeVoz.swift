@@ -2,37 +2,15 @@ import Accelerate
 import Foundation
 import os
 
-/// VAD — corta silêncio **dentro** do áudio antes de mandar para o Whisper,
-/// não só decide se o arquivo inteiro tem fala ou não.
+/// Envia ao Whisper somente as janelas com fala para evitar alucinações e
+/// repetições em cascata durante o silêncio. Essas repetições podem ocorrer
+/// dentro de uma única janela de decodificação, mesmo com `no_context`.
 ///
-/// ═══════════════════════════════════════════════════════════════════════
-/// ATUALIZAÇÃO: a versão anterior só fazia `contemFala(nas:)` — um portão de
-/// tudo-ou-nada para o arquivo inteiro. Isso NÃO evita o que o diagrama
-/// original chama de "obrigatório: whisper alucina em silêncio": um arquivo
-/// de 40 minutos com fala real passava no portão (`contemFala == true`) e
-/// então ia inteiro, silêncios longos inclusos, para uma ÚNICA chamada de
-/// `whisper_full`. É exatamente esse o cenário clássico de alucinação e
-/// repetição em cascata do Whisper — o modelo tem que decodificar "alguma
-/// coisa" para os trechos sem fala, erra, e (mesmo com `no_context = true`
-/// entre janelas do whisper.cpp) o padrão degenerado de repetição acontece
-/// DENTRO da própria janela deslizante interna do whisper.cpp, que
-/// `no_context` não alcança.
-///
-/// A correção: identificar as janelas de fala dentro do áudio e mandar cada
-/// uma para o Whisper separadamente — silêncio nunca chega ao decoder. Ver
-/// `WhisperEngine.transcribe`, que agora itera essas janelas.
-///
-/// SEGUNDA ATUALIZAÇÃO: o gate por quadro era só energia — qualquer sinal
-/// com energia sustenta passa (DC, tom, ruído). A energia foi mantida como
-/// filtro rápido e barato, mas a decisão agora é do Silero VAD (M.1), que
-/// distingue fala real de tom/DC/ruído. Ver `SileroVAD`.
-/// ═══════════════════════════════════════════════════════════════════════
+/// O filtro de energia descarta silêncio digital com baixo custo. O Silero
+/// distingue fala de tom, DC e ruído.
 public enum DetectorDeAtividadeDeVoz {
-    /// Piso de ruído digital (≈ −60 dBFS). Com o Silero disponível, a energia
-    /// só serve para não gastar decisão em silêncio digital: quem diz se é
-    /// fala é o modelo. O limiar antigo (0,008 ≈ −42 dBFS) vetava voz baixa
-    /// ou distante mesmo com probabilidade alta do Silero, e o trecho sumia
-    /// da transcrição.
+    /// Piso de ruído digital (≈ −60 dBFS). Com o Silero, esse piso evita
+    /// descartar voz baixa ou distante antes da decisão do modelo.
     public static let pisoDeRuidoDigital: Float = 0.001
 
     /// O limiar de energia que vale de fato. Sem o Silero (modo degradado) a

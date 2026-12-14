@@ -118,9 +118,7 @@ public final class TrechoPersistido {
 
 /// Um item acionável do resumo: tema, citação ou próximo passo.
 ///
-/// O prompt mestre lista `Insight` como entidade própria. Modelar assim (em vez
-/// de guardar o `Resumo` como um blob JSON) é o que permite a busca do Passo 9
-/// encontrar um próximo passo pelo texto dele.
+/// Persistir cada insight como entidade permite buscar um próximo passo pelo texto.
 @Model
 public final class InsightPersistido {
     public var id: UUID = UUID()
@@ -128,7 +126,7 @@ public final class InsightPersistido {
     public var tipo: String = ""
     public var texto: String = ""
     public var detalhe: String?
-    /// Âncora de tempo, quando houver — o player do Passo 10 salta para cá.
+    /// Âncora de tempo, quando houver — o player salta para cá.
     public var start: TimeInterval?
     public var speaker: String?
     public var ordem: Int = 0

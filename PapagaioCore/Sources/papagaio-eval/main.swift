@@ -6,10 +6,6 @@ import LlamaRuntime
 import PapagaioCore
 import WhisperRuntime
 
-// Passo 1: a CLI existe para provar que `PapagaioCore` é importável sem
-// arrastar SwiftUI. O harness de medição de qualidade (`run`) mora em
-// `Avaliacao.swift`.
-
 let versao = "0.2.0-bench"
 
 func formatarBytes(_ bytes: Int64) -> String {

@@ -6,7 +6,7 @@ import WhisperRuntime
 ///
 /// `PapagaioCore` fala com eles só através de `WhisperRuntime`/`LlamaRuntime`:
 /// importar os módulos C `whisper` e `llama` no mesmo target não compila,
-/// porque os dois frameworks embutem versões diferentes do ggml. Ver D-3.2.
+/// porque os dois frameworks embutem versões diferentes do ggml.
 public enum RuntimeInfo {
     public struct Info: Sendable {
         public let whisperSystemInfo: String

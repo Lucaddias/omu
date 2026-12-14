@@ -4,7 +4,7 @@ import LlamaRuntime
 import PapagaioCore
 import WhisperRuntime
 
-// Harness de medição do Papagaio — o `papagaio-eval run` do Passo 6.
+// Medição de desempenho do Papagaio.
 //
 // Roda micro-benchmarks (funções puras do PapagaioCore) e macro-benchmarks
 // (pipeline real com Whisper/Qwen quando os pesos existem), grava baseline

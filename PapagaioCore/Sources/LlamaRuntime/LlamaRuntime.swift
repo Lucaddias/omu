@@ -2,11 +2,10 @@ import Darwin
 import Foundation
 // `internal`: impede que o módulo C `llama` — e com ele o ggml — vaze
 // para quem importa este target. Sem isso, `PapagaioCore` carrega os dois
-// ggml no mesmo contexto clang e o build quebra. Ver D-3.2.
+// ggml no mesmo contexto clang e o build quebra.
 internal import llama
 
-/// Fronteira Swift do `llama.cpp`. **Nenhum outro target importa `llama`** —
-/// ver D-3.2 sobre a colisão de ggml entre os dois frameworks.
+/// Fronteira Swift do `llama.cpp`. Somente este target importa `llama`.
 public enum LlamaRuntime {
     /// Contagem de P-cores com fallback para o total ativo menos dois.
     package static let threadsParaPCores = detectarThreads(

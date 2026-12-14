@@ -1,8 +1,7 @@
 import Darwin
 import Foundation
 
-/// Erros de captura. Todos recuperáveis do ponto de vista do app: o Passo 2
-/// exige que a falha do tap do sistema **não derrube** a gravação do microfone.
+/// Uma falha no tap do sistema deve preservar a gravação do microfone.
 public enum ErroCaptura: Error, CustomStringConvertible, LocalizedError {
     case coreAudio(String, OSStatus)
     case tapIndisponivel(String)

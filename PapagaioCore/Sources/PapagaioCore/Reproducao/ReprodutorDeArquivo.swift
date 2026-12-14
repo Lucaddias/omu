@@ -22,7 +22,7 @@ import Observation
 @Observable
 public final class ReprodutorDeArquivo {
     /// ~10 Hz: rápido o bastante para o destaque não parecer travado, devagar o
-    /// bastante para não acordar a main thread à toa. É o intervalo do Passo 10.
+    /// bastante para não acordar a main thread à toa.
     public static let intervaloDeObservacao: TimeInterval = 0.1
 
     /// Posição atual, em segundos. Alimentada pelo temporizador de observação.
@@ -184,7 +184,6 @@ public final class ReprodutorDeArquivo {
 
     // MARK: - Navegação
 
-    /// Salta para o início do trecho — o gesto do Passo 10.
     public func saltar(para trecho: Trecho) async {
         await saltar(paraSegundo: trecho.start)
     }
@@ -219,8 +218,7 @@ public final class ReprodutorDeArquivo {
     /// Para o áudio e remove o observador.
     ///
     /// Chame no `onDisappear`. O `Timer` retém o alvo até o `invalidate`;
-    /// sem isto a view morre e o observador continua rodando, que é
-    /// exatamente o que o critério de aceite do Passo 10 proíbe.
+    /// sem invalidá-lo, o observador continua rodando após a saída da view.
     public func encerrar() {
         temporizador?.invalidate()
         temporizador = nil

@@ -2,11 +2,10 @@ import Darwin
 import Foundation
 // `internal`: impede que o módulo C `whisper` — e com ele o ggml — vaze
 // para quem importa este target. Sem isso, `PapagaioCore` carrega os dois
-// ggml no mesmo contexto clang e o build quebra. Ver D-3.2.
+// ggml no mesmo contexto clang e o build quebra.
 internal import whisper
 
-/// Fronteira Swift do `whisper.cpp`. **Nenhum outro target importa `whisper`**
-/// — ver D-3.2 sobre a colisão de ggml entre os dois frameworks.
+/// Fronteira Swift do `whisper.cpp`. Somente este target importa `whisper`.
 public enum WhisperRuntime {
     /// Contagem de P-cores com fallback para o total ativo menos dois.
     package static let threadsParaPCores = detectarThreads(

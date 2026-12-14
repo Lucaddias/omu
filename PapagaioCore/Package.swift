@@ -18,17 +18,15 @@ let package = Package(
     dependencies: [
         // Diarização acústica offline (pyannote community-1 em CoreML).
         // Versão fixada: a API do OfflineDiarizerManager muda entre releases.
-        // Primeira dependência remota do projeto.
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.5"),
     ],
     targets: [
         // Runtimes locais, pré-compilados com backend Metal.
         // Baixados por Scripts/bootstrap-runtimes.sh (versão + SHA-256 fixados),
         // fora do git por causa do tamanho (~1 GB + 52 MB do ONNX Runtime).
-        // Ver D-3.1.
         .binaryTarget(name: "whisper", path: "Frameworks/whisper.xcframework"),
         .binaryTarget(name: "llama", path: "Frameworks/llama.xcframework"),
-        // ONNX Runtime (M.1): roda o Silero VAD em CPU. O pod archive oficial
+        // ONNX Runtime: roda o Silero VAD em CPU. O pod archive oficial
         // não publica module map; o bootstrap acrescenta um ao framework
         // (ver Scripts/bootstrap-runtimes.sh).
         .binaryTarget(name: "onnxruntime", path: "Frameworks/onnxruntime.xcframework"),
@@ -42,7 +40,6 @@ let package = Package(
         // clang enxerga só o seu ggml. O ONNX Runtime não conflita com ggml
         // (símbolos próprios), mas segue a mesma regra por consistência — o
         // module C do onnxruntime não atravessa a fronteira deste target.
-        // Ver D-3.2.
         .target(
             name: "WhisperRuntime",
             dependencies: ["whisper"],

@@ -2,7 +2,7 @@ import Foundation
 #if OMU_PERF
 import Dispatch
 #endif
-// `internal`: o módulo C não vaza para quem importa este target. Ver D-3.2.
+// `internal`: o módulo C não vaza para quem importa este target.
 internal import llama
 
 public enum ErroLlama: Error, CustomStringConvertible, LocalizedError {

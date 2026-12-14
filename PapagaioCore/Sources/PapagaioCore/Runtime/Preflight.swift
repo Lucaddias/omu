@@ -52,7 +52,6 @@ public enum Pesos {
     }
 }
 
-/// Resultado do preflight de hardware, na ordem exata do Passo 3.
 public enum ResultadoPreflight: Sendable, Equatable {
     /// Tudo pronto: hardware passa e os dois pesos estão íntegros.
     case pronto
@@ -119,8 +118,7 @@ extension ResultadoPreflight {
 
 /// Preflight de hardware e de pesos.
 ///
-/// A ordem é a do Passo 3 e importa: não faz sentido oferecer download de modelos
-/// para um Mac que nunca vai conseguir carregar os modelos.
+/// Verifica o hardware primeiro para evitar baixar modelos em um Mac incompatível.
 public struct Preflight: Sendable {
     /// Mantido conservadoramente durante a avaliação do Qwen3.5: só uma
     /// medição real pode autorizar reduzir o mínimo de hardware.

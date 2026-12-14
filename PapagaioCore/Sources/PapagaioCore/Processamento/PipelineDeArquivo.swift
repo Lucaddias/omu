@@ -4,13 +4,9 @@ import os
 /// Leva uma gravação de áudio bruto até `Arquivo` salvo: transcreve, agrupa em
 /// trechos, resume e persiste.
 ///
-/// Isto existia só dentro do `main.swift` da CLI — era por isso que gravar pelo
-/// app não produzia transcrição nem resumo. Aqui vira código de biblioteca,
-/// testável com motores falsos, e a interface só chama.
-///
 /// Recebe closures em vez dos protocolos `TranscriptionEngine`/
 /// `SummarizationEngine` por dois motivos: a transcrição precisa do parâmetro
-/// `speaker`, que não está no contrato do Passo 1, e a alternância de carga
+/// `speaker`, ausente do protocolo, e a alternância de carga
 /// entre os dois modelos é responsabilidade de `MotoresLocais`.
 public struct PipelineDeArquivo: Sendable {
     private static let logger = Logger(subsystem: "PapagaioCore", category: "Pipeline")
@@ -491,7 +487,6 @@ public struct PipelineDeArquivo: Sendable {
     /// Primeiro candidato que existe com conteúdo — a nova convenção primeiro,
     /// os legados como fallback natural. Sem nenhum, devolve o **primeiro**
     /// candidato: o `temConteudo` de quem chama transforma a ausência em `nil`.
-    /// (Antes devolvia o último — enganoso: parecia um fallback com conteúdo.)
     private static func primeiroComConteudo(_ pasta: URL, _ candidatos: [String]) -> URL {
         for nome in candidatos {
             let url = pasta.appendingPathComponent(nome)

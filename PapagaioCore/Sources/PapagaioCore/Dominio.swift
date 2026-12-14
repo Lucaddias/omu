@@ -105,10 +105,7 @@ public struct SegmentoDeFalante: Sendable, Equatable {
 
 // MARK: - Trecho
 
-/// Unidade navegável da transcrição. `start` é a chave da navegação do player
-/// (Passo 10) — não é índice, é tempo em segundos desde o início do áudio.
-///
-/// Contrato definido no Passo 1 do prompt mestre. Não altere sem justificar.
+/// Unidade navegável da transcrição. O player usa `start` em segundos desde o início do áudio.
 public struct Trecho: Sendable, Identifiable, Codable, Equatable {
     public let id: UUID
     public let start: TimeInterval
@@ -306,7 +303,7 @@ public struct NotaDaConversa: Sendable, Identifiable, Codable, Equatable {
 // MARK: - Resumo
 
 /// Saída estruturada da sumarização. O formato é forçado na decodificação por
-/// gramática GBNF + JSON schema no Passo 7 — ver skill `papagaio-summarization`.
+/// gramática GBNF e JSON Schema.
 public struct Resumo: Sendable, Codable, Equatable {
     public let titulo: String
     public let visaoGeral: String
@@ -444,17 +441,14 @@ public struct ProximoPasso: Sendable, Codable, Equatable {
 
 /// Uma gravação com sua transcrição e seu resumo.
 ///
-/// É um **struct de domínio**, não a entidade de persistência. O `@Model` do
-/// SwiftData entra no Passo 8 como detalhe do `SwiftDataRepository` e é mapeado
-/// para cá. Um `@Model` é classe e não é
-/// `Sendable`; se ele atravessasse o protocolo, `ArquivoRepository: Sendable`
-/// seria mentira.
+/// O `SwiftDataRepository` converte o `@Model` em um valor `Sendable` antes
+/// de retorná-lo pelo protocolo.
 public struct Arquivo: Sendable, Identifiable, Codable, Equatable {
     public let id: ArquivoID
     public var titulo: String
     public var criadoEm: Date
     public var duracao: TimeInterval
-    /// Caminho **relativo** ao container do app. Nunca absoluto — ver Passo 8.
+    /// Caminho **relativo** ao container do app.
     public var pastaRelativa: String
     public var espaco: EspacoID
     public var trechos: [Trecho]

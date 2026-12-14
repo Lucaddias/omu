@@ -3,10 +3,7 @@ import Foundation
 import OnnxApi
 #endif
 
-/// VAD neural de fala — modelo `silero_vad.onnx` (2,3 MB) rodando no ONNX
-/// Runtime (M.1), no lugar da antiga heurística de energia/achatamento
-/// espectral. O modelo distingue fala real de tom, DC e ruído — coisas que só
-/// a energia não separa.
+/// O modelo `silero_vad.onnx` (2,3 MB) usa ONNX Runtime para distinguir fala de tom, DC e ruído.
 ///
 /// Padrão do `ContextoWhisper`: ator (a sessão ONNX **não é thread-safe**),
 /// modelo residente entre chamadas, `descarregar()` sob pressão de memória

@@ -53,8 +53,7 @@ public struct Armazenamento: Sendable {
     /// Onde os pesos GGUF ficam: `<raiz>/Models`.
     ///
     /// Dentro do container, e não numa pasta do usuário: sob sandbox o app não
-    /// alcança `~/Documents` sem que o usuário escolha a pasta. É também o que
-    /// o downloader do Passo 3 preenche.
+    /// alcança `~/Documents` sem que o usuário escolha a pasta.
     public var pastaDeModelos: URL {
         raiz.appendingPathComponent(Self.pastaModelos, isDirectory: true)
     }

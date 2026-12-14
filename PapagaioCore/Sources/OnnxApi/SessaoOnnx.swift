@@ -3,8 +3,7 @@ import Foundation
 import Dispatch
 #endif
 // `internal`: o módulo C do onnxruntime não vaza para quem importa este
-// target — mesma regra de isolamento de `WhisperRuntime`/`LlamaRuntime`
-// (D-3.2). Só a API C atravessa esta fronteira.
+// target. O isolamento segue a mesma regra de `WhisperRuntime` e `LlamaRuntime`.
 internal import onnxruntime
 
 public enum ErroOnnx: Error, CustomStringConvertible, LocalizedError, Sendable {

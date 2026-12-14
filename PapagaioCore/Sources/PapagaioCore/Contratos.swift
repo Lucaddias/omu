@@ -43,7 +43,7 @@ public protocol DiarizationEngine: Sendable {
 /// `SwiftDataRepository`.
 ///
 /// A assinatura de `buscar` precisa sobreviver a uma eventual migração para
-/// FTS5 sem mudar — ver Passo 9.
+/// FTS5 sem mudar.
 public protocol ArquivoRepository: Sendable {
     func salvar(_ a: Arquivo) async throws
     func buscar(termo: String, espaco: EspacoID) async throws -> [Arquivo]

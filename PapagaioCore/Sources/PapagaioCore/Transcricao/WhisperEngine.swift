@@ -193,9 +193,7 @@ enum IdiomaDaTranscricao {
 
 /// Motor opcional de transcrição local com modelos Whisper.
 ///
-/// Chama o `whisper.cpp` **in-process**, pela biblioteca linkada no Passo 3.
-/// Nenhum `Process()`, nenhum binário do Homebrew — é o que permite manter
-/// estes pesos e a Mac App Store ao mesmo tempo (D-0.6).
+/// Chama o `whisper.cpp` no próprio processo para respeitar o sandbox da Mac App Store.
 public struct WhisperEngine: TranscriptionEngine {
     /// Um só lugar para o identificador: ele vai para `Arquivo.engineTranscricao`
     /// e para o registro no `CicloDeVidaDeModelos`, e os três divergirem seria
