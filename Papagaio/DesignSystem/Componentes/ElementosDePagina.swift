@@ -1,52 +1,5 @@
 import SwiftUI
 
-struct CabecalhoDePagina<Acoes: View>: View {
-    let titulo: String
-    let subtitulo: String?
-    @ViewBuilder let acoes: () -> Acoes
-
-    init(
-        titulo: String,
-        subtitulo: String? = nil,
-        @ViewBuilder acoes: @escaping () -> Acoes = { EmptyView() }
-    ) {
-        self.titulo = titulo
-        self.subtitulo = subtitulo
-        self.acoes = acoes
-    }
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .bottom, spacing: PapagaioTema.Espaco.largo) {
-                texto
-                Spacer(minLength: 16)
-                acoes()
-            }
-
-            VStack(alignment: .leading, spacing: PapagaioTema.Espaco.largo) {
-                texto
-                acoes()
-            }
-        }
-    }
-
-    private var texto: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-            Text(titulo.localized)
-                .font(PapagaioTema.Tipo.tituloDePagina)
-                .foregroundStyle(PapagaioTema.texto)
-                .lineLimit(2)
-                .minimumScaleFactor(0.82)
-            if let subtitulo {
-                Text(subtitulo.localized)
-                    .font(.title3)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
 struct CartaoDeEstadoVazio: View {
     let simbolo: String
     let titulo: String

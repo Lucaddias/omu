@@ -467,31 +467,3 @@ struct PessoasDaFichaDaEntrevista: View {
         return valores.joined(separator: "\n")
     }
 }
-
-struct BotaoDeFormatoDaEntrevista: View {
-    let titulo: String
-    let simbolo: String
-    let selecionado: Bool
-    let acao: () -> Void
-
-    var body: some View {
-        Button(action: acao) {
-            Label(titulo.localized, systemImage: simbolo)
-                .font(.callout.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .foregroundStyle(selecionado ? PapagaioTema.textoSobrePrimario : PapagaioTema.textoSecundario)
-                .frame(maxWidth: .infinity)
-                .frame(height: PapagaioTema.Altura.padrao)
-                .background(
-                    selecionado ? PapagaioTema.preenchimentoPrimario : PapagaioTema.superficie,
-                    in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                        .stroke(selecionado ? Color.clear : PapagaioTema.borda, lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-    }
-}

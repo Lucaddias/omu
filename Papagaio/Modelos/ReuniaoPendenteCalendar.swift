@@ -45,8 +45,4 @@ struct ReuniaoPendenteCalendar: Identifiable, Equatable, Codable, Sendable {
         if agora >= dataHora { return .emAndamento }
         return .futura
     }
-
-    var deveExibir: Bool { status != .expirada }
-    var estaNoPassado: Bool { Date() >= dataHora }
-    var tempoAteReuniao: TimeInterval { dataHora.timeIntervalSinceNow }
 }

@@ -67,9 +67,4 @@ enum RitmoDeProcessamento {
         guard !amostras.isEmpty else { return razaoInicial }
         return amostras.reduce(0, +) / Double(amostras.count)
     }
-
-    /// Para testes e para quando a máquina muda de condição de forma drástica.
-    static func esquecer() {
-        UserDefaults.standard.removeObject(forKey: chave)
-    }
 }

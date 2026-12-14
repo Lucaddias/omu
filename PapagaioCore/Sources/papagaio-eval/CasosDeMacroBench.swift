@@ -14,7 +14,6 @@ enum CasosDeMacroBench {
         var iteracoes: Int = 1
         var incluirResumo: Bool = true
         var incluirTraducao: Bool = true
-        var incluirDiarizacao: Bool = false
         /// Só as macros do Qwen, com aquecimento curto: A/B de mudanças no LlamaRuntime
         /// sem o custo dos micro-casos, do Whisper e de um segundo resumo completo.
         var somenteQwen: Bool = false

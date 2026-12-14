@@ -43,11 +43,6 @@ public actor SessaoOAuth {
 
     // MARK: - Consulta pública
 
-    public func estaAutenticado() async -> Bool {
-        await carregarSeNecessario()
-        return (try? await tokenDeAcesso()) != nil
-    }
-
     /// O token de acesso, válido para a chamada seguinte.
     ///
     /// Renova silenciosamente quando expirado; roda o fluxo completo quando

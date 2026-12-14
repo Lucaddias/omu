@@ -864,16 +864,6 @@ final class Biblioteca {
         }
     }
 
-    func restaurarTudoDaLixeira() async {
-        let arquivos = arquivosNaLixeira
-        guard !arquivos.isEmpty else { return }
-
-        for arquivo in arquivos {
-            _ = await restaurarDaLixeira(arquivo)
-            if erroDaLixeira != nil { break }
-        }
-    }
-
     func esvaziarLixeira() async {
         let arquivos = arquivosNaLixeira
         guard !arquivos.isEmpty else { return }

@@ -13,14 +13,6 @@ enum DestinoDeTarefa {
     case emAndamento
     case concluida
 
-    var titulo: String {
-        switch self {
-        case .naoIniciado: "Não iniciado".localized
-        case .emAndamento: "Em andamento".localized
-        case .concluida: "Concluída".localized
-        }
-    }
-
     var status: StatusDaTarefa {
         switch self {
         case .naoIniciado: .naoIniciado

@@ -328,10 +328,4 @@ final class ModelosViewModel {
         pesoEmDownload = nil
         progresso = nil
     }
-
-    /// Quanto já existe em disco de cada peso ainda incompleto — o download
-    /// retoma daí, e dizer isso evita a impressão de que 10 GB foram perdidos.
-    func bytesJaBaixados(de peso: PesoDeModelo) async -> Int64 {
-        await download.bytesParciais(de: peso)
-    }
 }

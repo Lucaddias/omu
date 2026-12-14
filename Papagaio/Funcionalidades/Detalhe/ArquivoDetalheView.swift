@@ -150,14 +150,6 @@ struct ArquivoDetalheView: View {
     private var metadados: MetadadosVisuaisDoArquivo {
         PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
     }
-    /// Vazio quando não foi preenchido; o cabeçalho assinala isso em vez de
-    /// esconder a linha, para o campo não parecer inexistente.
-    private var entrevistado: String {
-        listaDePessoas(metadados.entrevistado)
-    }
-    private var entrevistadores: String {
-        listaDePessoas(metadados.entrevistadores)
-    }
     private var participantes: Int {
         max(1, metadados.participantes ?? participantesDetectados)
     }
@@ -328,28 +320,11 @@ struct ArquivoDetalheView: View {
             indiceOcorrenciaBusca = 0
         }
     }
-    private var dicaBuscaTranscricao: some View {
-        HStack {
-            Spacer()
-            Text("Pesquisar na transcrição: Cmd + F".localized)
-                .font(.caption)
-                .foregroundStyle(PapagaioTema.textoSecundario)
-        }
-    }
-    private func falanteExibidoParaFala(_ fala: FalaDeFalante) -> String? {
-        if let f = fala.falanteAcustico { return f }
-        if let p = FalantePreservadoParaTrecho.obter(para: fala.id, arquivo: arquivo.id) { return p }
-        for tid in fala.trechoIds {
-            if let p = FalantePreservadoParaTrecho.obter(para: tid, arquivo: arquivo.id) { return p }
-        }
-        return nil
-    }
     private func falanteExibidoParaTrecho(_ trecho: Trecho) -> String? {
         if let d = trecho.falanteAcusticoDominante { return d }
         if let p = FalantePreservadoParaTrecho.obter(para: trecho.id, arquivo: arquivo.id) { return p }
         return trecho.palavras.first?.falanteAcustico
     }
-    private var notas: [NotaDaConversa] { notasEditaveis }
     private var podeIniciarTranscricao: Bool {
         trechos.isEmpty && !processando && !naFila
     }
@@ -890,40 +865,6 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    private var fichaDoCabecalho: some View {
-        // Fluxo em vez de linha rígida: com muitos nomes ela quebra dentro do
-        // próprio espaço, sem empurrar as abas nem sumir na borda da janela.
-        LayoutDeFluxo(espacoHorizontal: PapagaioTema.Espaco.medio, espacoVertical: PapagaioTema.Espaco.minimo) {
-            // Campo vazio continua visível, dizendo que não foi informado:
-            // sumir dava a impressão de que a ficha nem existia.
-            metadadoDoCabecalho(
-                entrevistado.isEmpty
-                    ? "Entrevistado não informado".localized
-                    : "\(rotuloDeEntrevistados(nomesDePessoas(entrevistado)).localized): \(entrevistado)",
-                simbolo: "person"
-            )
-            metadadoDoCabecalho(
-                entrevistadores.isEmpty
-                    ? "Entrevistador não informado".localized
-                    : "\(rotuloDeEntrevistadores(nomesDePessoas(entrevistadores)).localized): \(entrevistadores)",
-                simbolo: "person.crop.circle.badge.checkmark"
-            )
-            metadadoDoCabecalho(
-                metadados.formato.isEmpty ? "Modalidade não informada".localized : metadados.formato.localized,
-                simbolo: simboloDaModalidade(metadados.formato)
-            )
-            metadadoDoCabecalho(
-                participantes == 1 ? "1 participante".localized : "%d participantes".localized(participantes),
-                simbolo: participantes == 1 ? "person" : "person.2"
-            )
-            metadadoDoCabecalho(
-                DataDigitada.textoComHora(de: arquivo.criadoEm),
-                simbolo: "calendar"
-            )
-            metadadoDoCabecalho(arquivo.duracao.comoDuracaoPorExtenso, simbolo: "clock")
-        }
-    }
-
     private func abrirEditorDeInformacoes() {
         tituloEditado = titulo
         entrevistadoEditado = metadados.entrevistado
@@ -978,17 +919,6 @@ struct ArquivoDetalheView: View {
         case "Online": "video"
         default: "questionmark.circle"
         }
-    }
-
-    private func metadadoDoCabecalho(_ texto: String, simbolo: String) -> some View {
-        Label(texto, systemImage: simbolo)
-            .font(PapagaioTema.Tipo.apoio)
-            .foregroundStyle(PapagaioTema.textoSecundario)
-            .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-            // `LayoutDeFluxo` mede cada item pelo tamanho natural; sem isto o
-            // rótulo comprido tentaria ocupar a linha toda.
-            .fixedSize(horizontal: true, vertical: false)
     }
 
     private var seletorDeSecao: some View {

@@ -23,11 +23,6 @@ struct ResultadoBench: Codable {
     let amostrasSegundos: [Double]?
     let unidade: String?          // ex.: "s/segundo de áudio", "op/s"
     let detalhes: [String: String]?
-
-    var porSegundo: Double {
-        guard segundosMedio > 0 else { return 0 }
-        return 1.0 / segundosMedio
-    }
 }
 
 struct RelatorioBench: Codable {

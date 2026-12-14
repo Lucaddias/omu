@@ -865,18 +865,6 @@ struct ContentView: View {
         atualizarEspacoDaBiblioteca()
     }
 
-    /// Entra no contexto de equipe mesmo sem equipe alguma — é lá que mora o
-    /// estado vazio que convida a criar a primeira.
-    private func selecionarEquipe() {
-        guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
-        contextoDaConta = .equipe
-        if let equipeAtiva {
-            equipeAtivaID = equipeAtiva.id
-            garantirEspacoParaEquipe(id: equipeAtiva.id)
-            atualizarEspacoDaBiblioteca()
-        }
-    }
-
     private func usarEquipe(_ equipe: EquipeDisponivel) {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
         contextoDaConta = .equipe

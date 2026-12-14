@@ -166,12 +166,6 @@ enum MidiasDaConversa {
         defaults.set(dados, forKey: chave(arquivoID))
     }
 
-    static func removerTodas(em defaults: UserDefaults = .standard) {
-        for chave in defaults.dictionaryRepresentation().keys where chave.hasPrefix("midiasDaConversa.") {
-            defaults.removeObject(forKey: chave)
-        }
-    }
-
     static func remover(_ arquivoID: ArquivoID, em defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: chave(arquivoID))
     }

@@ -42,8 +42,6 @@ struct VersoesComprovadasCloudKit: Sendable {
 
     private var versoes: [ChaveDeRegistroCloudKit: Versao] = [:]
 
-    var isEmpty: Bool { versoes.isEmpty }
-
     /// Sem etiqueta ou sem revisão legível, nada fica comprovado.
     mutating func registrar(_ chave: ChaveDeRegistroCloudKit, etiqueta: String?, revisao: Date?) {
         guard let etiqueta, !etiqueta.isEmpty, let revisao else {

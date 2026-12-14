@@ -73,8 +73,6 @@ final class SessaoOAuthGoogle: Sendable {
     private let autorizacaoEndpoint = URL(string: "https://accounts.google.com/o/oauth2/v2/auth")!
     private let tokenEndpoint = URL(string: "https://oauth2.googleapis.com/token")!
     private let revogacaoEndpoint = URL(string: "https://oauth2.googleapis.com/revoke")!
-    private let userinfoEndpoint = URL(string: "https://www.googleapis.com/oauth2/v3/userinfo")!
-
     private let escopos = "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/userinfo.email"
 
     init(
@@ -363,17 +361,6 @@ final class SessaoOAuthGoogle: Sendable {
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
         return (verificador, desafio)
-    }
-
-    func obterInfoConta(accessToken: String) async throws -> (email: String, nome: String?) {
-        var pedido = URLRequest(url: userinfoEndpoint)
-        pedido.timeoutInterval = 15
-        pedido.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        let (dados, _) = try await sessao.dadosMedidos(for: pedido, canal: .oauthGoogle)
-        let json = try corpoJSON(dados)
-        let email = (json["email"] as? String) ?? ""
-        let nome = json["name"] as? String
-        return (email, nome)
     }
 }
 

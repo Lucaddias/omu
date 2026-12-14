@@ -81,8 +81,6 @@ public actor SessaoOnnx {
     }
 #endif
 
-    public var carregado: Bool { caixa.sessao != nil }
-
     /// Cria o ambiente e carrega o modelo. Idempotente.
     public func carregar() throws {
         guard caixa.sessao == nil else { return }

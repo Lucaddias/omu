@@ -152,18 +152,6 @@ enum AparenciaDoCartao {
         decodificados.setObject(imagem, forKey: chave)
         return imagem
     }
-
-    /// Remove personalizações vinculadas às conversas da conta atual.
-    @MainActor
-    static func removerTodas(em defaults: UserDefaults = .standard) {
-        let prefixos = [prefixoCor, prefixoBanner, prefixoAjuste, prefixoSemCor]
-        for chave in defaults.dictionaryRepresentation().keys
-        where prefixos.contains(where: chave.hasPrefix) {
-            defaults.removeObject(forKey: chave)
-        }
-        urlsResolvidas.removeAll()
-        decodificados.removeAllObjects()
-    }
 }
 
 extension Color {

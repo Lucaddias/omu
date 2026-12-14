@@ -115,53 +115,6 @@ public static func parseDate(_ string: String) -> Date? {
         formatador.timeZone = TimeZone(secondsFromGMT: 0)
         return formatador.date(from: string)
     }
-
-    /// Creates a ReuniaoExterna from a Google Calendar event dictionary
-    public static func fromGoogleEvent(_ evento: [String: Any]) -> ReuniaoExterna? {
-        guard let id = evento["id"] as? String,
-              !id.isEmpty
-        else { return nil }
-
-        let titulo = (evento["summary"] as? String) ?? "Evento sem título"
-
-        let inicio: Date
-        if let startDateTime = evento["start"] as? [String: Any],
-           let dateTimeStr = startDateTime["dateTime"] as? String {
-            inicio = Self.parseDateTime(dateTimeStr) ?? Date()
-        } else if let startDate = evento["start"] as? [String: Any],
-                  let dateStr = startDate["date"] as? String {
-            inicio = Self.parseDate(dateStr) ?? Date()
-        } else {
-            inicio = Date()
-        }
-
-        let participantes: [ParticipanteDaReuniao]
-        if let attendees = evento["attendees"] as? [[String: Any]] {
-            participantes = attendees.compactMap { a -> ParticipanteDaReuniao? in
-                let email = (a["email"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let nome = (a["displayName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let isSelf = (a["self"] as? Bool) ?? false
-                let isOrganizer = (a["organizer"] as? Bool) ?? false
-                let status = a["responseStatus"] as? String
-                if (email == nil || email?.isEmpty == true) && (nome == nil || nome?.isEmpty == true) { return nil }
-                return ParticipanteDaReuniao(nome: nome, email: email, isSelf: isSelf, isOrganizer: isOrganizer, responseStatus: status)
-            }
-        } else {
-            participantes = []
-        }
-
-        let notas = evento["description"] as? String
-
-        return ReuniaoExterna(
-            id: id,
-            titulo: titulo,
-            data: inicio,
-            participantes: participantes,
-            notas: notas,
-            resumo: nil,
-            transcricao: nil
-        )
-    }
 }
 
 /// Contrato de uma fonte de reuniões externas.

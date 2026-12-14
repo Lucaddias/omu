@@ -190,12 +190,6 @@ enum LixeiraDeMidia {
         if !falhas.isEmpty { throw Erro.falhaAoEsvaziar(falhas.count) }
     }
 
-    /// A biblioteca já removeu a pasta de gravações inteira. Aqui descartamos
-    /// só os metadados, sem seguir caminhos absolutos fora do container.
-    static func limparRegistros(em defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: chave)
-    }
-
     /// Descarta referências a mídias de uma conversa cuja pasta já foi
     /// removida pela exclusão definitiva.
     static func removerRegistros(
