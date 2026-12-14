@@ -472,28 +472,6 @@ if os.path.exists("tmp/keys.json"):
 else:
     found_keys = list(TRANSLATIONS.keys())
 
-# Gera TabelaDeStrings.swift
-def generate_swift_table(translations, output_path):
-    lines = [
-        "import Foundation",
-        "",
-        "/// Tabela canônica de traduções para Inglês US (regionalização integral).",
-        "/// Garante que todos os textos regionalizados resolvam com latência zero e 100% de confiabilidade.",
-        "public enum TabelaDeStrings: Sendable {",
-        "    public static let en: [String: String] = ["
-    ]
-    for k in sorted(translations.keys()):
-        v = translations[k]
-        escaped_k = k.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-        escaped_v = v.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-        lines.append(f"        \"{escaped_k}\": \"{escaped_v}\",")
-    lines.append("    ]")
-    lines.append("}")
-    lines.append("")
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    print(f"Generated Swift table with {len(translations)} entries at {output_path}")
-
 # Gera Localizable.xcstrings
 def generate_xcstrings(translations, output_path):
     strings_dict = {}

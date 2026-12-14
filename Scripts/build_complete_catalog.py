@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from Scripts.generate_translations import TRANSLATIONS, generate_xcstrings, generate_swift_table
+from Scripts.generate_translations import TRANSLATIONS, generate_xcstrings
 
 # Mapeamento completo e preciso para todas as chaves pendentes
 EXTRA_TRANSLATIONS = {
@@ -816,11 +816,9 @@ def main():
                 merged[m] = m
 
     xcstrings_path = str(ROOT / "Papagaio/Localizable.xcstrings")
-    swift_table_path = str(ROOT / "Papagaio/Suporte/TabelaDeStrings.swift")
 
     generate_xcstrings(merged, xcstrings_path)
-    generate_swift_table(merged, swift_table_path)
-    print(f"Successfully generated catalog and Swift table with {len(merged)} total strings!")
+    print(f"Successfully generated catalog with {len(merged)} total strings!")
 
 if __name__ == "__main__":
     main()
