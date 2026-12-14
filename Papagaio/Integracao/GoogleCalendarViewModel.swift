@@ -43,8 +43,8 @@ final class GoogleCalendarViewModel {
         self.reunioesIgnoradas = estadoDasReunioes.reunioesIgnoradas()
     }
 
-    /// Reconexão automática só é legítima quando já houve consentimento e há uma credencial persistida. Ter Client ID no build apenas habilita o botão de conexão; não autoriza rede nem abertura de navegador. UMA única leitura de Keychain, só de atributos (sem `kSecReturnData`): checar existência não
-    /// decifra o segredo, então o launch não dispara prompt. O sinal canônico é o `refresh_token` (longa duração); o `access_token` (curto, rotativo) só é lido no uso/refresh, dentro de `SessaoOAuthGoogle.tokenDeAcesso`. Antes, dois `carregar` (refresh + access) disparavam dois prompts logo na abertura.
+    /// Reconexão automática só é legítima quando já houve consentimento e há uma credencial
+    /// persistida.
     var temAutorizacaoPersistida: Bool {
         !cofre.contasExistentes(entre: ["refresh_token"]).isEmpty
     }
@@ -108,8 +108,8 @@ final class GoogleCalendarViewModel {
         estado = .desconectado
     }
 
-    /// Interrompe o estado local sem depender da rede. A cascata de exclusão apaga o Keychain em seguida, inclusive quando a
-    /// reconexão havia falhado antes de criar uma sessão em memória.
+    /// Interrompe o estado local sem depender da rede. A cascata de exclusão apaga o Keychain em seguida,
+    /// inclusive quando a reconexão havia falhado antes de criar uma sessão em memória.
     func encerrarLocalmenteParaExclusaoDoPerfil() async {
         let timer = timerDeSincronizacao
         timer?.cancel()
@@ -167,8 +167,8 @@ final class GoogleCalendarViewModel {
             falhaDeImportacao = nil
             registro.info("\(self.reunioesPendentes.count) reuniões pendentes carregadas do Google Calendar")
         } catch ErroOAuthGoogle.semRefreshToken {
-            // O Google invalidou a sessão (revogação, troca de senha, validade do cliente em teste). Continuar "conectado" com
-            // o temporizador ligado só repetiria a falha a cada 15 minutos.
+            // O Google invalidou a sessão (revogação, troca de senha, validade do cliente em teste).
+            // Continuar "conectado" com o temporizador ligado só repetiria a falha a cada 15 minutos.
             registro.info("Sessão do Google Calendar expirou — aguardando nova conexão")
             timerDeSincronizacao?.cancel()
             timerDeSincronizacao = nil
@@ -185,8 +185,8 @@ final class GoogleCalendarViewModel {
         "A sessão do Google Calendar expirou. Conecte de novo.".localized
     }
 
-    /// Importa um arquivo de áudio local para uma reunião pendente e cria o Arquivo definitivo na biblioteca (com transcrição
-    /// na fila). Não exige conexão: a pendente já está em memória.
+    /// Importa um arquivo de áudio local para uma reunião pendente e cria o Arquivo definitivo na
+    /// biblioteca (com transcrição na fila). Não exige conexão: a pendente já está em memória.
     @discardableResult
     func importarAudioParaReuniao(
         _ pendente: ReuniaoPendenteCalendar,

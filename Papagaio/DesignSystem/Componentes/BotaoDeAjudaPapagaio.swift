@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// O hover expõe a ajuda. O popover evita recorte entre contêineres, onde zIndex só ordena irmãos diretos.
-/// A abertura inferior mantém o ponteiro sobre o ícone, mas a janela do popover captura cliques na área coberta.
+/// O hover expõe a ajuda. O popover evita recorte entre contêineres, onde zIndex só ordena irmãos
+/// diretos. A abertura inferior mantém o ponteiro sobre o ícone, mas a janela do popover captura cliques na
+/// área coberta.
 struct BotaoDeAjudaPapagaio: View {
     let texto: String
     var ajuda: String = "Sobre esta tela".localized

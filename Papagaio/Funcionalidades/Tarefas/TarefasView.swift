@@ -20,8 +20,8 @@ struct TarefasView: View {
     @State private var statusDoEditor: StatusDaTarefa = .naoIniciado
     @State private var prazoDoEditor = Date()
     @State private var larguraDoQuadro: CGFloat?
-    /// Cada coluna tem seu próprio botão de olho, na própria tag do cabeçalho — persistido por coluna, pra quem prefere o
-    /// quadro sem uma delas não decidir de novo toda vez que abre o app.
+    /// Cada coluna tem seu próprio botão de olho, na própria tag do cabeçalho — persistido por coluna,
+    /// pra quem prefere o quadro sem uma delas não decidir de novo toda vez que abre o app.
     @AppStorage("ocultarColunaNaoIniciado") private var ocultarColunaNaoIniciado = false
     @AppStorage("ocultarColunaEmAndamento") private var ocultarColunaEmAndamento = false
     @AppStorage("ocultarColunaConcluidas") private var ocultarColunaConcluidas = false
@@ -30,14 +30,13 @@ struct TarefasView: View {
     /// Altura real do cabeçalho (título + cards de conversa), para a zona de
     /// rolagem automática do arraste nunca cobrir nada clicável ali em cima.
     @State private var alturaDoCabecalho: CGFloat = 0
-    /// Altura do cabeçalho do próprio quadro (título "Todas as tarefas" + filtros de prioridade/data). Ficava de fora da conta acima — a zona de rolagem começava exatamente
-    /// onde o quadro começa, cobrindo esses filtros (principalmente quando o cabeçalho quebra em duas linhas em telas estreitas) e os botões paravam de responder a clique.
+    /// Altura do cabeçalho do próprio quadro (título "Todas as tarefas" + filtros de prioridade/data).
     @State private var alturaDoCabecalhoDoKanban: CGFloat = 0
     /// Tarefas escondidas uma a uma (pelo `id` composto de `TarefaGeral`),
     /// independente de status ou coluna — ver `TarefasOcultasStore`.
     @State private var tarefasOcultas: Set<String> = TarefasOcultasStore.carregar()
-    /// Sem isto ligado, uma tarefa oculta simplesmente não aparece em canto nenhum do quadro — não dava pra saber que existia,
-    /// nem pra desmarcá-la de volta.
+    /// Sem isto ligado, uma tarefa oculta não aparece em canto nenhum do quadro — não dava pra saber que
+    /// existia, nem pra desmarcá-la de volta.
     @AppStorage("mostrarTarefasOcultas") private var mostrarTarefasOcultas = false
 
     private var conversas: [Arquivo] {
@@ -69,8 +68,6 @@ struct TarefasView: View {
         }
 
         guard !termo.isEmpty else { return filtradasPorSelecao }
-        // A mesma lógica da busca na Biblioteca: título, descrição, data e duração da conversa, além do que já era buscado na
-        // própria tarefa (título, origem, responsável) e, agora, o prazo e a descrição dela.
         return filtradasPorSelecao.compactMap { conversa in
             let dataDaConversa = DataDigitada.texto(de: conversa.arquivo.criadoEm)
             let duracaoDaConversa = conversa.arquivo.duracao.comoDuracaoPorExtenso
@@ -108,8 +105,7 @@ struct TarefasView: View {
             filtroDeDeadline.inclui(tarefa.tarefa.prazo)
         }
 
-        // Tarefa oculta some do quadro por completo a não ser que "Mostrar tarefas ocultas" esteja ligado — aí ela continua
-        // aparecendo (só meio apagada, ver `CartaoDeTarefaGeral`), pra dar pra desmarcá-la.
+        // O modo de mostrar ocultas precisa exibi-las no quadro para permitir reverter a escolha.
         let semOcultas = mostrarTarefasOcultas
             ? filtradas
             : filtradas.filter { !tarefasOcultas.contains($0.id) }
@@ -124,7 +120,8 @@ struct TarefasView: View {
         }
     }
 
-    /// Prioridade não muda a coluna inicial. Exclua vencidas desta coluna mesmo quando Atrasada estiver recolhida, pois a contagem continua lá.
+    /// Prioridade não muda a coluna inicial. Exclua vencidas desta coluna mesmo quando Atrasada estiver
+    /// recolhida, pois a contagem continua lá.
     private var tarefasNaoIniciadas: [TarefaGeral] {
         tarefasVisiveis.filter { $0.tarefa.status == .naoIniciado && !atrasada($0) }
     }
@@ -137,13 +134,14 @@ struct TarefasView: View {
         tarefasVisiveis.filter { $0.tarefa.status == .concluida }
     }
 
-    /// Recorte, não status: reúne "Não iniciado" e "Em andamento" com prazo já vencido, tirando as duas de onde estariam normalmente — em vez de aparecer em dois lugares,
-    /// a tarefa muda de coluna assim que atrasa. Concluída nunca entra aqui, mesmo com prazo vencido: o que já foi feito não está mais "atrasado" pra ninguém decidir.
+    /// Concluída nunca entra aqui, mesmo com prazo vencido: o que já foi feito não está mais "atrasado"
+    /// pra ninguém decidir.
     private var tarefasAtrasadas: [TarefaGeral] {
         tarefasVisiveis.filter { $0.tarefa.status != .concluida && atrasada($0) }
     }
 
-    /// Compare dias para coincidir com os selos dos cartões. Exclua tarefas com atraso reconhecido ao movê-las.
+    /// Compare dias para coincidir com os selos dos cartões. Exclua tarefas com atraso reconhecido ao
+    /// movê-las.
     private func atrasada(_ tarefa: TarefaGeral) -> Bool {
         guard let prazo = tarefa.tarefa.prazo,
               tarefa.tarefa.status != .concluida,
@@ -155,7 +153,8 @@ struct TarefasView: View {
     var body: some View {
         ScrollView {
                 VStack(alignment: .leading, spacing: PapagaioTema.Espaco.pagina) {
-                    // Meça o cabeçalho para que a zona de rolagem não intercepte filtros nem cartões, mesmo após quebra do título.
+                    // Meça o cabeçalho para que a zona de rolagem não intercepte filtros nem cartões,
+                    // mesmo após quebra do título.
                     VStack(alignment: .leading, spacing: PapagaioTema.Espaco.pagina) {
                         cabecalhoDoPainel
 
@@ -180,14 +179,13 @@ struct TarefasView: View {
                 .larguraDeConteudoPapagaio()
                 .padding(.horizontal, PapagaioTema.espacamentoDePagina)
                 .padding(.vertical, PapagaioTema.espacamentoDePagina)
-                // O botão flutuante não pode cobrir o último card. Esta área também deixa uma faixa livre para levar o cursor
-                // até a borda e acionar a rolagem durante o arraste.
+                // O botão flutuante não pode cobrir o último card. Esta área também deixa uma faixa
+                // livre para levar o cursor até a borda e acionar a rolagem durante o arraste.
                 .padding(.bottom, 82)
             }
             .background(LeitorDeScrollView { scrollViewDoKanban = $0 })
             .overlay(alignment: .top) {
                 // A faixa de rolagem por arraste tem 16 pt e recuo medido para liberar cliques no cabeçalho.
-                // A margem extra também protege o menu do primeiro cartão contra variações na altura da tag da coluna.
                 ZonaDeRolagemDuranteArrasto(scrollView: scrollViewDoKanban, direcao: .cima, altura: 16)
                     .padding(.top, PapagaioTema.espacamentoDePagina + alturaDoCabecalho + PapagaioTema.Espaco.pagina + alturaDoCabecalhoDoKanban + PapagaioTema.Espaco.largo + Self.alturaDaTagDaColuna + Self.margemDeSegurancaDaZona)
             }
@@ -235,15 +233,15 @@ struct TarefasView: View {
     /// O título dentro de um cartão próprio — mesmo tratamento do cabeçalho
     /// da Biblioteca, que também vive separado da grade abaixo dele.
     private var cabecalhoDoPainel: some View {
-        // O "i" no lugar do subtítulo fixo — mesmo tratamento que a Biblioteca já usa: a explicação aparece ao passar o mouse,
-        // e não ocupa uma linha inteira que só se lê uma vez.
+        // O "i" no lugar do subtítulo fixo — mesmo tratamento que a Biblioteca já usa: a explicação
+        // aparece ao passar o mouse, e não ocupa uma linha inteira que só se lê uma vez.
         HStack(alignment: .center, spacing: PapagaioTema.Espaco.curto) {
             Text("Painel de Tarefas".localized)
                 .font(PapagaioTema.Tipo.tituloDePagina)
                 .foregroundStyle(PapagaioTema.texto)
 
-            // Nudge de +3pt: mesmo com `alignment: .center`, o círculo do "i" ficava visivelmente acima do centro óptico da
-            // letra bold de 30pt (ver o mesmo ajuste e comentário em `BibliotecaHomeView.cabecalhoDaBiblioteca`).
+            // Nudge de +3pt: mesmo com `alignment: .center`, o círculo do "i" ficava visivelmente acima do
+            // centro óptico da letra bold de 30pt.
             BotaoDeAjudaPapagaio(
                 texto: "Gerencie as tarefas geradas a partir das suas conversas.".localized,
                 ajuda: "Sobre o painel de tarefas".localized,
@@ -274,8 +272,8 @@ struct TarefasView: View {
                     .textCase(.uppercase)
                     .foregroundStyle(PapagaioTema.textoSecundario)
 
-                // Mesmo tratamento da contagem na tag de cada coluna do quadro logo abaixo — uma pastilha ao lado do rótulo,
-                // não outro texto solto competindo com ele.
+                // Mesmo tratamento da contagem na tag de cada coluna do quadro logo abaixo — uma pastilha
+                // ao lado do rótulo, não outro texto solto competindo com ele.
                 Text("\(tarefasPorConversa.count) \(tarefasPorConversa.count == 1 ? "Conversa".localized : "Conversas".localized)")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(PapagaioTema.textoSecundario)
@@ -296,8 +294,7 @@ struct TarefasView: View {
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                // `.top`, e não o padrão `.center`: os cartões não têm mais altura fixa (um título comprido agora estica em vez
-                // de truncar), e centralizados um cartão mais alto deixava os vizinhos baixos flutuando no meio da fileira.
+                // Alinhe pelo topo para que cartões de alturas diferentes comecem na mesma linha.
                 HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
                     ForEach(tarefasPorConversa) { conversa in
                         CartaoFiltroDeConversaTarefa(
@@ -329,8 +326,8 @@ struct TarefasView: View {
                 .frame(maxWidth: .infinity, minHeight: 240)
                 .cartaoPapagaio()
             } else {
-                // `AnyLayout` decidido pela largura medida, e não `ViewThatFits`: o quadro tem de empilhar quando a *janela*
-                // aperta, nunca por causa do texto que está dentro dele. Ver `cabeEmColunas`.
+                // `AnyLayout` decidido pela largura medida, e não `ViewThatFits`: o quadro tem de empilhar
+                // quando a *janela* aperta, nunca por causa do texto que está dentro dele.
                 let arranjo = cabeEmColunas
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: PapagaioTema.Espaco.largo))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: PapagaioTema.Espaco.medio))
@@ -357,7 +354,8 @@ struct TarefasView: View {
                         destino: .concluida,
                         oculta: $ocultarColunaConcluidas
                     )
-                    // Soltar em Atrasadas muda o status para Não iniciado. O filtro de prazo decide se o cartão volta à coluna Atrasadas.
+                    // Soltar em Atrasadas muda o status para Não iniciado. O filtro de prazo decide se o
+                    // cartão volta à coluna Atrasadas.
                     coluna(
                         titulo: "Atrasada".localized,
                         cor: PapagaioTema.perigo,
@@ -394,8 +392,8 @@ struct TarefasView: View {
 
     private var resumoDoKanban: some View {
         HStack(alignment: .firstTextBaseline, spacing: PapagaioTema.Espaco.medio) {
-            // Sem limite de linha, e sem truncar: o título vem do nome da conversa (ou de "N conversas selecionadas"), tamanho fora do controle da tela — cortar com "..."
-            // escondia informação que a pessoa clicou justamente para ver. `layoutPriority` continua garantindo que ele ganha espaço dos filtros antes de quebrar linha à toa.
+            // `layoutPriority` continua garantindo que ele ganha espaço dos filtros antes de quebrar linha
+            // à toa.
             Label(tituloDoKanban, systemImage: "list.clipboard")
                 .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(PapagaioTema.texto)
@@ -459,20 +457,23 @@ struct TarefasView: View {
     /// A zona começa após a tag de 30 pt e o padding vertical de 10 pt para preservar o clique no olho.
     private static let alturaDaTagDaColuna: CGFloat = 46
 
-    /// Deixe margem adicional para a zona de arraste não interceptar o menu do primeiro cartão. Isso atrasa um pouco o início da rolagem.
+    /// Deixe margem adicional para a zona de arraste não interceptar o menu do primeiro cartão. Isso atrasa
+    /// um pouco o início da rolagem.
     private static let margemDeSegurancaDaZona: CGFloat = 40
 
-    /// Use a largura da janela. ViewThatFits considera o título sem quebra e pode empilhar o quadro quando uma tarefa longa muda de coluna.
+    /// Use a largura da janela. ViewThatFits considera o título sem quebra e pode empilhar o quadro quando
+    /// uma tarefa longa muda de coluna.
     private var cabeEmColunas: Bool {
         // Antes da primeira medida, assume que cabe: a janela padrão comporta.
         guard let larguraDoQuadro else { return true }
-        // Sempre 4: as quatro tags do cabeçalho ficam na fileira mesmo com a lista de cartões de alguma coluna recolhida (ver
-        // `oculta` em `ColunaDeTarefasGerais`) — só a altura muda, não a largura.
+        // Sempre 4: as quatro tags do cabeçalho ficam na fileira mesmo com a lista de cartões de alguma
+        // coluna recolhida — só a altura muda, não a largura.
         let numeroDeColunas: CGFloat = 4
         return larguraDoQuadro >= Self.larguraMinimaDaColuna * numeroDeColunas + PapagaioTema.Espaco.largo * (numeroDeColunas - 1)
     }
 
-    /// Abaixo desta largura, título e filtros recebem linhas separadas. Assim o texto nunca é espremido entre os dois menus.
+    /// Abaixo desta largura, título e filtros recebem linhas separadas. Assim o texto nunca é espremido
+    /// entre os dois menus.
     private var cabeCabecalhoEmUmaLinha: Bool {
         guard let larguraDoQuadro else { return true }
         return larguraDoQuadro >= 960
@@ -527,7 +528,8 @@ struct ZonaDeRolagemDuranteArrasto: View {
 
     let scrollView: NSScrollView?
     let direcao: Direcao
-    /// A faixa padrão de 128 pt facilita o arraste perto da borda. No topo, use faixa menor para liberar o primeiro cartão e os controles.
+    /// A faixa padrão de 128 pt facilita o arraste perto da borda. No topo, use faixa menor para liberar o
+    /// primeiro cartão e os controles.
     var altura: CGFloat = 128
     @State private var tarefaDeRolagem: Task<Void, Never>?
 
@@ -540,8 +542,8 @@ struct ZonaDeRolagemDuranteArrasto: View {
                 guard ativo else { return }
 
                 tarefaDeRolagem = Task { @MainActor in
-                    // Um pequeno atraso evita disparos acidentais. Depois a lista se move em passos curtos enquanto o card
-                    // estiver na borda, como a rolagem nativa de uma lista.
+                    // Um pequeno atraso evita disparos acidentais. Depois a lista se move em passos curtos
+                    // enquanto o card estiver na borda, como a rolagem nativa de uma lista.
                     try? await Task.sleep(for: .milliseconds(120))
                     while !Task.isCancelled {
                         guard let scrollView else { return }
@@ -558,7 +560,8 @@ struct ZonaDeRolagemDuranteArrasto: View {
         let areaVisivel = scrollView.contentView.bounds
         let alturaDoDocumento = scrollView.documentView?.bounds.height ?? areaVisivel.height
         let limite = max(0, alturaDoDocumento - areaVisivel.height)
-        // Devagar o bastante para escolher o destino; contínuo o bastante para a página acompanhar o cartão arrastado.
+        // Devagar o bastante para escolher o destino; contínuo o bastante para a página acompanhar o
+        // cartão arrastado.
         let delta: CGFloat = direcao == .cima ? -18 : 18
         let proximaPosicao = min(max(0, areaVisivel.origin.y + delta), limite)
         scrollView.contentView.scroll(to: NSPoint(x: areaVisivel.origin.x, y: proximaPosicao))
@@ -572,8 +575,8 @@ struct LeitorDeScrollView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         DispatchQueue.main.async { procurarScrollView(aPartirDe: view) }
-        // Em algumas composições de ScrollView o `background` entra na hierarquia um ciclo depois. Repetir uma vez evita que o
-        // leitor fique com `nil` e o auto-scroll simplesmente não tenha alvo.
+        // Em algumas composições de ScrollView o `background` entra na hierarquia um ciclo depois. Repetir
+        // uma vez evita que o leitor fique com `nil` e o auto-scroll não tenha alvo.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             procurarScrollView(aPartirDe: view)
         }
@@ -615,8 +618,8 @@ extension TarefasView {
     }
 
     private func abrirCriacaoDeTarefa() {
-        // Fecha antes de reabrir (ver comentário em `abrirEdicao`): garante que o `.sheet(isPresented:)` sempre veja uma
-        // transição de verdade de fechado pra aberto, mesmo se já houvesse um editor na tela.
+        // Fecha antes de reabrir: garante que o `.sheet(isPresented:)` sempre veja uma transição de fechado
+        // pra aberto, mesmo se já houvesse um editor na tela.
         exibindoEditor = false
         DispatchQueue.main.async {
             tarefaEmEdicao = nil
@@ -632,7 +635,8 @@ extension TarefasView {
     }
 
     private func abrirEdicao(_ tarefa: TarefaGeral) {
-        // Feche a sheet e reabra no próximo ciclo para criar a transição false → true. Alterar apenas os bindings preservaria o modo anterior do formulário.
+        // Feche a sheet e reabra no próximo ciclo para criar a transição false → true. Alterar apenas os
+        // bindings preservaria o modo anterior do formulário.
         exibindoEditor = false
         DispatchQueue.main.async {
             tarefaEmEdicao = tarefa
@@ -657,8 +661,7 @@ extension TarefasView {
 
         let descricao = descricaoDoEditor.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // Prazo trocado à mão no formulário: o reconhecimento de atraso de um prazo anterior não vale mais pra este novo prazo — se o novo também já estiver
-        // vencido, a tarefa deve voltar a contar como "Atrasada" normalmente, não continuar "perdoada" por causa de um arraste antigo com outra data.
+        // Ao editar o prazo, invalide o reconhecimento de atraso que pertencia à data anterior.
         let prazoMudou = tarefaEmEdicao?.tarefa.prazo != prazoDoEditor
         let tarefaAtualizada = TarefaDaConversa(
             id: tarefaEmEdicao?.tarefa.id ?? UUID(),

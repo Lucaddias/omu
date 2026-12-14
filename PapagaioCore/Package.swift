@@ -21,16 +21,16 @@ let package = Package(
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.5"),
     ],
     targets: [
-        // Runtimes locais, pré-compilados com backend Metal. Baixados por Scripts/bootstrap-runtimes.sh (versão + SHA-256
-        // fixados), fora do git por causa do tamanho (~1 GB + 52 MB do ONNX Runtime).
+        // Runtimes locais, pré-compilados com backend Metal. Baixados por Scripts/bootstrap-runtimes.sh
+        // (versão + SHA-256 fixados), fora do git por causa do tamanho (~1 GB + 52 MB do ONNX Runtime).
         .binaryTarget(name: "whisper", path: "Frameworks/whisper.xcframework"),
         .binaryTarget(name: "llama", path: "Frameworks/llama.xcframework"),
-        // ONNX Runtime: roda o Silero VAD em CPU. O pod archive oficial não publica module map; o bootstrap acrescenta um ao
-        // framework (ver Scripts/bootstrap-runtimes.sh).
+        // ONNX Runtime: roda o Silero VAD em CPU. O pod archive oficial não publica module map; o bootstrap
+        // acrescenta um ao framework.
         .binaryTarget(name: "onnxruntime", path: "Frameworks/onnxruntime.xcframework"),
 
-        // Isole whisper e llama em targets porque suas versões de ggml têm definições incompatíveis no mesmo módulo C.
-        // O ONNX segue a mesma fronteira embora use símbolos próprios.
+        // Isole whisper e llama em targets porque suas versões de ggml têm definições incompatíveis no
+        // mesmo módulo C. O ONNX segue a mesma fronteira embora use símbolos próprios.
         .target(
             name: "WhisperRuntime",
             dependencies: ["whisper"],
@@ -51,16 +51,15 @@ let package = Package(
             linkerSettings: [.linkedLibrary("c++")]
         ),
 
-        // Wrapper Sendable sobre o FluidAudio (diarização offline). O target é isolado por causa do CoreML: MLModel não é
-        // Sendable, e a fronteira do módulo impede que os tipos do FluidAudio vazem para o domínio.
+        // O módulo isola os tipos do FluidAudio e do CoreML porque MLModel não é Sendable.
         .target(
             name: "DiarizationRuntime",
             dependencies: ["FluidAudio"],
             swiftSettings: swiftSettings
         ),
 
-        // Biblioteca de domínio. NÃO importa SwiftUI — a CLI depende dela. Também não importa `whisper`/`llama`/`onnxruntime`
-        // direto: só os wrappers acima.
+        // Biblioteca de domínio. NÃO importa SwiftUI — a CLI depende dela. Também não importa
+        // `whisper`/`llama`/`onnxruntime` direto: só os wrappers acima.
         .target(
             name: "PapagaioCore",
             dependencies: [
@@ -69,16 +68,16 @@ let package = Package(
                 .target(name: "OnnxApi", condition: .when(platforms: [.macOS])),
                 "DiarizationRuntime",
             ],
-            // O modelo do Silero VAD entra no bundle do alvo (2,3 MB). Veja Scripts/bootstrap-runtimes.sh, que o baixa com versão e SHA-256 fixados dentro de
-            // Sources/PapagaioCore/Resources/. Os modelos de diarização entram como cópia opaca: o `.process` recursivo não aceita arquivos repetidos dentro dos .mlmodelc.
+            // O bootstrap fixa versão e SHA-256 do Silero. Os modelos CoreML exigem cópia opaca porque
+            // process rejeita nomes repetidos nos .mlmodelc.
             resources: [
                 .process("Resources"),
                 .copy("ModelosDeDiarizacao"),
             ],
             swiftSettings: swiftSettings
         ),
-        // Métricas de qualidade (WER, CER, DER, cobertura de fatos) usadas pelo `papagaio-eval run`. Swift puro e sem runtime:
-        // é o que permite testá-las sem modelos e sem o app.
+        // Métricas de qualidade (WER, CER, DER, cobertura de fatos) usadas pelo `papagaio-eval run`. Swift
+        // puro e sem runtime: é o que permite testá-las sem modelos e sem o app.
         .target(
             name: "MetricasDeAvaliacao",
             swiftSettings: swiftSettings
@@ -97,8 +96,8 @@ let package = Package(
             name: "PapagaioCoreTests",
             dependencies: ["PapagaioCore"],
             swiftSettings: swiftSettings,
-            // O bundle .xctest carrega de Products/Debug/PapagaioCoreTests.xctest/Contents/MacOS/, e os frameworks ficam três níveis acima, em Products/Debug/. Sem este rpath o `dlopen` do bundle
-            // falha em "@rpath/whisper.framework/…", e `DYLD_FRAMEWORK_PATH` não resolve: o SIP remove variáveis DYLD_* do helper de teste do Xcode, que é um binário assinado pelo sistema.
+            // O rpath encontra os frameworks três níveis acima do bundle .xctest. O SIP remove DYLD_* do
+            // helper de testes do Xcode.
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path/../../.."])
             ]

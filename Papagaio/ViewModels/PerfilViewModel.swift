@@ -4,8 +4,8 @@ import Foundation
 import Observation
 import Security
 
-/// Identidade opcional do perfil local. O identificador do Sign in with Apple serve apenas ao perfil deste app; arquivos,
-/// gravações e notas permanecem locais neste lançamento.
+/// Identidade opcional do perfil local. O identificador do Sign in with Apple serve apenas ao perfil deste
+/// app; arquivos, gravações e notas permanecem locais neste lançamento.
 @MainActor
 @Observable
 final class PerfilViewModel: NSObject {
@@ -95,8 +95,7 @@ final class PerfilViewModel: NSObject {
         removerCredencial()
     }
 
-    /// Limpa o perfil e a sessão que pertencem a esta instalação do app. A revogação do consentimento do Sign in with Apple é
-    /// administrada pela Apple; aqui removemos a conta local e seus dados no dispositivo.
+    /// Limpa o perfil e a sessão que pertencem a esta instalação do app.
     func excluirDadosDaConta() {
 #if OMU_PERF
         guard !semPersistenciaDeConta else { return }
@@ -271,8 +270,8 @@ extension PerfilViewModel: ASAuthorizationControllerDelegate {
 
 extension PerfilViewModel: ASAuthorizationControllerPresentationContextProviding {
     nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        // O AuthenticationServices solicita a âncora durante a apresentação do painel. A exigência do protocolo ainda é
-        // nonisolated, embora AppKit so permita consultar janelas na main actor.
+        // O AuthenticationServices solicita a âncora durante a apresentação do painel. A exigência do
+        // protocolo ainda é nonisolated, embora AppKit so permita consultar janelas na main actor.
         MainActor.assumeIsolated {
             NSApplication.shared.keyWindow ?? ASPresentationAnchor()
         }

@@ -1,8 +1,9 @@
 import Foundation
 import PapagaioCore
 
-/// O prazo que a lixeira anuncia em cada cartão ("Exclui em 12 dias"). Vivia só no texto: quatro cartões faziam a conta dos 30
-/// dias para mostrar a contagem e nada apagava. Aqui a regra é uma só, usada por quem mostra e por quem cumpre.
+/// O prazo que a lixeira anuncia em cada cartão ("Exclui em 12 dias"). Vivia só no texto: quatro cartões
+/// faziam a conta dos 30 dias para mostrar a contagem e nada apagava. Aqui a regra é uma só, usada por quem
+/// mostra e por quem cumpre.
 enum PrazoDaLixeira {
     static let dias = 30
 
@@ -20,11 +21,12 @@ enum PrazoDaLixeira {
     }
 }
 
-/// Cumpre o prazo nas lixeiras que vivem fora do banco: anexos, pastas e tarefas. As conversas são expurgadas pela
-/// `Biblioteca`, que conhece o espaço aberto e a fila do iCloud.
+/// Cumpre o prazo nas lixeiras que vivem fora do banco: anexos, pastas e tarefas. As conversas são
+/// expurgadas pela `Biblioteca`, que conhece o espaço aberto e a fila do iCloud.
 @MainActor
 enum ExpurgoDaLixeira {
-    /// Devolve quantos itens saíram. Um anexo cujo arquivo não pôde ser apagado continua na lixeira, para a próxima tentativa.
+    /// Devolve quantos itens saíram. Um anexo cujo arquivo não pôde ser apagado continua na lixeira, para
+    /// a próxima tentativa.
     @discardableResult
     static func lojasAuxiliares(
         agora: Date = Date(),

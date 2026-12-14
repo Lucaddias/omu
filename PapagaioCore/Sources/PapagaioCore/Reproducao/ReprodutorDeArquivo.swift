@@ -2,12 +2,14 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// Sincroniza WAV e M4A pelo deviceCurrentTime do AVAudioPlayer, sem recodificar em AAC mono de 16 kHz. Canal único dispensa o secundário.
-/// Chame encerrar() ao sair da tela porque o temporizador retém o bloco de observação.
+/// Sincroniza WAV e M4A pelo deviceCurrentTime do AVAudioPlayer, sem recodificar em AAC mono de 16 kHz. Canal
+/// único dispensa o secundário. Chame encerrar() ao sair da tela porque o temporizador retém o bloco de
+/// observação.
 @MainActor
 @Observable
 public final class ReprodutorDeArquivo {
-    /// ~10 Hz: rápido o bastante para o destaque não parecer travado, devagar o bastante para não acordar a main thread à toa.
+    /// ~10 Hz: rápido o bastante para o destaque não parecer travado, devagar o bastante para não acordar
+    /// a main thread à toa.
     public static let intervaloDeObservacao: TimeInterval = 0.1
 
     /// Posição atual, em segundos. Alimentada pelo temporizador de observação.
@@ -22,15 +24,16 @@ public final class ReprodutorDeArquivo {
             secundario?.volume = nivel
         }
     }
-    /// - Important: o `didSet` **não pode** atribuir a `velocidade`. Numa classe `@Observable` a propriedade vira computada, e escrever nela de
-    /// dentro do próprio observador reentra no setter: recursão infinita e estouro de pilha assim que o valor muda. O limite passou para
-    /// `aplicarVelocidade()` e `definirVelocidade(_:)`, que é onde ele precisa valer de fato — nada fora da faixa chega ao `AVAudioPlayer`.
+    /// - Important: o `didSet` não pode atribuir a `velocidade`. Numa classe `@Observable` a propriedade
+    /// vira computada, e escrever nela de dentro do próprio observador reentra no setter: recursão infinita
+    /// e estouro de pilha assim que o valor muda.
     public var velocidade: Float = 1 {
         didSet { aplicarVelocidade() }
     }
 
 /// Mutável de propósito: a transcrição chega **depois** de a tela abrir
-    /// (o processamento leva minutos). Recriar o player nesse momento faria o áudio voltar ao começo no meio da escuta.
+    /// (o processamento leva minutos). Recriar o player nesse momento faria o áudio voltar ao começo no
+    /// meio da escuta.
     public var trechos: [Trecho] {
         didSet {
             // Nova transcrição chegou: o cursor da palavra pode apontar para um
@@ -40,9 +43,7 @@ public final class ReprodutorDeArquivo {
         }
     }
 
-    /// O trecho e a palavra que estão tocando. O **trecho** é calculado por busca binária a cada leitura; a **palavra** dentro do trecho é
-    /// incrementada pelo observador (etapa de `atualizarTempo`) e re-sincroniza com binária a cada `saltar` — buscar sempre custaria pouco
-    /// numa lista de 150 elementos, mas o estado incremental mantém o custo **O(1) amortizado** no caminho quente dos 10 Hz.
+    /// O trecho e a palavra que estão tocando.
     public var indiceAtivo: Int? {
         NavegacaoPorTrecho.indiceAtivo(em: tempo, trechos: trechos)
     }
@@ -73,8 +74,7 @@ public final class ReprodutorDeArquivo {
         self.trechos = trechos
         let principal = try? AVAudioPlayer(contentsOf: audio)
         let outro = urlSecundario.flatMap { try? AVAudioPlayer(contentsOf: $0) }
-        // Só o canal do sistema abriu (microfone truncado ou removido): ele vira o principal. Antes a tela mostrava um player
-        // com duração e o botão de tocar não fazia nada, porque o transporte segue o primário.
+        // Só o canal do sistema abriu (microfone truncado ou removido): ele vira o principal.
         self.primario = principal ?? outro
         self.secundario = principal == nil ? nil : outro
         self.intervaloDeObservacao = intervalo
@@ -85,15 +85,16 @@ public final class ReprodutorDeArquivo {
         secundario?.volume = volume
     }
 
-    /// `preparar()` carrega a duração e liga o observador. A duração do `AVAudioPlayer` já vem sincrona do `init`; aqui é onde
-    /// o observador de tempo nasce — antes de qualquer `tocar()`, para que o `tempo` publicado nunca fique preso no 0.
+    /// `preparar()` carrega a duração e liga o observador. A duração do `AVAudioPlayer` já vem sincrona
+    /// do `init`; aqui é onde o observador de tempo nasce — antes de qualquer `tocar()`, para que o
+    /// `tempo` publicado nunca fique preso no 0.
     public func preparar() async {
         let primaria = primario?.duration ?? 0
         let secundaria = secundario?.duration ?? 0
         duracao = max(primaria, secundaria)
         temporizador?.invalidate()
-        // `Timer.scheduledTimer` é indisponível de contexto async no Swift 6.2 (pode nunca disparar); criar o timer e anexá-lo ao RunLoop da main foge disso e garante o modo `.common` (roda também durante gestos). Bloco, e não `target:`/`selector:`, por dois motivos. O `#selector` exige um método `@objc`, e só
-        // classe que herda de `NSObject` pode declarar membro `@objc` — esta não herda (é `@Observable` puro). E o inicializador com alvo **retém** o alvo: o `deinit` abaixo nunca rodaria, justamente a rede de segurança que ele existe para ser. O timer é entregue no RunLoop da main, então a isolação já é a certa.
+        // Anexa o Timer ao RunLoop principal em .common para funcionar durante gestos e em contexto async. O
+        // bloco evita retenção do alvo e dispensa seletor Objective-C.
         let timer = Timer(timeInterval: intervaloDeObservacao, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.atualizarTempo() }
         }
@@ -114,7 +115,8 @@ public final class ReprodutorDeArquivo {
             return
         }
         #endif
-        // Sincroniza os dois pelo mesmo deviceCurrentTime — evita que um comece perceptivelmente antes do outro.
+        // Sincroniza os dois pelo mesmo deviceCurrentTime — evita que um comece perceptivelmente antes do
+        // outro.
         let inicio = primario.deviceCurrentTime + 0.05
         aplicarVelocidade()
         primario.play(atTime: inicio)
@@ -125,7 +127,8 @@ public final class ReprodutorDeArquivo {
     public func pausar() {
         primario?.pause()
         secundario?.pause()
-        // Sincroniza na própria ação: sem isto a tela pode ficar até um tick (100 ms) atrás do ponto real em que o áudio parou.
+        // Sincroniza na própria ação: sem isto a tela pode ficar até um tick (100 ms) atrás do ponto
+        // real em que o áudio parou.
         atualizarTempo()
     }
 
@@ -157,9 +160,8 @@ public final class ReprodutorDeArquivo {
         tocar()
     }
 
-    /// Salta para um instante. No `AVAudioPlayer` o `currentTime` é exato — sem a tolerância de quadro sincronizado do
-    /// `AVPlayer` que fazia cliques em AAC pousarem no trecho anterior. O cursor da palavra re-sincroniza com binária aqui: um
-    /// seek pode ir para frente ou para trás a qualquer momento, e a heurística incremental do tick não sabe disso.
+    /// Salta para um instante. O cursor da palavra re-sincroniza com binária aqui: um seek pode ir para
+    /// frente ou para trás a qualquer momento, e a heurística incremental do tick não sabe disso.
     public func saltar(paraSegundo segundo: TimeInterval) async {
         let teto = duracao > 0 ? duracao : segundo
         let alvo = min(max(0, segundo), teto)
@@ -173,8 +175,8 @@ public final class ReprodutorDeArquivo {
 
     // MARK: - Encerramento
 
-    /// Para o áudio e remove o observador. Chame no `onDisappear`. O `Timer` retém o alvo até o `invalidate`; sem invalidá-lo,
-    /// o observador continua rodando após a saída da view.
+    /// Para o áudio e remove o observador. Chame no `onDisappear`. O `Timer` retém o alvo até o
+    /// `invalidate`; sem invalidá-lo, o observador continua rodando após a saída da view.
     public func encerrar() {
         temporizador?.invalidate()
         temporizador = nil
@@ -183,8 +185,7 @@ public final class ReprodutorDeArquivo {
         tocando = false
     }
 
-    /// Rede de segurança para quem esquecer o `encerrar()`. `isolated deinit` (SE-0371) é o que torna isto possível num tipo
-    /// `@MainActor`: um `deinit` comum é `nonisolated` e não poderia tocar no estado da classe.
+    /// O isolated deinit permite limpar o estado MainActor quando o chamador não invoca encerrar().
     isolated deinit {
         encerrar()
     }
@@ -197,7 +198,8 @@ public final class ReprodutorDeArquivo {
         atualizarPalavraAtiva()
     }
 
-    /// Examine apenas a próxima palavra no tick para custo O(1) amortizado. Ressincronize por busca binária após salto, mudança de trecho ou retrocesso de relógio.
+    /// Examine apenas a próxima palavra no tick para custo O(1) amortizado. Ressincronize por busca binária
+    /// após salto, mudança de trecho ou retrocesso de relógio.
     private func atualizarPalavraAtiva(aposSalto: Bool = false) {
         guard let indiceDoTrecho = NavegacaoPorTrecho.indiceAtivo(em: tempo, trechos: trechos),
               indiceDoTrecho < trechos.count

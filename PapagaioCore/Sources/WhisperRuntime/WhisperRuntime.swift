@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
-// `internal`: impede que o módulo C `whisper` — e com ele o ggml — vaze para quem importa este target. Sem isso, `PapagaioCore`
-// carrega os dois ggml no mesmo contexto clang e o build quebra.
+// `internal`: impede que o módulo C `whisper` — e com ele o ggml — vaze para quem importa este target.
+// Sem isso, `PapagaioCore` carrega os dois ggml no mesmo contexto clang e o build quebra.
 internal import whisper
 
 /// Fronteira Swift do `whisper.cpp`. Somente este target importa `whisper`.

@@ -1,10 +1,11 @@
 import Foundation
 
-/// Costura trechos curtos entre vizinhos confiáveis da mesma voz sem inferência. Entre vozes distintas, consulta o Qwen em lotes limitados.
-/// A gramática JSON restringe a decisão aos dois vizinhos ou indeterminado. Resposta ausente ou ambígua mantém a voz desconhecida.
+/// Costura trechos curtos entre vizinhos confiáveis da mesma voz sem inferência. Entre vozes distintas,
+/// consulta o Qwen em lotes limitados. A gramática JSON restringe a decisão aos dois vizinhos ou
+/// indeterminado. Resposta ausente ou ambígua mantém a voz desconhecida.
 public enum ResolvedorDeFalantes {
-    /// Fala duvidosa maior que isto não é caso: sem confiança contextual suficiente e sem limite de custo. Vale para a costura
-    /// e para a resolução pelo modelo.
+    /// Fala duvidosa maior que isto não é caso: sem confiança contextual suficiente e sem limite de custo.
+    /// Vale para a costura e para a resolução pelo modelo.
     public static let maxPalavrasPorCaso = 12
 
     /// Teto de casos numa chamada — contexto curto, resposta determinística.
@@ -43,8 +44,8 @@ public enum ResolvedorDeFalantes {
 
     // MARK: - Costura de vozes iguais
 
-    /// Atribua trechos curtos entre vizinhos confiáveis da mesma voz, sem consultar o modelo, pois não há falante concorrente.
-    /// Encaminhe o restante à resolução contextual.
+    /// Atribua trechos curtos entre vizinhos confiáveis da mesma voz, sem consultar o modelo, pois não há
+    /// falante concorrente. Encaminhe o restante à resolução contextual.
     public static func costurarVozesIguais(_ arquivo: Arquivo) -> Arquivo {
         guard let falas = FalasDaConversa.agrupar(arquivo.trechos) else { return arquivo }
         var rotulos: [UUID: String] = [:]
@@ -65,7 +66,8 @@ public enum ResolvedorDeFalantes {
 
     // MARK: - Seleção
 
-    /// Os casos resolvíveis da conversa, em ordem cronológica. - Precondition: `falas` na ordem de `FalasDaConversa.agrupar`.
+    /// Os casos resolvíveis da conversa, em ordem cronológica. - Precondition: `falas` na ordem de
+    /// `FalasDaConversa.agrupar`.
     public static func casosElegiveis(falas: [FalaDeFalante]) -> [Caso] {
         var casos: [Caso] = []
         for (indice, fala) in falas.enumerated() {
@@ -90,7 +92,8 @@ public enum ResolvedorDeFalantes {
         return casos
     }
 
-    /// A fala confiável (com falante atribuído e palavras) mais próxima, no sentido pedido, pulando as falas sem falante.
+    /// A fala confiável (com falante atribuído e palavras) mais próxima, no sentido pedido, pulando as
+    /// falas sem falante.
     private static func vizinhoConfiante(
         _ falas: [FalaDeFalante],
         aPartirDe indice: Int,
@@ -117,9 +120,9 @@ public enum ResolvedorDeFalantes {
 
     // MARK: - Prompt e gramática
 
-    /// "Voz 1" no prompt é sempre a fala à esquerda; a resposta é mapeada de volta pela **posição** do caso (chave `"1"`, `"2"`, …), não pelo id. O id como
-    /// chave era um erro na prática: a gramática aceita qualquer hexadecimal na chave, e o modelo eventualmente emitia um uuid que não correspondia ao caso
-    /// — a resolução certa não encaixava e a fala ficava sem dono. Posição é à prova disso: a chave vem do `enumerated` e o `decodificar` casa pelo índice.
+    /// "Voz 1" no prompt é sempre a fala à esquerda; a resposta é mapeada de volta pela posição do caso
+    /// (chave `"1"`, `"2"`, …), não pelo id. Posição é à prova disso: a chave vem do `enumerated` e o
+    /// `decodificar` casa pelo índice.
     public static func prompt(para casos: [Caso]) -> String {
         let mensagens = mensagens(para: casos)
         return """
@@ -156,9 +159,9 @@ public enum ResolvedorDeFalantes {
         )
     }
 
-    /// GBNF que restringe a saída a chaves conhecidas e ao vocabulário de três valores — a sintaxe não pode sair do formato (mesma razão de
-    /// `GramaticaDoResumo`). Chaves posicionais (`"1"`, `"2"`, …): cada uma é um literal curto entre aspas separadas — o formato que a amostragem desta versão
-    /// do llama.cpp respeita (ver comentário histórico abaixo). Literais longos (36 caracteres do uuid) desviavam a amostragem e a saída saía sem aspas.
+    /// GBNF que restringe a saída a chaves conhecidas e ao vocabulário de três valores — a sintaxe não
+    /// pode sair do formato (mesma razão de `GramaticaDoResumo`). Literais longos (36 caracteres do uuid)
+    /// desviavam a amostragem e a saída saía sem aspas.
     public static func gramatica(para casos: [Caso]) -> String {
         let pares = casos.enumerated().map { indice, _ in
             "\"\\\"\" \"\(indice + 1)\" \"\\\"\" ws \":\" ws valor"
@@ -175,8 +178,8 @@ public enum ResolvedorDeFalantes {
     /// Quem responde a um lote de casos, devolvendo o JSON bruto que `decodificar` entende.
     public typealias Responder = @Sendable ([Caso]) async throws -> String
 
-    /// Costura as vozes iguais e resolve o que sobrar com `responder`, em lotes — o caminho dos modelos que não são o Qwen (ver
-    /// `ResolvedorDeFalantesNoDispositivo`). Um lote que falha fica sem resposta e os outros seguem: é etapa decorativa, e fala
+    /// Costura as vozes iguais e resolve o que sobrar com `responder`, em lotes — o caminho dos modelos que
+    /// não são o Qwen. Um lote que falha fica sem resposta e os outros seguem: é etapa decorativa, e fala
     /// sem dono é o estado honesto. Só o cancelamento sobe.
     public static func resolver(
         _ arquivo: Arquivo,
@@ -207,8 +210,8 @@ public enum ResolvedorDeFalantes {
 
     // MARK: - Aplicação
 
-    /// Decodifica a resposta do modelo: chave posicional → `"voz-1"`/`"voz-2"` (só os resolvidos; o resto fica de fora). A
-    /// chave `"1"` corresponde ao `casos[0]`, `"2"` ao `casos[1]`, e assim por diante.
+    /// Decodifica a resposta do modelo: chave posicional → `"voz-1"`/`"voz-2"` (só os resolvidos; o resto
+    /// fica de fora). A chave `"1"` corresponde ao `casos[0]`, `"2"` ao `casos[1]`, e assim por diante.
     public static func decodificar(_ bruto: String, casos: [Caso]) -> [UUID: String] {
         guard let inicio = bruto.firstIndex(of: "{"),
               let fim = bruto.lastIndex(of: "}"), inicio < fim
@@ -227,8 +230,9 @@ public enum ResolvedorDeFalantes {
         return resolucoes
     }
 
-    /// Aplica rótulos às palavras do arquivo: `rotulosPorFala` mapeia a fala (o `id` da primeira palavra dela) ao rótulo
-    /// acústico decidido. Nunca sobrescreve falante já atribuído — só entram falas duvidosas por construção.
+    /// Aplica rótulos às palavras do arquivo: `rotulosPorFala` mapeia a fala (o `id` da primeira palavra
+    /// dela) ao rótulo acústico decidido. Nunca sobrescreve falante já atribuído — só entram falas
+    /// duvidosas por construção.
     public static func aplicar(
         _ rotulosPorFala: [UUID: String],
         em arquivo: Arquivo
@@ -282,7 +286,8 @@ public enum ResolvedorDeFalantes {
         )
     }
 
-    /// Aplica as resoluções do modelo às palavras do arquivo: cada fala resolvida ganha o rótulo acústico do vizinho indicado.
+    /// Aplica as resoluções do modelo às palavras do arquivo: cada fala resolvida ganha o rótulo
+    /// acústico do vizinho indicado.
     public static func aplicar(
         _ resolucoes: [UUID: String],
         casos: [Caso],

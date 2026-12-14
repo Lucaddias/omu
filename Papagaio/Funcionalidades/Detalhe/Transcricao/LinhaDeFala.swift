@@ -1,21 +1,21 @@
 import PapagaioCore
 import SwiftUI
 
-/// Linha de uma fala da conversa — a unidade de leitura quando a diarização atribuiu vozes às palavras. Substitui a linha por trecho no modo com falas: a fala atravessa
-/// trechos (a voz não respeita a janela de 40 s), então o timestamp é o da fala e a palavra ativa é casada pela âncora `(trechoId, indiceNoTrecho)` do player.
+/// Linha de uma fala da conversa — a unidade de leitura quando a diarização atribuiu vozes às palavras.
 struct LinhaDeFala: View {
     let fala: FalaDeFalante
     let ativo: Bool
-    /// Palavra sendo tocada, com a âncora no trecho de origem — `nil` quando nada toca ou a fala é legada (sem palavras).
+    /// Palavra sendo tocada, com a âncora no trecho de origem — `nil` quando nada toca ou a fala é legada
+    /// (sem palavras).
     let palavraAtiva: PalavraDeFala?
     /// Animação do destaque de palavra, vinda do container.
     let animacao: Animation?
-    /// Nomes escolhidos para as vozes desta conversa ("S1" → "João"...) — ver `RotuloDeVoz`. Vazio quando ninguém ainda
+    /// Nomes escolhidos para as vozes desta conversa ("S1" → "João"...). Vazio quando ninguém ainda
     /// renomeou nada, e a fala volta a mostrar "Voz N".
     let nomesDeVoz: [String: String]
     let aoTocarFala: () -> Void
     let aoTocarPalavra: (Palavra) -> Void
-    /// Corrige o texto desta fala. Fica ao lado direito do parágrafo, centralizado na altura dele — nem preso só à linha do
+    /// Fica ao lado direito do parágrafo, centralizado na altura dele — nem preso só à linha do
     /// cabeçalho (fica solto demais lá em cima), nem flutuando fora de qualquer texto.
     let aoEditar: () -> Void
     /// Termo da busca na transcrição — destaca palavras que casam.
@@ -103,7 +103,8 @@ struct LinhaDeFala: View {
         .accessibilityAddTraits(ativo ? [.isSelected] : [])
     }
 
-    /// O canal identifica a origem da fala; a voz acústica entra como complemento. Os dois rótulos nunca são fundidos.
+    /// O canal identifica a origem da fala; a voz acústica entra como complemento. Os dois rótulos nunca
+    /// são fundidos.
     @ViewBuilder
     private var cabecalhoDaFala: some View {
         let exibido = fala.falanteAcustico ?? falantePreservado

@@ -1,8 +1,8 @@
 import PapagaioCore
 import SwiftUI
 
-/// Player compacto e fixado na parte inferior. Ele só expõe as funções de uma conversa: tocar/pausar e navegar pela posição;
-/// não simula recursos de um app de música que não pertencem ao produto.
+/// Player compacto e fixado na parte inferior. Ele só expõe as funções de uma conversa: tocar/pausar e
+/// navegar pela posição; não simula recursos de um app de música que não pertencem ao produto.
 struct BarraDeAudioDaConversa: View {
     let titulo: String
     let data: Date
@@ -42,8 +42,8 @@ struct BarraDeAudioDaConversa: View {
         .padding(.horizontal, PapagaioTema.Espaco.secao)
         .padding(.vertical, compacto ? PapagaioTema.Espaco.medio : PapagaioTema.Espaco.largo)
         .frame(maxWidth: .infinity, minHeight: compacto ? nil : 88)
-        // A tela estreita propõe toda a altura restante ao overlay. Um `minHeight` sozinho aceitava essa proposta e virava uma faixa enorme — daí o `208` fixo que existia aqui antes. Só que 208 é maior do que os controles pedem quando o título cabe numa linha só (a barra sobrava
-        // vazia em volta deles, parecendo grande demais à toa). `.fixedSize(vertical:)` resolve as duas pontas de uma vez: ignora a proposta de altura do overlay (nunca mais vira uma faixa enorme) e usa exatamente o que o conteúdo pede (nunca mais sobra nem falta espaço).
+        // A tela estreita propõe toda a altura restante ao overlay. Um `minHeight` sozinho aceitava essa
+        // proposta e virava uma faixa enorme — daí o `208` fixo que existia aqui antes.
         .fixedSize(horizontal: false, vertical: compacto)
         .background(PapagaioTema.superficie)
         .overlay(alignment: .top) {
@@ -137,8 +137,8 @@ struct BarraDeAudioDaConversa: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Volume ao estilo do YouTube: o alto-falante silencia no clique e a barra só cresce quando o mouse chega perto. Parada, ela ocupava mais largura que a própria
-    /// barra de progresso — um controle secundário maior que o principal. Agora o repouso é só o ícone, e a régua aparece quando alguém demonstra interesse nela.
+    /// Volume ao estilo do YouTube: o alto-falante silencia no clique e a barra só cresce quando o mouse
+    /// chega perto.
     private var volumeEVelocidade: some View {
         HStack(spacing: PapagaioTema.Espaco.curto) {
             Button {
@@ -158,11 +158,11 @@ struct BarraDeAudioDaConversa: View {
                 withAnimation(.easeOut(duration: 0.14)) { pairandoNoIcone = ativo }
             }
 
-            // A régua abre à **direita** do alto-falante, e é a velocidade que anda para o lado. O alto-falante fica onde está
-            // porque o grupo inteiro tem largura fixa e é ancorado à esquerda: crescer por dentro não move o começo dele.
+            // O alto-falante fica onde está porque o grupo inteiro tem largura fixa e é ancorado à
+            // esquerda: crescer por dentro não move o começo dele.
             if pairandoNoVolume {
-                // Num só `HStack` para o `onHover` ter uma view onde morar: o fim de um `if` dentro de `ViewBuilder` não é uma
-                // view, e não aceita modificador.
+                // Num só `HStack` para o `onHover` ter uma view onde morar: o fim de um `if` dentro de
+                // `ViewBuilder` não é uma view, e não aceita modificador.
                 HStack(spacing: PapagaioTema.Espaco.curto) {
                     Slider(value: volume, in: 0...1)
                         .tint(PapagaioTema.destaqueEscuro)
@@ -178,7 +178,8 @@ struct BarraDeAudioDaConversa: View {
                         .foregroundStyle(PapagaioTema.textoSecundario)
                         .frame(width: 36, alignment: .leading)
                 }
-                // A régua também segura a abertura: sem isto ela sumiria assim que o ponteiro saísse do ícone para arrastá-la.
+                // A régua também segura a abertura: sem isto ela sumiria assim que o ponteiro saísse do
+                // ícone para arrastá-la.
                 .onHover { ativo in
                     withAnimation(.easeOut(duration: 0.14)) { pairandoNaRegua = ativo }
                 }
@@ -205,18 +206,17 @@ struct BarraDeAudioDaConversa: View {
             .buttonStyle(.plain)
             .help("Velocidade".localized)
         }
-        // O hover é do alto-falante e da régua, e **não** da linha inteira: pegando a linha toda, passar o mouse na velocidade
-        // — ou clicar nela, que exige passar por cima — abria a régua sem que ninguém pedisse.
+        // Restrinja o hover ao alto-falante e à régua para que controles de velocidade não abram o volume.
         .contentShape(Rectangle())
-        // Roda do mouse sobre a área ajusta o volume sem precisar mirar na régua — é o gesto que a pessoa já usa no resto do
-        // sistema, e funciona mesmo com a régua invisível.
+        // Roda do mouse sobre a área ajusta o volume sem precisar mirar na régua — é o gesto que a
+        // pessoa já usa no resto do sistema, e funciona mesmo com a régua invisível.
         .rodaDoMouse { delta in
             let novo = min(max(reprodutor.volume + Float(delta) * 0.02, 0), 1)
             reprodutor.volume = novo
             if novo > 0 { volumeAntesDoMudo = novo }
         }
-        // Largura da versão aberta, sempre — alto-falante, régua, porcentagem e velocidade. Ancorado à esquerda, o alto-falante começa no mesmo ponto com ou sem a régua; o
-        // que muda é só quanto do espaço interno está ocupado. Sem a largura fixa, o grupo encolheria e, encostado na borda direita, arrastaria o alto-falante junto.
+        // Largura da versão aberta, sempre — alto-falante, régua, porcentagem e velocidade. Sem a largura
+        // fixa, o grupo encolheria e, encostado na borda direita, arrastaria o alto-falante junto.
         .frame(width: 238, alignment: .leading)
     }
 
@@ -261,7 +261,8 @@ struct BarraDeAudioDaConversa: View {
         Self.rotuloDeVelocidade(Double(reprodutor.velocidade))
     }
 
-    /// `%g` mostra o valor como ele é: os formatos anteriores arredondavam 1,25 para "1.2x" e 0,75 para "0.8x".
+    /// `%g` mostra o valor como ele é: os formatos anteriores arredondavam 1,25 para "1.2x" e 0,75 para
+    /// "0.8x".
     static func rotuloDeVelocidade(_ velocidade: Double) -> String {
         String(format: "%gx", velocidade)
     }

@@ -162,7 +162,8 @@ func falasCarregamCanalUniforme() {
 
 @Test("Fala mista entre microfone e sistema fica sem canal de origem")
 func falasMistasPerdemCanal() {
-    // Com labels namespaced (resultado do pipeline), "eu-S1" e "interlocutor-S1" são labels diferentes — never se fundem.
+    // Com labels namespaced (resultado do pipeline), "eu-S1" e "interlocutor-S1" são labels diferentes —
+    // never se fundem.
     let mic = trecho(UUID(), 0, 3, palavras: [
         palavra("oi", 0, 1, falante: "eu-S1"),
     ], speaker: Speaker.eu)

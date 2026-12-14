@@ -25,11 +25,11 @@ struct BibliotecaHomeView: View {
     let aoPrepararGravacaoParaReuniao: (ReuniaoPendenteCalendar) -> Void
     let aoImportarAudioDaReuniao: (ReuniaoPendenteCalendar) -> Void
     let aoIgnorarReuniao: (ReuniaoPendenteCalendar) -> Void
-    /// Enquanto a gravação roda a pessoa pode sair da tela de captura e voltar à biblioteca; a gravação continua. Este é o foco
-    /// visual, não o estado da gravação.
+    /// Enquanto a gravação roda a pessoa pode sair da tela de captura e voltar à biblioteca; a gravação
+    /// continua. Este é o foco visual, não o estado da gravação.
     @Binding var focoNaGravacao: Bool
-    /// Abre o formulário de ficha da entrevista para o arquivo indicado — hoje só chamado a partir do selo "Concluído" do
-    /// próprio cartão, nunca sozinho ao fim do processamento.
+    /// Abre o formulário de ficha da entrevista para o arquivo indicado — hoje só chamado a partir do
+    /// selo "Concluído" do próprio cartão, nunca sozinho ao fim do processamento.
     let aoAbrirFicha: (Arquivo) -> Void
 
     @State private var arquivoParaExclusaoDefinitiva: Arquivo?
@@ -42,15 +42,17 @@ struct BibliotecaHomeView: View {
     @State private var atalhoVisualSelecionado: AtalhoDaBiblioteca?
     @State private var invalidacaoVisual = InvalidacaoVisual()
     @State private var criandoPasta = false
-    /// O picker não retém o delegate; sem esta referência o "Salvar em…" some do painel de compartilhamento.
+    /// O picker não retém o delegate; sem esta referência o "Salvar em…" some do painel de
+    /// compartilhamento.
     @State private var delegadoDeCompartilhamento: OpcoesDeCompartilhamento?
     @State private var novaPasta = ""
 
-    /// Durante a captura, filtros e pastas somem: a página é a tela da gravação, e não um acervo para navegar.
+    /// Durante a captura, filtros e pastas somem: a página é a tela da gravação, e não um acervo para
+    /// navegar.
     @ViewBuilder
     private var filtrosEPastas: some View {
         if secaoSelecionada == .todos, !emCaptura {
-            // Cada layout acomoda pastilhas de tamanho fixo com texto, glifo e tooltip ou rolagem horizontal. Evite instâncias sobrepostas que capturem o mesmo clique.
+            // Cada layout acomoda pastilhas de tamanho fixo com texto, glifo e tooltip ou rolagem horizontal.
             // Ao medir os candidatos, o ViewThatFits conta o Spacer pelo minLength.
             ViewThatFits(in: .horizontal) {
                 linhaDeFiltros()
@@ -60,15 +62,17 @@ struct BibliotecaHomeView: View {
                     linhaDeFiltros(somenteIcone: true)
                 }
             }
-            // Aplique zIndex só à linha de filtros. Na TupleView o modificador alcança também a grade; em empate, a grade posterior pode capturar os cliques.
+            // Aplique zIndex só à linha de filtros. Na TupleView o modificador alcança também a grade; em
+            // empate, a grade posterior pode capturar os cliques.
             .zIndex(1)
 
-            // Use pastaSelecionada para mostrar nome, contagem e saída. Uma pasta também pode ser aberta pela busca em Todas.
+            // Use pastaSelecionada para mostrar nome, contagem e saída. Uma pasta também pode ser aberta
+            // pela busca em Todas.
             if let pastaAberta = pastaSelecionada {
                 CabecalhoDaPastaAberta(
                     nome: pastaAberta,
-                    // Contado direto, e não pela lista de pastas: com o atalho Favoritos ativo aquela lista está recortada, e
-                    // uma pasta aberta que não é favorita apareceria como "0 conversas".
+                    // Contado direto, e não pela lista de pastas: com o atalho Favoritos ativo aquela lista
+                    // está recortada, e uma pasta aberta que não é favorita apareceria como "0 conversas".
                     quantidade: biblioteca?.arquivos.count {
                         PreferenciasVisuaisDoArquivo.pasta($0.id) == pastaAberta
                     } ?? 0
@@ -101,7 +105,8 @@ struct BibliotecaHomeView: View {
         }
     }
 
-    /// ViewThatFits reutiliza a linha em larguras diferentes. No modo compacto, o tooltip preserva o nome dos glifos.
+    /// ViewThatFits reutiliza a linha em larguras diferentes. No modo compacto, o tooltip preserva o nome dos
+    /// glifos.
     private func linhaDeFiltros(somenteIcone: Bool = false) -> some View {
         HStack(spacing: PapagaioTema.Espaco.largo) {
             FiltroDeConversas(
@@ -119,7 +124,8 @@ struct BibliotecaHomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Mantenha a explicação sob demanda para poupar espaço na primeira dobra e adapte a mensagem ao filtro Pastas.
+    /// Mantenha a explicação sob demanda para poupar espaço na primeira dobra e adapte a mensagem ao
+    /// filtro Pastas.
     private var ajudaDaBiblioteca: some View {
         BotaoDeAjudaPapagaio(
             texto: filtroSelecionado == .pastas
@@ -130,8 +136,8 @@ struct BibliotecaHomeView: View {
         )
     }
 
-    /// "Biblioteca de Conversas" sozinho, olhando para uma grade de pastas, não dizia o que estava na tela — a pessoa via cartões de pasta, mas o título continuava
-    /// prometendo conversas. O "(Pastas)" fecha essa lacuna sem trocar o título principal, que continua sendo o nome da seção mesmo dentro do filtro.
+    /// "Biblioteca de Conversas" sozinho, olhando para uma grade de pastas, não dizia o que estava na tela
+    /// — a pessoa via cartões de pasta, mas o título continuava prometendo conversas.
     private var tituloDaBibliotecaComFiltro: String {
         filtroSelecionado == .pastas ? "Biblioteca de Conversas (Pastas)".localized : "Biblioteca de Conversas".localized
     }
@@ -153,8 +159,8 @@ struct BibliotecaHomeView: View {
             },
             aoSelecionarFavoritos: {
                 withAnimation(.snappy(duration: 0.18)) {
-                    // Em Pastas, "Favoritos" filtra pastas favoritas; forçar .todas jogava a pessoa de volta para as conversas
-                    // e desfazia o recorte que ela tinha acabado de escolher.
+                    // Em Pastas, "Favoritos" filtra pastas favoritas; forçar .todas jogava a pessoa de volta
+                    // para as conversas e desfazia o recorte que ela tinha acabado de escolher.
                     if filtroSelecionado != .pastas {
                         filtroSelecionado = .todas
                         pastaSelecionada = nil
@@ -180,14 +186,14 @@ struct BibliotecaHomeView: View {
                 aoFinalizar: aoAlternarGravacao,
                 aoCancelar: aoCancelarGravacao
             )
-            // A janela flutuante nasce daqui: sabendo onde este cartão está na tela, ela consegue "encolher" a partir do lugar
-            // certo em vez de simplesmente aparecer no canto.
+            // A janela flutuante nasce daqui: sabendo onde este cartão está na tela, ela consegue
+            // "encolher" a partir do lugar certo em vez de aparecer no canto.
             .rastreandoJanela { janelaHospedeira = $0 }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { retangulo in
                 gravador.origemDoPainelNaTela = converterParaTela(retangulo)
             }
-            // Some da tela (foco saiu da captura, ou a gravação terminou) — sem isto a próxima vez que o painel flutuante
-            // nascer usaria uma origem de uma sessão anterior, num lugar errado da tela.
+            // Some da tela (foco saiu da captura, ou a gravação terminou) — sem isto a próxima vez que o
+            // painel flutuante nascer usaria uma origem de uma sessão anterior, num lugar errado da tela.
             .onDisappear { gravador.origemDoPainelNaTela = nil }
 
             if !gravador.previaDoMicrofone.isEmpty {
@@ -304,8 +310,8 @@ CartaoReuniaoPendente(
                 fonte = recentes
             }
         case .lixeira:
-            // Conversas que foram para a lixeira junto com a pasta aparecem dentro do cartão dela, não soltas: repetidas nos
-            // dois lugares, restaurar num deles deixaria o outro mentindo.
+            // Conversas que foram para a lixeira junto com a pasta aparecem dentro do cartão dela, não
+            // soltas: repetidas nos dois lugares, restaurar num deles deixaria o outro mentindo.
             let dentroDePastaApagada = Set(LixeiraDePastas.itens().flatMap(\.conversas))
             fonte = biblioteca.arquivosNaLixeira.filter {
                 !dentroDePastaApagada.contains($0.id.rawValue)
@@ -316,23 +322,25 @@ CartaoReuniaoPendente(
         return fonte.filter { conversaCasaTermo($0, termo) }
     }
 
-    /// Inclua conteúdo e metadados já carregados para encontrar termos ditos ou anotados sem consultas extras ao banco.
+    /// Inclua conteúdo e metadados já carregados para encontrar termos ditos ou anotados sem consultas
+    /// extras ao banco.
     private func conversaCasaTermo(_ arquivo: Arquivo, _ termo: String) -> Bool {
         let titulo = arquivo.resumo?.titulo ?? arquivo.titulo
-        // Pelo nome da pasta também: "Cliente X" é como se pensa no projeto, e a pessoa não deveria ter de lembrar o título de
-        // cada conversa dentro dele para encontrá-las.
+        // Pelo nome da pasta também: "Cliente X" é como se pensa no projeto, e a pessoa não deveria ter de
+        // lembrar o título de cada conversa dentro dele para encontrá-las.
         let pastaDaConversa = PreferenciasVisuaisDoArquivo.pasta(arquivo.id) ?? ""
         let metadados = PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
-        // Não pelo estado de processamento ("Transcrevendo", "Processando"): é um rótulo passageiro, não algo pelo que alguém
-        // pensa em procurar uma conversa.
+        // Não pelo estado de processamento ("Transcrevendo", "Processando"): é um rótulo passageiro, não
+        // algo pelo que alguém pensa em procurar uma conversa.
         let data = DataDigitada.texto(de: arquivo.criadoEm)
-        // Com a hora também: "17:00" ou "14:32" tem que achar a conversa certa, do mesmo jeito que a data sozinha já achava.
+        // Com a hora também: "17:00" ou "14:32" tem que achar a conversa certa, do mesmo jeito que a data
+        // sozinha já achava.
         let dataComHora = DataDigitada.textoComHora(de: arquivo.criadoEm)
         // Igual à linha "3 min 17 s" que já aparece no cartão — quem lembra
         // "a entrevista de 40 minutos" busca pela duração, não só pelo nome.
         let duracao = arquivo.duracao.comoDuracaoPorExtenso
-        // Contagem de participantes, no mesmo texto que o cartão mostra ("2 participantes"): nomes já são cobertos por
-        // entrevistado(es) abaixo, mas "quantos eram" também é uma forma válida de lembrar.
+        // Contagem de participantes, no mesmo texto que o cartão mostra ("2 participantes"): nomes já são
+        // cobertos por entrevistado(es) abaixo, mas "quantos eram" também é uma forma válida de lembrar.
         let participantes = metadados.participantes.map {
             $0 == 1 ? "1 participante".localized : String(format: "%d participantes".localized, $0)
         } ?? ""
@@ -409,8 +417,7 @@ CartaoReuniaoPendente(
             ? pastasCriadas.filter { AparenciaDasPastas.favorita($0) }
             : pastasCriadas
 
-        // A busca também recorta a grade de pastas. Uma pasta vazia não tem conversa que a traga no resultado, então sem isto
-        // ela era inalcançável pela busca — e pasta vazia é justamente a que se acabou de criar e se quer encontrar.
+        // A busca também recorta a grade de pastas.
         let termo = consulta.trimmingCharacters(in: .whitespacesAndNewlines)
         if !termo.isEmpty {
             visiveis = visiveis.filter { $0.casaComBusca(termo) }
@@ -428,8 +435,7 @@ CartaoReuniaoPendente(
 
         guard atalhoSelecionado == .recentes else { return informacoes }
 
-        // Ordena pela data de criação, que é a data que o cartão mostra. Ordenar por outro critério — a conversa mais nova de
-        // dentro, por exemplo — deixaria a grade numa ordem que a própria tela contradiz.
+        // Ordena pela data de criação, que é a data que o cartão mostra.
         return informacoes.sorted {
             ($0.criadaEm ?? .distantPast) > ($1.criadaEm ?? .distantPast)
         }
@@ -450,8 +456,8 @@ CartaoReuniaoPendente(
         }
     }
 
-    /// O ciclo de vida (mover as conversas junto, retrato na lixeira, restauração) vive no `PastasDaBiblioteca`; aqui só entra
-    /// a seleção corrente e a invalidação visual.
+    /// O ciclo de vida (mover as conversas junto, retrato na lixeira, restauração) vive no
+    /// `PastasDaBiblioteca`; aqui só entra a seleção corrente e a invalidação visual.
     private func apagarPasta(_ nome: String) {
         guard let biblioteca else { return }
         if pastaSelecionada == nome { pastaSelecionada = nil }
@@ -487,8 +493,7 @@ CartaoReuniaoPendente(
         return try await PastasDaBiblioteca.pacote(nome, biblioteca: biblioteca)
     }
 
-    /// Salva a pasta inteira onde a pessoa escolher, como pasta de verdade. `begin` no lugar de `runModal` e a cópia fora da
-    /// main: a pasta pode conter horas de áudio, e o `copyItem` síncrono congelava a janela inteira até terminar.
+    /// Salva a pasta inteira onde a pessoa escolher, como pasta .
     private func baixarPasta(_ nome: String) {
         Task { @MainActor in
             do {
@@ -531,8 +536,7 @@ CartaoReuniaoPendente(
         }
     }
 
-    /// Compartilha como um `.zip` único. Um arquivo só, e não uma lista: mandar quarenta arquivos soltos pelo painel de
-    /// compartilhamento é o que trava e-mail e mensagem — e do outro lado ninguém remonta a estrutura de pastas na mão.
+    /// Compartilha como um `.zip` único.
     private func compartilharPasta(_ nome: String) {
         Task { @MainActor in
             do {
@@ -622,7 +626,8 @@ CartaoReuniaoPendente(
         }
     }
 
-    /// Preenche os metadados da gravação com os dados da reunião do Calendar e inicia a gravação na tela de captura.
+    /// Preenche os metadados da gravação com os dados da reunião do Calendar e inicia a gravação na tela
+    /// de captura.
     private func limparAtalhoVisual() {
         guard atalhoVisualSelecionado != nil else { return }
         withAnimation(.snappy(duration: 0.16)) {
@@ -630,11 +635,13 @@ CartaoReuniaoPendente(
         }
     }
 
-    /// Centralize o ícone junto ao título maior. Seu círculo não tem linha de base própria para alinhar com o texto.
+    /// Centralize o ícone junto ao título maior. Seu círculo não tem linha de base própria para alinhar
+    /// com o texto.
     private var cabecalhoDaBiblioteca: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.secao) {
             HStack(alignment: .center, spacing: PapagaioTema.Espaco.medio) {
-                // Reduza a fonte em janela estreita para manter o ícone de ajuda ao lado de uma única linha de título.
+                // Reduza a fonte em janela estreita para manter o ícone de ajuda ao lado de uma única linha
+                // de título.
                 Text(tituloDaBibliotecaComFiltro)
                     .font(PapagaioTema.Tipo.tituloDePagina)
                     .foregroundStyle(PapagaioTema.texto)
@@ -642,7 +649,8 @@ CartaoReuniaoPendente(
                     .minimumScaleFactor(0.6)
                     .layoutPriority(1)
 
-                // O ajuste de 3 pt corrige o centro óptico entre o ícone de 22 pt e o título de 30 pt, cuja caixa inclui espaço para acentos e descendentes.
+                // O ajuste de 3 pt corrige o centro óptico entre o ícone de 22 pt e o título de 30 pt,
+                // cuja caixa inclui espaço para acentos e descendentes.
                 ajudaDaBiblioteca
                     .offset(y: 3)
 
@@ -651,7 +659,8 @@ CartaoReuniaoPendente(
 
             filtrosEPastas
 
-            // Inclua pastas vazias nos resultados para permitir buscar projetos pelo nome. Oculte a grade quando já houver uma pasta aberta.
+            // Inclua pastas vazias nos resultados para permitir buscar projetos pelo nome. Oculte a grade
+            // quando já houver uma pasta aberta.
             if pastaSelecionada == nil, filtroSelecionado != .pastas, !pastasEncontradas.isEmpty {
                 VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
                     Text("Pastas".localized)
@@ -683,8 +692,8 @@ CartaoReuniaoPendente(
             PapagaioTema.superficie,
             in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
         )
-        // Contorno mais firme que o dos cartões de dentro: é ele que separa o painel do fundo da janela, que aqui tem quase a
-        // mesma luminosidade. Sem a linha, o painel só existia por causa da sombra.
+        // Contorno mais firme que o dos cartões de dentro: é ele que separa o painel do fundo da janela,
+        // que aqui tem quase a mesma luminosidade. Sem a linha, o painel só existia por causa da sombra.
         .overlay {
             RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
                 .stroke(PapagaioTema.borda, lineWidth: 1.5)
@@ -692,10 +701,9 @@ CartaoReuniaoPendente(
         .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
     }
 
-    /// O cabeçalho da lixeira, no mesmo molde do cartão de "Biblioteca de Conversas": título, um botão "i" com a explicação (em vez do subtítulo fixo ocupando
-    /// uma linha inteira), e as ações à direita — tudo dentro do mesmo cartão com borda e sombra, e não solto no fundo da janela como um texto qualquer.
     private var cabecalhoDaLixeira: some View {
-        // Use glifos com tooltip quando os botões por extenso não couberem ao lado do título na janela de até 460 pt.
+        // Use glifos com tooltip quando os botões por extenso não couberem ao lado do título na janela de
+        // até 460 pt.
         ViewThatFits(in: .horizontal) {
             linhaDaLixeira()
             linhaDaLixeira(somenteIcone: true)
@@ -722,8 +730,8 @@ CartaoReuniaoPendente(
                 .minimumScaleFactor(0.6)
                 .layoutPriority(1)
 
-            // Nudge de +3pt: mesmo ajuste de `cabecalhoDaBiblioteca` — o círculo do "i" ficava acima do centro óptico da letra
-            // bold de 30pt mesmo com `alignment: .center`.
+            // Nudge de +3pt: mesmo ajuste de `cabecalhoDaBiblioteca` — o círculo do "i" ficava acima do
+            // centro óptico da letra bold de 30pt mesmo com `alignment: .center`.
             BotaoDeAjudaPapagaio(
                 texto: subtitulo,
                 ajuda: "Sobre a lixeira",
@@ -739,8 +747,8 @@ CartaoReuniaoPendente(
                     aoRestaurarTudo: {
                         Task { @MainActor in
                             await PastasDaBiblioteca.restaurarTudo(biblioteca: biblioteca)
-                            // Uma conversa que não conseguiu sair da lixeira não pode recuperar suas tarefas antes dela. Assim
-                            // o item continua visível e recuperável numa nova tentativa.
+                            // Uma conversa que não conseguiu sair da lixeira não pode recuperar suas
+                            // tarefas antes dela.
                             LixeiraDeTarefas.restaurarTudo(arquivos: biblioteca.arquivos)
                             if !LixeiraDeMidia.restaurarTudo() {
                                 erroDaLixeiraDeMidia = "Um ou mais anexos não puderam ser restaurados. Revise os itens restantes na lixeira.".localized
@@ -761,7 +769,8 @@ CartaoReuniaoPendente(
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.secao) {
-                // Mantenha instruções sob demanda no ícone de ajuda para liberar espaço na primeira dobra da biblioteca e da captura.
+                // Mantenha instruções sob demanda no ícone de ajuda para liberar espaço na primeira dobra
+                // da biblioteca e da captura.
                 if !emCaptura, secaoSelecionada == .todos {
                     if let modelos, !modelos.pronto {
                         CartaoDeModelos(
@@ -794,8 +803,8 @@ CartaoReuniaoPendente(
 
                     capturaEmAndamento
 
-                    // Não na Lixeira: o aviso é sobre a captura de áudio que acabou de rodar, não sobre nada ali. Sem este filtro, o `else` genérico da linha acima (que também
-                    // cobre `.lixeira`, o único outro caso de `secaoSelecionada`) deixava o aviso visível ali por alguns segundos, até `agendarSumicoDosAvisos` zerá-lo sozinho.
+                    // Não na Lixeira: o aviso é sobre a captura de áudio que acabou de rodar, não sobre
+                    // nada ali.
                     if !gravador.avisos.isEmpty, secaoSelecionada != .lixeira {
                         AvisosDaGravacao(avisos: gravador.avisos)
                     }
@@ -823,8 +832,8 @@ CartaoReuniaoPendente(
         .simultaneousGesture(TapGesture().onEnded {
             fecharMenu()
         })
-        // Apagar a busca devolve a tela inicial inteira, pasta aberta inclusa. Sem isto, quem entrou numa pasta a partir de um resultado de
-        // busca via campo de texto continuava "dentro" dela depois de limpar o termo — via de volta que só o botão do cabeçalho oferecia.
+        // Sem isto, quem entrou numa pasta a partir de um resultado de busca via campo de texto continuava
+        // "dentro" dela depois de limpar o termo — via de volta que só o botão do cabeçalho oferecia.
         .onChange(of: consulta) { _, novoValor in
             guard novoValor.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   pastaSelecionada != nil
@@ -875,8 +884,8 @@ CartaoReuniaoPendente(
                 Button("Esvaziar lixeira".localized, role: .destructive) {
                     Task { @MainActor in
                         await biblioteca.esvaziarLixeira()
-                        // A exclusão de conversas parou em uma falha. Tarefas, anexos e retratos de pasta ainda podem depender
-                        // delas; preservamos todos os registros para uma nova tentativa.
+                        // A exclusão de conversas parou em uma falha. Tarefas, anexos e retratos de pasta
+                        // ainda podem depender delas; preservamos todos os registros para uma nova tentativa.
                         guard biblioteca.erroDaLixeira == nil else {
                             atualizarPreferenciasVisuais()
                             return
@@ -924,8 +933,8 @@ CartaoReuniaoPendente(
 
     @ViewBuilder
     private var gradeDeConversas: some View {
-        // Alinhar pelo topo mantém cartões de alturas distintas nivelados. Colunas adaptativas sem teto preenchem a linha no mesmo quadro durante o redimensionamento.
-        // O teto de largura fica em larguraDeConteudoPapagaio, evitando faixas vazias e dispensando medição com estado.
+        // Alinhar pelo topo mantém cartões de alturas distintas nivelados. O teto de largura fica em
+        // larguraDeConteudoPapagaio, evitando faixas vazias e dispensando medição com estado.
         let colunas = [
             GridItem(.adaptive(minimum: 320), spacing: PapagaioTema.Espaco.largo, alignment: .top)
         ]
@@ -998,8 +1007,8 @@ CartaoReuniaoPendente(
                 .cartaoPapagaio()
             } else {
                 VStack(spacing: PapagaioTema.Espaco.secao) {
-                // Pendentes ignoradas primeiro: são o que a pessoa acabou de descartar por engano com mais frequência —
-                // restauração a um clique de distância, sem rolar a lixeira inteira.
+                // Pendentes ignoradas primeiro: são o que a pessoa acabou de descartar por engano com mais
+                // frequência — restauração a um clique de distância, sem rolar a lixeira inteira.
                 if let googleCalendar, !googleCalendar.reunioesIgnoradas.isEmpty {
                     VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
                         Label("Reuniões pendentes ignoradas".localized, systemImage: "calendar.badge.exclamationmark")
@@ -1051,7 +1060,8 @@ CartaoReuniaoPendente(
                         CartaoDeMidiaNaLixeira(
                             item: item,
                             aoRestaurar: {
-                                // Falha silenciosa aqui foi o que fez o player ficar mudo sem ninguém entender o motivo.
+                                // Falha silenciosa aqui foi o que fez o player ficar mudo sem ninguém
+                                // entender o motivo.
                                 if !LixeiraDeMidia.restaurar(item) {
                                     erroDaLixeiraDeMidia = "Não foi possível devolver “%@” para a conversa. O arquivo pode ter sido movido ou apagado por fora do app.".localized(item.nome)
                                 }
@@ -1163,7 +1173,8 @@ CartaoReuniaoPendente(
     }
 
     private func alternarMenu(de arquivo: Arquivo) {
-        // A view já vive na main: o salto por DispatchQueue só atrasava o clique em um runloop sem ganhar nada.
+        // A view já vive na main: o salto por DispatchQueue só atrasava o clique em um runloop sem ganhar
+        // nada.
         let proximo: ArquivoID? = menuAberto == arquivo.id ? nil : arquivo.id
         withAnimation(.snappy(duration: 0.18)) {
             menuAberto = proximo

@@ -5,8 +5,7 @@ import PapagaioCore
 import Testing
 @testable import Papagaio
 
-/// Testes que falam com o CloudKit real, no ambiente de desenvolvimento do container. Ficam desligados por padrão; para rodar, com iCloud logado: TEST_RUNNER_OMU_CLOUDKIT_AO_VIVO=1 xcodebuild test -project Loro.xcodeproj \ -scheme Loro -destination
-/// 'platform=macOS,arch=arm64' \ -only-testing:PapagaioTests/EquipesCloudKitAoVivoTests Cobrem o lado do proprietário. Aceite por outra Apple Account, leitura e escrita como participante e remoção de membros exigem uma segunda conta e continuam sendo verificação manual.
+/// Testes que falam com o CloudKit real, no ambiente de desenvolvimento do container.
 private let cloudKitAoVivo = ProcessInfo.processInfo.environment["OMU_CLOUDKIT_AO_VIVO"] == "1"
 
 private let prefixoDeTeste = "teste-aovivo-"

@@ -19,7 +19,8 @@ public enum ErroAudioFile: LocalizedError {
     }
 }
 
-/// Centralize a permissão do microfone e aguarde o download iCloud antes de copiar uma importação para evitar arquivos parciais.
+/// Centralize a permissão do microfone e aguarde o download iCloud antes de copiar uma importação para
+/// evitar arquivos parciais.
 enum AudioBiblioteca {
     static func pedirPermissaoDeMicrofone() async -> Bool {
         #if os(iOS)
@@ -44,8 +45,8 @@ enum AudioBiblioteca {
         #endif
     }
 
-    /// Espera até ~20 s por um arquivo do iCloud Drive terminar de baixar para este Mac. Arquivos locais comuns (a grande
-    /// maioria) não têm a chave `ubiquitousItemDownloadingStatus` e voltam imediatamente.
+    /// Espera até ~20 s por um arquivo do iCloud Drive terminar de baixar para este Mac. Arquivos locais
+    /// comuns (a grande maioria) não têm a chave `ubiquitousItemDownloadingStatus` e voltam imediatamente.
     static func garantirBaixadoLocalmente(_ url: URL) async throws {
         guard let valores = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
               let status = valores.ubiquitousItemDownloadingStatus else {

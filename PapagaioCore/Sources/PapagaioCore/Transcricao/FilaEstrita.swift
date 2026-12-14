@@ -1,7 +1,7 @@
 import Foundation
 
-/// A fila mantém a sequência exclusiva durante await, pois atores são reentrantes. Isso protege o contexto e o estado recorrente do VAD.
-/// Chame sair() em todos os caminhos, inclusive em erro.
+/// A fila mantém a sequência exclusiva durante await, pois atores são reentrantes. Isso protege o contexto
+/// e o estado recorrente do VAD. Chame sair() em todos os caminhos, inclusive em erro.
 actor FilaEstrita {
     private var ocupado = false
     private var fila: [CheckedContinuation<Void, Never>] = []
@@ -11,7 +11,8 @@ actor FilaEstrita {
             await withCheckedContinuation { continuacao in
                 fila.append(continuacao)
             }
-            // Ao retomar, o dono anterior já entregou a vez: a exclusividade é nossa sem tocar em `ocupado` (continua `true`).
+            // Ao retomar, o dono anterior já entregou a vez: a exclusividade é nossa sem tocar em `ocupado`
+            // (continua `true`).
             return
         }
         ocupado = true

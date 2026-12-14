@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// O Whisper repete a última frase quando encontra silêncio, ruído constante ou um trecho longo demais. O filtro é
-// deliberadamente conservador: colapsa o que é claramente artefato e preserva o que pode ser repetição real da conversa.
+// O filtro é deliberadamente conservador: colapsa o que é claramente artefato e preserva o que pode ser
+// repetição real da conversa.
 
 private func trecho(
     _ texto: String,
@@ -51,8 +51,8 @@ private func trechoComPalavras() -> Trecho {
 
 @Test("Trecho sem repetição atravessa com as palavras intactas")
 func filtroPreservaPalavrasSemRepeticao() {
-    // Regressão: o filtro reconstruía o `Trecho` sem `palavras` em todo caso, mesmo sem remover nada — ligado ao pipeline,
-    // matava a navegação palavra a palavra de graça.
+    // Regressão: o filtro reconstruía o `Trecho` sem `palavras` em todo caso, mesmo sem remover nada —
+    // ligado ao pipeline, matava a navegação palavra a palavra de graça.
     let original = Trecho(
         start: 0,
         end: 6,
@@ -93,7 +93,8 @@ func preservaRepeticaoCurta() {
 
 @Test("Repetição com pausa longa entre as cópias não é colapsada")
 func pausaLongaQuebraASequencia() {
-    // Mais de 5 s de intervalo indica que a frase voltou naturalmente, não que o decodificador travou num laço.
+    // Mais de 5 s de intervalo indica que a frase voltou naturalmente, não que o decodificador travou num
+    // laço.
     let entrada = [
         trecho("Perfeito", 0, 1),
         trecho("Perfeito", 30, 31),

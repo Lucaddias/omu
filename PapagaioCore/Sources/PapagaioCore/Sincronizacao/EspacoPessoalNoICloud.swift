@@ -1,7 +1,7 @@
 import Foundation
 
-/// Publique o ID pessoal no armazenamento chave-valor do iCloud para que os aparelhos adotem e migrem para o mesmo espaço.
-/// Excluir a conta publica um ID novo, adotado pelos demais na próxima abertura.
+/// Publique o ID pessoal no armazenamento chave-valor do iCloud para que os aparelhos adotem e migrem para o
+/// mesmo espaço. Excluir a conta publica um ID novo, adotado pelos demais na próxima abertura.
 public enum EspacoPessoalNoICloud {
     public static let chave = "omu.espacoPessoal"
 

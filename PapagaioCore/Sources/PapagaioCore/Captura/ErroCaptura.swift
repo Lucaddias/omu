@@ -27,9 +27,9 @@ public enum ErroCaptura: Error, CustomStringConvertible, LocalizedError {
         }
     }
 
-    /// Sem isto, `localizedDescription` cai no texto padrão do Foundation e a notificação mostra "PapagaioCore.ErroCaptura erro
-    /// 2" — o número da posição do caso no enum, que não diz nada a quem está usando o app. `LocalizedError` faz o
-    /// `description` acima chegar até a tela.
+    /// Sem isto, `localizedDescription` cai no texto padrão do Foundation e a notificação mostra
+    /// "PapagaioCore.ErroCaptura erro 2" — o número da posição do caso no enum, que não diz nada a quem
+    /// está usando o app. `LocalizedError` faz o `description` acima chegar até a tela.
     public var errorDescription: String? { description }
 
     /// OSStatus do Core Audio quase sempre é um four-char code legível.

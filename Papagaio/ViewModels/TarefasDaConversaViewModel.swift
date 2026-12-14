@@ -2,19 +2,21 @@ import Foundation
 import Observation
 import PapagaioCore
 
-/// As tarefas de uma conversa, mais o formulário que cria e edita uma delas. A tela de detalhe carregava dez `@State` só para este formulário. Junte a
-/// isso a regra de prazo (que promove a prioridade e dispara notificação) e a gravação em disco, e a `View` estava tomando decisões de domínio.
+/// As tarefas de uma conversa, mais o formulário que cria e edita uma delas. A tela de detalhe carregava dez
+/// `@State` só para este formulário. Junte a isso a regra de prazo (que promove a prioridade e dispara
+/// notificação) e a gravação em disco, e a `View` estava tomando decisões de domínio.
 @MainActor
 @Observable
 final class TarefasDaConversaViewModel {
     private(set) var tarefas: [TarefaDaConversa] = []
     var filtro: FiltroDeTarefas = .tudo
 
-    /// Sugestões extraídas da transcrição, ainda não revisadas — aparecem numa seção à parte, nunca misturadas nas colunas do
-    /// quadro (ver `tarefasAceitas`).
+    /// Sugestões extraídas da transcrição, ainda não revisadas — aparecem numa seção à parte, nunca
+    /// misturadas nas colunas do quadro.
     var sugestoes: [TarefaDaConversa] { tarefas.filter(\.pendenteDeRevisao) }
 
-    /// O que de fato entra no quadro desta conversa (e, por consequência, no geral) — tudo que não está mais esperando revisão.
+    /// O que entra no quadro desta conversa (e, por consequência, no geral) — tudo que não está mais
+    /// esperando revisão.
     var tarefasAceitas: [TarefaDaConversa] { tarefas.filter { !$0.pendenteDeRevisao } }
 
     var mostrandoCriacao = false
@@ -27,13 +29,13 @@ final class TarefasDaConversaViewModel {
     var statusDaTarefa: StatusDaTarefa = .naoIniciado
     var prazoDaTarefa = TarefasDaConversaViewModel.prazoPadrao
 
-    /// Avisa a pessoa quando um prazo está perto. Fica como propriedade, e não no `init`, porque quem notifica é um view model
-    /// de outra camada que a tela só tem em mãos depois de montada — mesmo arranjo da `Biblioteca`.
+    /// Fica como propriedade, e não no `init`, porque quem notifica é um view model de outra camada que a
+    /// tela só tem em mãos depois de montada — mesmo arranjo da `Biblioteca`.
     var aoNotificar: ((_ titulo: String, _ mensagem: String) -> Void)?
 
     private var tarefaEmEdicaoID: UUID?
-    /// O prazo que o formulário mostrava ao abrir a edição. Uma tarefa sem prazo abre com um valor padrão no seletor; só é
-    /// prazo de verdade se a pessoa o alterar.
+    /// O prazo que o formulário mostrava ao abrir a edição. Uma tarefa sem prazo abre com um valor padrão
+    /// no seletor; só é prazo se a pessoa o alterar.
     private var prazoAoAbrirEdicao: Date?
     private let arquivoID: ArquivoID
 
@@ -57,7 +59,8 @@ final class TarefasDaConversaViewModel {
         )
         let ajustadas = carregadas.map(RegraDePrazoDaTarefa.ajustada)
         tarefas = ajustadas
-        // Só grava se a regra de prazo mudou alguma coisa, para não reescrever o arquivo a cada abertura da tela.
+        // Só grava se a regra de prazo mudou alguma coisa, para não reescrever o arquivo a cada abertura da
+        // tela.
         if ajustadas != carregadas {
             salvar()
         }
@@ -117,16 +120,16 @@ final class TarefasDaConversaViewModel {
         tarefa.prioridade = prioridadeDaTarefa
         tarefa.prioridadeDefinidaManualmente = true
         tarefa.status = statusDaTarefa
-        // Prazo trocado à mão: o reconhecimento de atraso de uma data anterior não vale mais pra esta nova data — se a nova também já estiver vencida, a tarefa deve voltar a contar como "Atrasada"
-        // normalmente. Ver `TarefaDaConversa.atrasoReconhecido`. Só quando a pessoa mexeu no prazo: corrigir o título de uma tarefa sem prazo não pode gravar "daqui a 7 dias" por baixo.
+        // Só quando a pessoa mexeu no prazo: corrigir o título de uma tarefa sem prazo não pode gravar
+        // "daqui a 7 dias" por baixo.
         if prazoDaTarefa != prazoAoAbrirEdicao {
             if tarefa.prazo != prazoDaTarefa {
                 tarefa.atrasoReconhecido = nil
             }
             tarefa.prazo = prazoDaTarefa
         }
-        // Editar e salvar uma sugestão é uma forma de aceitá-la — com os ajustes que a pessoa acabou de fazer. Sem isto, uma
-        // sugestão editada continuaria fora do quadro, esperando um "aceitar" que ela já deu ao salvar.
+        // Editar e salvar uma sugestão é uma forma de aceitá-la — com os ajustes que a pessoa acabou de
+        // fazer.
         tarefa.sugestaoPendente = false
         tarefa = RegraDePrazoDaTarefa.ajustada(tarefa)
         tarefas[indice] = tarefa
@@ -142,8 +145,7 @@ final class TarefasDaConversaViewModel {
         mostrandoEdicao = false
     }
 
-    /// Apaga a tarefa que está aberta no formulário de edição — vai para a lixeira (a mesma de `LixeiraDeTarefas`, usada pelo
-    /// Painel de Tarefas geral), de onde dá para restaurar depois, em vez de sumir de vez.
+    /// Move a tarefa editada para a mesma lixeira restaurável do painel geral.
     func excluirTarefaEmEdicao(conversaTitulo: String) {
         guard let tarefaEmEdicaoID,
               let tarefa = tarefas.first(where: { $0.id == tarefaEmEdicaoID })
@@ -157,8 +159,8 @@ final class TarefasDaConversaViewModel {
 
     // MARK: - Sugestões
 
-    /// Aceita a sugestão do jeito que a IA propôs, sem abrir o formulário — ela sai da seção de sugestões e entra no quadro
-    /// normal, na coluna "Não iniciado".
+    /// Aceita a sugestão do jeito que a IA propôs, sem abrir o formulário — ela sai da seção de
+    /// sugestões e entra no quadro normal, na coluna "Não iniciado".
     func aceitarSugestao(_ tarefa: TarefaDaConversa) {
         guard let indice = tarefas.firstIndex(where: { $0.id == tarefa.id }) else { return }
         tarefas[indice].sugestaoPendente = false
@@ -167,8 +169,8 @@ final class TarefasDaConversaViewModel {
         notificarPrazoSeNecessario(tarefas[indice])
     }
 
-    /// Descarta a sugestão de vez — ao contrário de rejeitar uma tarefa já aceita (que não existe como ação), aqui não há
-    /// "desfazer": ela nunca chegou a entrar em nenhum quadro.
+    /// Descarta a sugestão de vez — ao contrário de rejeitar uma tarefa já aceita (que não existe como
+    /// ação), aqui não há "desfazer": ela nunca chegou a entrar em nenhum quadro.
     func rejeitarSugestao(_ tarefa: TarefaDaConversa) {
         tarefas.removeAll { $0.id == tarefa.id }
         salvar()
@@ -185,8 +187,8 @@ final class TarefasDaConversaViewModel {
     func mover(_ id: UUID, para destino: DestinoDeTarefa) {
         guard let indice = tarefas.firstIndex(where: { $0.id == id }) else { return }
         tarefas[indice].status = destino.status
-        // A pessoa acabou de escolher onde a tarefa fica — mesmo que o prazo continue vencido, essa escolha vale mais que o cálculo automático de "Atrasada". Sem isto, soltar uma tarefa
-        // vencida em "Em andamento" mudava o status por baixo mas ela voltava pra "Atrasada" no mesmo instante, parecendo que nada tinha acontecido. Ver `TarefaDaConversa.atrasoReconhecido`.
+        // A pessoa acabou de escolher onde a tarefa fica — mesmo que o prazo continue vencido, essa escolha
+        // vale mais que o cálculo automático de "Atrasada".
         tarefas[indice].atrasoReconhecido = true
         tarefas[indice] = RegraDePrazoDaTarefa.ajustada(tarefas[indice])
         salvar()

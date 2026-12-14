@@ -12,8 +12,9 @@ enum EstadoDaSincronizacaoCloudKit: Equatable {
     case falhou(String)
 }
 
-/// A biblioteca de arquivos do app: o que está salvo, o que está processando e o que falhou. É aqui que o app finalmente **chama o pipeline**.
-/// Antes disso a transcrição e o resumo existiam só em `PapagaioCore` e na CLI — gravar pelo app produzia um `.m4a` e nada mais.
+/// A biblioteca de arquivos do app: o que está salvo, o que está processando e o que falhou. É aqui que o
+/// app finalmente chama o pipeline. Antes disso a transcrição e o resumo existiam só em `PapagaioCore` e
+/// na CLI — gravar pelo app produzia um `.m4a` e nada mais.
 @MainActor
 @Observable
 final class Biblioteca {
@@ -30,24 +31,25 @@ final class Biblioteca {
     /// mídia continua no container até a exclusão definitiva.
     private(set) var arquivosNaLixeira: [Arquivo] = []
 
-    /// Fase corrente por arquivo. Chaveado pelo `UUID` cru porque é o que a view tem em mãos na navegação.
+    /// Fase corrente por arquivo. Chaveado pelo `UUID` cru porque é o que a view tem em mãos na
+    /// navegação.
     private(set) var fases: [UUID: PipelineDeArquivo.Fase] = [:]
     /// Quando cada processamento começou, para estimar o quanto falta.
     private(set) var iniciadoEm: [UUID: Date] = [:]
     private(set) var erros: [UUID: String] = [:]
-    /// Conversas transcritas cujo resumo pela nuvem privada ficou para depois, com o motivo. Não é erro: o pedido continua em
-    /// disco e é refeito sozinho (ver `adiarResumo`).
+    /// Conversas transcritas cujo resumo pela nuvem privada ficou para depois, com o motivo. Não é erro: o
+    /// pedido continua em disco e é refeito sozinho.
     private(set) var resumosAdiados: [UUID: String] = [:]
     /// Pedidos que a própria fila reabriu para tentar de novo um resumo
     /// adiado. Se esbarrarem no mesmo motivo, não notificam outra vez.
     private var novasTentativasDeResumo: Set<ArquivoID> = []
 
-    /// Falha ao abrir a lista do banco. Observável por conta própria — dentro do dicionário `erros` (chaveado por arquivo) ela
-    /// não tinha dono e a interface nunca a via.
+    /// Falha ao abrir a lista do banco. Observável por conta própria — dentro do dicionário `erros`
+    /// (chaveado por arquivo) ela não tinha dono e a interface nunca a via.
     private(set) var erroDeCarregamento: String?
 
-    /// Whisper e Qwen continuam pesados. A fila mantém os pedidos em ordem de chegada e permite que somente um deles carregue
-    /// os modelos por vez.
+    /// Whisper e Qwen continuam pesados. A fila mantém os pedidos em ordem de chegada e permite que somente
+    /// um deles carregue os modelos por vez.
     private var filaDeProcessamento: [ArquivoID] = []
     /// Os mesmos pedidos em disco, por espaço: sobrevivem a fechar o app e a trocar de perfil ou equipe.
     private let filaPersistida: FilaDeProcessamentoPersistida
@@ -59,12 +61,12 @@ final class Biblioteca {
     enum ModoDeProcessamento: Equatable {
         /// Transcreve, diariza e resume — refaz a transcrição.
         case completo
-        /// Só o resumo, sobre a transcrição que já existe (inclusive a corrigida à mão). Não carrega o Whisper.
+        /// Só o resumo, sobre a transcrição que já existe (inclusive a corrigida à mão). Não carrega o
+        /// Whisper.
         case somenteResumo
     }
 
-    /// Contador que sobe a cada mudança gravada numa conversa. A tela de detalhe trabalha sobre a versão completa, carregada do banco; é por
-    /// este número que ela sabe que precisa recarregar — sem ele, a tela seguia com a cópia da abertura e cada correção apagava a anterior.
+    /// Contador que sobe a cada mudança gravada numa conversa.
     private(set) var revisoes: [ArquivoID: Int] = [:]
 
     func revisao(de id: UUID) -> Int {
@@ -73,22 +75,24 @@ final class Biblioteca {
     private var identificadorDaExecucao: UUID?
     private var tarefaDeProcessamento: Task<Void, Never>?
 
-    /// Uma operação de lixeira pode suspender ao salvar no SwiftData. Rastrear os itens em transição evita dois cliques
-    /// concorrentes e também impede que um item seja re-enfileirado enquanto está sendo removido.
+    /// Rastrear os itens em transição evita dois cliques concorrentes e também impede que um item seja
+    /// re-enfileirado enquanto está sendo removido.
     private var operacoesDeLixeiraEmAndamento: Set<ArquivoID> = []
     private(set) var erroDaLixeira: String?
     private(set) var estadoDaSincronizacaoCloudKit: EstadoDaSincronizacaoCloudKit = .local
 
     let armazenamento: Armazenamento
 
-    /// De onde os pesos são carregados. A `ContentView` mantém isto igual à pasta ativa do `ModelosViewModel` — pode ser a do
-    /// container ou uma escolhida pelo usuário.
+    /// De onde os pesos são carregados. A `ContentView` mantém isto igual à pasta ativa do
+    /// `ModelosViewModel` — pode ser a do container ou uma escolhida pelo usuário.
     var pastaDeModelos: URL
 
-    /// Onde o resumo é gerado. A `ContentView` mantém isto igual à escolha guardada pelo `ModelosViewModel`.
+    /// Onde o resumo é gerado. A `ContentView` mantém isto igual à escolha guardada pelo
+    /// `ModelosViewModel`.
     var modoDeResumo: ModoDeResumo = .local
 
-    /// O resumo pela nuvem privada da Apple. Injetável: os testes respondem no lugar dela, sem rede nem entitlement.
+    /// O resumo pela nuvem privada da Apple. Injetável: os testes respondem no lugar dela, sem rede nem
+    /// entitlement.
     @ObservationIgnored
     var resumirNaNuvem: @Sendable ([Trecho], IdiomaDeProcessamento?) async throws -> Resumo = { trechos, idioma in
         try await NuvemPrivadaEngine().summarize(trechos, idiomaDeSaida: idioma)
@@ -96,8 +100,7 @@ final class Biblioteca {
     @ObservationIgnored
     private let despertadorDeResumos = DespertadorDeResumos()
 
-    /// Controla somente a entrada automática de áudios novos na fila. A fila continua sendo o único caminho para qualquer
-    /// processamento manual ou automático, mantendo um único par de modelos carregado por vez.
+    /// Controla somente a entrada automática de áudios novos na fila.
     var processamentoAutomatico = true
     var aoNotificar: (@MainActor (_ titulo: String, _ mensagem: String, _ tipo: NotificacaoDoApp.Tipo) -> Void)?
     private var avisouMacQuente = false
@@ -107,17 +110,18 @@ final class Biblioteca {
     private var operacoesAvulsasComModelos = 0
     var aoConcluirProcessamento: (@MainActor (_ arquivo: Arquivo) -> Void)?
 
-    /// O selo sinaliza que a ficha está pendente e deixa a abertura a cargo da pessoa para não interromper outra tela.
+    /// O selo sinaliza que a ficha está pendente e deixa a abertura a cargo da pessoa para não interromper
+    /// outra tela.
     private(set) var arquivosComFichaPendente: Set<ArquivoID> = []
 
-    /// Guarde a revelação do selo na Biblioteca por arquivo. A identidade do cartão pode se perder em atualizações SwiftUI, zerando @State e repetindo a animação.
+    /// Guarde a revelação do selo na Biblioteca por arquivo. A identidade do cartão pode se perder em
+    /// atualizações SwiftUI, zerando @State e repetindo a animação.
     private(set) var arquivosComSeloRevelado: Set<ArquivoID> = []
 
     func marcarFichaPendente(_ id: ArquivoID) {
         arquivosComFichaPendente.insert(id)
         arquivosComSeloRevelado.remove(id)
-        // Meio segundo de atraso antes de revelar o selo "Concluído": tempo para a tarja lateral subir até 100% primeiro (ver `CartaoDeConversa.tarjaLateral`),
-        // em vez de o selo cobri-la no meio do caminho — a fração por tempo estimado quase nunca bate exatamente com o fim real do processamento.
+        // Adia o selo Concluído para a tarja de progresso chegar visualmente a 100%.
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard let self, arquivosComFichaPendente.contains(id) else { return }
@@ -141,8 +145,8 @@ final class Biblioteca {
     private let repositorio: SwiftDataRepository
     private let salvarReuniaoNoRepositorio: @Sendable (Arquivo) async throws -> Void
     private let ciclo = CicloDeVidaDeModelos()
-    /// O container CloudKit não pertence ao ciclo de abertura da biblioteca pessoal. A criação lazy permite testes unsigned e
-    /// evita inicializar uma conta externa quando nenhuma equipe está ativa.
+    /// O container CloudKit não pertence ao ciclo de abertura da biblioteca pessoal. A criação lazy
+    /// permite testes unsigned e evita inicializar uma conta externa quando nenhuma equipe está ativa.
     @ObservationIgnored
     private var sincronizadorCloudKitArmazenado: SincronizadorDaBibliotecaCloudKit?
     private let filaCloudKit: FilaPersistenteCloudKit
@@ -151,8 +155,8 @@ final class Biblioteca {
     /// O envio da fila do iCloud em curso — um por biblioteca. Quem salva
     /// localmente só agenda (gravação durável) e segue; a rede fica aqui.
     private var tarefaDeEnvioCloudKit: Task<Void, Never>?
-    /// Revisão remota já aplicada de cada conversa, nesta execução do app. Cada troca de espaço baixa a zona inteira; sem isto,
-    /// toda conversa era regravada por inteiro no banco, tivesse mudado ou não.
+    /// Revisão remota já aplicada de cada conversa, nesta execução do app. Cada troca de espaço baixa a
+    /// zona inteira; sem isto, toda conversa era regravada por inteiro no banco, tivesse mudado ou não.
     private var revisoesRemotasAplicadas: [ArquivoID: Date] = [:]
     private var avisouQuarentenaDaFila = false
     private var haEnvioCloudKitAguardando = false
@@ -173,13 +177,13 @@ final class Biblioteca {
     }
     private var espaco: EspacoID
     private var equipeCloudKit: EquipeDisponivel?
-    /// Espaços cuja exclusão já começou não aceitam mais gravações tardias. O bloqueio dura pela vida desta biblioteca porque o
-    /// identificador do perfil excluído é aposentado e não deve voltar a receber dados.
+    /// Espaços cuja exclusão já começou não aceitam mais gravações tardias.
     private var espacosExcluidos: Set<EspacoID> = []
 
     // MARK: iCloud pessoal
 
-    /// Áudio da biblioteca pessoal no iCloud, sob demanda. `nil` nos testes, no perf e quando o app abre sem serviços externos.
+    /// Áudio da biblioteca pessoal no iCloud, sob demanda. `nil` nos testes, no perf e quando o app abre sem
+    /// serviços externos.
     @ObservationIgnored
     private var audioNoICloud: SincronizadorDeAudioNoICloud?
     @ObservationIgnored
@@ -207,8 +211,8 @@ final class Biblioteca {
         return MotoresLocais(pastaDeModelos: pastaDeModelos, ciclo: ciclo)
     }
 
-    /// - Parameter sincronizarComICloud: espelha a biblioteca no banco privado do iCloud e leva o áudio pessoal para lá.
-    /// Desligado no host de testes.
+    /// - Parameter sincronizarComICloud: espelha a biblioteca no banco privado do iCloud e leva o áudio
+    /// pessoal para lá. Desligado no host de testes.
     init(sincronizarComICloud: Bool = false) throws {
 #if OMU_PERF
         if let configuracao = PerfProbe.configuracao {
@@ -282,8 +286,8 @@ final class Biblioteca {
         }
     }
 
-    /// Injeção para testes: container em memória, armazenamento temporário e espaço isolado — sem tocar o banco nem o container
-    /// reais do usuário. O caminho de produção continua sendo o `init()` acima.
+    /// Injeção para testes: container em memória, armazenamento temporário e espaço isolado — sem
+    /// tocar o banco nem o container reais do usuário.
     init(
         armazenamento: Armazenamento,
         repositorio: SwiftDataRepository,
@@ -340,8 +344,8 @@ final class Biblioteca {
 
     private var contextoDoEspaco = UUID()
     private var cargaAtual = UUID()
-    /// O espaço cuja lista está em `arquivos`. Entre trocar de espaço e a carga terminar a lista fica vazia — e quem conclui
-    /// "esta conversa não existe mais" olhando para ela apagaria pedidos válidos.
+    /// O espaço cuja lista está em `arquivos`. Entre trocar de espaço e a carga terminar a lista fica
+    /// vazia — e quem conclui "esta conversa não existe mais" olhando para ela apagaria pedidos válidos.
     private var espacoDaListaCarregada: EspacoID?
 
     func usarEspaco(_ novoEspaco: EspacoID, equipeCloudKit: EquipeDisponivel? = nil) async {
@@ -385,7 +389,8 @@ final class Biblioteca {
         await carregar()
     }
 
-    /// A expiração reaproveita a exclusão definitiva para limpar banco, áudio, stores auxiliares e iCloud. Roda uma vez por dia por espaço; falhas aguardam a próxima rodada.
+    /// A expiração reaproveita a exclusão definitiva para limpar banco, áudio, stores auxiliares e
+    /// iCloud. Roda uma vez por dia por espaço; falhas aguardam a próxima rodada.
     @discardableResult
     func expurgarLixeiraVencida(agora: Date = Date()) async -> Int {
         let espacoDoExpurgo = espaco
@@ -426,8 +431,8 @@ final class Biblioteca {
             espacoDaListaCarregada = espacoDaCarga
             erroDeCarregamento = nil
             agendarEnvioDeAudioNoICloud()
-            // Numa equipe, o estado da lixeira só vale depois de baixar o que os colegas fizeram: uma conversa restaurada por
-            // alguém ainda apareceria aqui como "vencida" e seria removida para todos.
+            // Sincronize antes de expurgar a lixeira da equipe para preservar conversas que outro dispositivo
+            // restaurou.
             if equipeCloudKit == nil || lixeiraDaEquipeConferida {
                 await expurgarLixeiraVencida()
             }
@@ -443,8 +448,8 @@ final class Biblioteca {
 
     // MARK: - Entrada de áudio
 
-    /// Registra um áudio recém-gravado ou importado. Com o processamento automático ativo ele entra na fila; caso contrário fica pronto para a pessoa
-    /// iniciar pela aba Transcrição. As notas são criadas antes da fila, para que os saves do pipeline apenas as preservem junto de transcrição e resumo.
+    /// Registra um áudio recém-gravado ou importado. As notas são criadas antes da fila, para que os saves
+    /// do pipeline apenas as preservem junto de transcrição e resumo.
     @discardableResult
     func registrar(
         titulo: String,
@@ -486,8 +491,8 @@ final class Biblioteca {
             try? await repositorio.descartarRegistro(arquivo.id)
             return nil
         }
-        // Trocar de perfil enquanto o save aguardava não move o arquivo para o novo espaço nem o insere na lista errada. Ele
-        // permanece salvo no espaço em que a operação começou e reaparece quando ele for aberto.
+        // Trocar de perfil enquanto o save aguardava não move o arquivo para o novo espaço nem o insere na
+        // lista errada.
         guard espaco == espacoDestino else { return arquivo }
         arquivos.insert(arquivo, at: 0)
         await sincronizar(arquivo)
@@ -499,8 +504,8 @@ final class Biblioteca {
 
     // MARK: - Gravações órfãs
 
-    /// O banco só recebe a conversa ao finalizar. Recupere pastas órfãs com WAV reparado e remova as sem áudio útil.
-    /// Ignore pastas em uso por gravações ou entregas ainda pendentes.
+    /// O banco só recebe a conversa ao finalizar. Recupere pastas órfãs com WAV reparado e remova as sem
+    /// áudio útil. Ignore pastas em uso por gravações ou entregas ainda pendentes.
     @discardableResult
     func recuperarGravacoesOrfas(ignorando pastasEmUso: Set<String> = []) async -> [Arquivo] {
         let destino = Self.espacoPessoal()
@@ -517,14 +522,14 @@ final class Biblioteca {
 
         // Sem a lista do banco não dá para afirmar que algo é órfão.
         guard let conhecidas = try? await repositorio.pastasRelativasConhecidas() else { return [] }
-        // O sistema de arquivos não distingue caixa nem forma de acento; um falso "órfão" criaria um segundo registro apontando
-        // para a pasta de uma conversa que existe.
+        // O sistema de arquivos não distingue caixa nem forma de acento; um falso "órfão" criaria um
+        // segundo registro apontando para a pasta de uma conversa que existe.
         func chave(_ relativa: String) -> String {
             relativa.precomposedStringWithCanonicalMapping.lowercased()
         }
         let ocupadas = Set(conhecidas.map(chave)).union(pastasEmUso.map(chave))
-        // Com a biblioteca no iCloud, uma conversa apagada em outro aparelho some daqui e deixa a pasta do áudio. Ela não é uma gravação interrompida: uma pasta que já
-        // teve registro não volta como "recuperada". Fica no disco, porque o registro também some quando a pessoa sai do iCloud e volta quando ela entra de novo.
+        // Fica no disco, porque o registro também some quando a pessoa sai do iCloud e volta quando ela
+        // entra de novo.
         let jaRegistradas = registrarPastasConhecidas(conhecidas.map(chave))
 
         var recuperadas: [Arquivo] = []
@@ -551,8 +556,8 @@ final class Biblioteca {
             }
 
             guard duracao.isFinite, duracao >= SessaoGravacao.duracaoMinima else {
-                // Só apaga o que a própria captura criou e descartaria: pasta vazia ou com os arquivos canônicos de uma
-                // gravação que não chegou a um segundo. Qualquer outra coisa fica onde está.
+                // Só apaga o que a própria captura criou e descartaria: pasta vazia ou com os arquivos
+                // canônicos de uma gravação que não chegou a um segundo.
                 let arquivosDaCaptura: Set<String> = [Armazenamento.Nome.microfone, Armazenamento.Nome.sistema]
                 if Set(conteudo).isSubset(of: arquivosDaCaptura) {
                     try? armazenamento.removerGravacao(relativa: relativa)
@@ -592,7 +597,8 @@ final class Biblioteca {
         return recuperadas
     }
 
-    /// pastaRelativa vazia identifica reunião externa sem áudio. O conteúdo pronto dispensa a fila, e idExterno evita duplicação.
+    /// pastaRelativa vazia identifica reunião externa sem áudio. O conteúdo pronto dispensa a fila, e
+    /// idExterno evita duplicação.
     @discardableResult
     func registrarExterna(_ reuniao: ReuniaoExterna, identificador: String) async -> Arquivo? {
         let espacoDestino = espaco
@@ -654,15 +660,15 @@ final class Biblioteca {
 
     // MARK: - Lixeira
 
-    /// Move um arquivo para a lixeira. Se ele estiver resumindo/transcrevendo, a execução atual é cancelada antes do soft
-    /// delete para a UI não ficar presa esperando o pipeline terminar.
+    /// Move um arquivo para a lixeira. Se ele estiver resumindo/transcrevendo, a execução atual é
+    /// cancelada antes do soft delete para a UI não ficar presa esperando o pipeline terminar.
     @discardableResult
     func moverParaLixeira(_ arquivo: Arquivo) async -> Bool {
         guard !operacoesDeLixeiraEmAndamento.contains(arquivo.id)
         else { return false }
 
-        // `cancelarProcessamentoDoArquivo` também remove o id da fila. A posição precisa ser capturada antes: se o save do soft
-        // delete falhar, a conversa continua ativa e deve voltar ao processamento que a própria pessoa já tinha pedido.
+        // A posição precisa ser capturada antes: se o save do soft delete falhar, a conversa continua ativa
+        // e deve voltar ao processamento que a própria pessoa já tinha pedido.
         let indiceNaFila = filaDeProcessamento.firstIndex(of: arquivo.id)
         let modoNaFila = modosDaFila[arquivo.id]
         let estavaEmProcessamento = arquivoEmProcessamento == arquivo.id
@@ -679,8 +685,8 @@ final class Biblioteca {
         defer { operacoesDeLixeiraEmAndamento.remove(arquivo.id) }
 
         do {
-            // A lista contém previews sem arrays de Palavra. Buscar o registro completo também garante que a sincronização não
-            // envie um objeto parcial ao mover a conversa para a lixeira.
+            // A lista contém previews sem arrays de Palavra. Buscar o registro completo também garante que
+            // a sincronização não envie um objeto parcial ao mover a conversa para a lixeira.
             var movido = try await exigirArquivoCompleto(arquivo.id)
             try await repositorio.moverParaLixeira(arquivo.id)
             arquivos.removeAll { $0.id == arquivo.id }
@@ -711,8 +717,8 @@ final class Biblioteca {
         }
     }
 
-    /// Restaura o arquivo para Todos os arquivos sem iniciar processamento de novo. Se ele tiver sido removido enquanto
-    /// aguardava, a pessoa escolhe explicitamente quando reprocessá-lo — nunca carregamos modelos de surpresa.
+    /// Se ele tiver sido removido enquanto aguardava, a pessoa escolhe quando reprocessá-lo — nunca
+    /// carregamos modelos de surpresa.
     @discardableResult
     func restaurarDaLixeira(_ arquivo: Arquivo) async -> Bool {
         guard !operacoesDeLixeiraEmAndamento.contains(arquivo.id) else { return false }
@@ -794,7 +800,8 @@ final class Biblioteca {
         }
     }
 
-    /// Cancele e aguarde o pipeline para impedir recriação tardia. Restrinja a exclusão ao espaço solicitado, mesmo se outro estiver aberto.
+    /// Cancele e aguarde o pipeline para impedir recriação tardia. Restrinja a exclusão ao espaço
+    /// solicitado, mesmo se outro estiver aberto.
     @discardableResult
     func excluirDadosDaConta(espaco espacoAlvo: EspacoID? = nil) async throws -> [ArquivoID] {
         let espacoExcluido = espacoAlvo ?? espaco
@@ -815,16 +822,16 @@ final class Biblioteca {
 
         if let tarefa { await tarefa.value }
 
-        // O repositório separa os registros por espaço. Apagar a pasta `Gravacoes` inteira aqui apagava o áudio de outros espaços que ainda
-        // continuavam no banco, deixando conversas sem mídia. Só as pastas referenciadas pela conta atual participam desta exclusão.
+        // O repositório separa os registros por espaço. Só as pastas referenciadas pela conta atual
+        // participam desta exclusão.
         let arquivosAtivos = try await repositorio.listar(espaco: espacoExcluido)
         let arquivosArquivados = try await repositorio.listarNaLixeira(espaco: espacoExcluido)
         let arquivosDaConta = arquivosAtivos + arquivosArquivados
         let pastasDaConta = Set(
             arquivosDaConta.map(\.pastaRelativa).filter { !$0.isEmpty }
         )
-        // Os registros saem primeiro e as pastas depois, uma a uma e sem interromper: antes, a primeira pasta que falhasse (ou um caminho
-        // fora do padrão) parava tudo com parte da mídia já apagada e os registros ainda no banco — e a exclusão da conta nunca concluía.
+        // Exclui os registros antes da mídia. Uma pasta inválida ou com erro de remoção não deve impedir
+        // a exclusão da conta.
         try await repositorio.apagarTodosOsDados(espaco: espacoExcluido)
         filaPersistida.removerTodas(do: espacoExcluido)
         if let audioNoICloud {
@@ -864,8 +871,8 @@ final class Biblioteca {
         return arquivosDaConta.map(\.id)
     }
 
-    /// Descarta somente a outbox de uma equipe que acabou de ser removida no CloudKit. Não mistura essa limpeza com a conta
-    /// pessoal: uma equipe diferente pode ter alterações pendentes legítimas.
+    /// Descarta somente a outbox de uma equipe que acabou de ser removida no CloudKit. Não mistura essa
+    /// limpeza com a conta pessoal: uma equipe diferente pode ter alterações pendentes legítimas.
     func descartarOperacoesPendentes(daEquipeComID equipeID: String) async throws {
         try await filaCloudKit.descartarOperacoes(daEquipeComID: equipeID)
         // Os dados locais da equipe vão sair; um marcador sobrevivente faria
@@ -957,8 +964,8 @@ final class Biblioteca {
 
         do {
             var editado = try await exigirArquivoCompleto(arquivo.id)
-            // Fechar a conversa chama isto mesmo sem edição. Regravar (e, em equipe, reenviar) algo idêntico marcava a conversa
-            // como "edição local pendente" de quem só leu.
+            // Fechar a conversa chama isto mesmo sem edição. Regravar (e, em equipe, reenviar) algo
+            // idêntico marcava a conversa como "edição local pendente" de quem só leu.
             guard editado.notas != notas else { return }
             editado.notas = notas
             try await repositorio.salvar(editado)
@@ -968,8 +975,8 @@ final class Biblioteca {
         }
     }
 
-    /// Salva a transcrição corrigida à mão. O resumo **não** é refeito: ele já foi gerado e regerar sozinho gastaria minutos de
-    /// modelo sem a pessoa ter pedido. Quem quiser o resumo alinhado à correção reprocessa pelo menu.
+    /// Salva a transcrição corrigida à mão. O resumo não é refeito: ele já foi gerado e regerar
+    /// sozinho gastaria minutos de modelo sem a pessoa ter pedido.
     func atualizarTrechos(_ trechos: [Trecho], de arquivo: Arquivo) async {
         guard !operacoesDeLixeiraEmAndamento.contains(arquivo.id) else { return }
 
@@ -997,8 +1004,7 @@ final class Biblioteca {
         }
 
         let novoID = ArquivoID()
-        // Conversa sem áudio (Granola, recebida de um colega): `pastaRelativa` vazia resolveria para a RAIZ do armazenamento, e copiá-la
-        // para dentro de `Gravacoes/<novo>` duplicava a biblioteca inteira e os modelos, recursivamente. Aqui a cópia é só do registro.
+        // Aqui a cópia é só do registro.
         let semAudio = origemCompleta.semAudio
         let pastaNovaRelativa = semAudio
             ? ""
@@ -1060,8 +1066,8 @@ final class Biblioteca {
             await sincronizar(copia)
             return copia
         } catch {
-            // O id novo ainda não é visível em lugar nenhum. Se a cópia de disco, seus bookmarks ou o registro falharem,
-            // eliminar os dois resíduos impede que uma tentativa posterior herde mídia órfã.
+            // Se a cópia de disco, seus bookmarks ou o registro falharem, eliminar os dois resíduos impede
+            // que uma tentativa posterior herde mídia órfã.
             MidiasDaConversa.remover(novoID)
             TarefasGeraisStore.remover(novoID)
             do {
@@ -1095,8 +1101,8 @@ final class Biblioteca {
         iniciarProximoProcessamentoSeNecessario()
     }
 
-    /// Reenfileira o que ficou pendente neste espaço: pedidos interrompidos ao fechar o app ou trocar de espaço, e os recusados por falta de modelos.
-    /// Chamado a cada carga da lista e quando o download dos modelos termina; pedidos já na fila são ignorados por `enfileirarProcessamento`.
+    /// Reenfileira o que ficou pendente neste espaço: pedidos interrompidos ao fechar o app ou trocar de
+    /// espaço, e os recusados por falta de modelos.
     func retomarProcessamentosPendentes() {
         // A hora marcada de um resumo adiado e a volta da internet chegam a
         // qualquer momento, inclusive no meio de uma troca de espaço.
@@ -1144,7 +1150,8 @@ final class Biblioteca {
         return motorInjetado ?? MotorDeTranscricao.escolhido()
     }
 
-    /// Transcrever independe do resumo. Só um pedido explícito de resumo local precisa aguardar o download do Qwen.
+    /// Transcrever independe do resumo. Só um pedido explícito de resumo local precisa aguardar o download
+    /// do Qwen.
     private func preflight(para modo: ModoDeProcessamento) -> ResultadoPreflight {
         let preflight = Preflight(pastaDeModelos: pastaDeModelos)
         if modo == .somenteResumo {
@@ -1157,7 +1164,8 @@ final class Biblioteca {
             : preflight.avaliar(pesos: [Pesos.whisper], ramMinima: Preflight.ramMinimaNaNuvem)
     }
 
-    /// O Qwen está em disco e cabe na memória: é o plano B do resumo pela nuvem, sem espera por rede nem por cota.
+    /// O Qwen está em disco e cabe na memória: é o plano B do resumo pela nuvem, sem espera por rede nem
+    /// por cota.
     private var modeloLocalPronto: Bool {
         let preflight = Preflight(pastaDeModelos: pastaDeModelos).avaliar(pesos: [Pesos.qwen35_9B])
         return preflight == .pronto || preflight == .termicoCritico
@@ -1165,7 +1173,8 @@ final class Biblioteca {
 
     // MARK: - Resumo adiado pela nuvem privada
 
-    /// Preserve a transcrição salva e persista a tentativa apenas do resumo. Publique a transcrição se nova para evitar reenvio à equipe.
+    /// Preserve a transcrição salva e persista a tentativa apenas do resumo. Publique a transcrição se
+    /// nova para evitar reenvio à equipe.
     private func adiarResumo(
         de arquivo: Arquivo,
         espera: EsperaDoResumo,
@@ -1187,8 +1196,8 @@ final class Biblioteca {
         }
     }
 
-    /// Leva para a lista a transcrição que o pipeline salvou antes de o resumo falhar ou ser adiado — sem isto a conversa
-    /// seguia na tela como "pronta para transcrever" até a lista ser recarregada.
+    /// Leva para a lista a transcrição que o pipeline salvou antes de o resumo falhar ou ser adiado — sem
+    /// isto a conversa seguia na tela como "pronta para transcrever" até a lista ser recarregada.
     private func publicarTranscricao(de arquivo: Arquivo, execucao: UUID) async {
         guard let transcrito = try? await exigirArquivoCompleto(arquivo.id),
               identificadorDaExecucao == execucao,
@@ -1207,8 +1216,7 @@ final class Biblioteca {
         despertadorDeResumos.agendar(filaPersistida.pendentes(do: espaco).compactMap(\.espera))
     }
 
-    /// Refaz só o resumo, sobre a transcrição atual — é o que "Gerar novo resumo" promete. O processamento completo refaria a
-    /// transcrição e descartaria trechos corrigidos à mão e falantes preservados.
+    /// Refaz só o resumo, sobre a transcrição atual — é o que "Gerar novo resumo" promete.
     func enfileirarNovoResumo(_ arquivo: Arquivo) {
         enfileirarProcessamento(arquivo, modo: .somenteResumo)
     }
@@ -1219,11 +1227,12 @@ final class Biblioteca {
         !arquivo.semAudio
     }
 
-    /// Pergunta antes de refazer uma transcrição que já existe. Injetável: os testes respondem sem abrir um alerta.
+    /// Pergunta antes de refazer uma transcrição que já existe. Injetável: os testes respondem sem abrir
+    /// um alerta.
     var confirmarReprocessamento: @MainActor (Arquivo) -> Bool = Biblioteca.alertaDeReprocessamento
 
-    /// "Reprocessar" do menu da conversa: refaz transcrição, falantes e resumo. Como isso descarta trechos corrigidos à mão e a
-    /// atribuição de vozes, pede confirmação quando já existe o que perder.
+    /// "Reprocessar" do menu da conversa: refaz transcrição, falantes e resumo. Como isso descarta trechos
+    /// corrigidos à mão e a atribuição de vozes, pede confirmação quando já existe o que perder.
     func reprocessar(_ arquivo: Arquivo) {
         guard podeTranscrever(arquivo) else {
             erros[arquivo.id.rawValue] = "Esta conversa não tem áudio para transcrever.".localized
@@ -1244,7 +1253,8 @@ final class Biblioteca {
         return alerta.runModal() == .alertFirstButtonReturn
     }
 
-    /// Task.cancel() é cooperativo: Whisper e Qwen podem reter GPU e memória durante blocos síncronos. Aguarde value antes de iniciar outro trabalho ou gravar.
+    /// Task.cancel() é cooperativo: Whisper e Qwen podem reter GPU e memória durante blocos síncronos.
+    /// Aguarde value antes de iniciar outro trabalho ou gravar.
     private func cancelarProcessamentoDoArquivo(_ arquivoID: ArquivoID) async {
         filaDeProcessamento.removeAll { $0 == arquivoID }
         modosDaFila[arquivoID] = nil
@@ -1297,8 +1307,7 @@ final class Biblioteca {
         }
     }
 
-    /// O estado térmico crítico não bloqueia — quem pediu a transcrição pode precisar dela agora —, mas a pessoa tem de saber por que vai demorar e que
-    /// dá para cancelar na fila e tentar depois. Um aviso por episódio de calor: a fila reavalia a cada item e não deve repetir a mesma mensagem.
+    /// Um aviso por episódio de calor: a fila reavalia a cada item e não deve repetir a mesma mensagem.
     private func avisarSeOMacEstiverQuente(_ preflight: ResultadoPreflight) {
         guard preflight == .termicoCritico else {
             avisouMacQuente = false
@@ -1313,8 +1322,8 @@ final class Biblioteca {
         )
     }
 
-    /// Transcreve um trecho ditado e devolve o texto corrido. Mesmo Whisper das conversas, e descarrega no fim: uma nota ditada
-    /// não justifica deixar modelos pesados residentes.
+    /// Transcreve um trecho ditado e devolve o texto corrido. Mesmo Whisper das conversas, e descarrega no
+    /// fim: uma nota ditada não justifica deixar modelos pesados residentes.
     func transcreverDitado(_ audio: URL) async throws -> String {
         // A fila reserva a memória dos modelos para a conversa em andamento.
         // Quem chama usa o texto reconhecido ao vivo enquanto a fila está ocupada.
@@ -1325,7 +1334,8 @@ final class Biblioteca {
             return try await TranscricaoApple.transcrever(audio, locale: LocalizacaoDoApp.localeAtual)
                 .map(\.texto).joined(separator: " ")
         }
-        // O ditado com Whisper, em qualquer modo de resumo, não exige o Qwen em disco nem a memória que ele pede.
+        // O ditado com Whisper, em qualquer modo de resumo, não exige o Qwen em disco nem a memória que ele
+        // pede.
         let preflight = Preflight(pastaDeModelos: pastaDeModelos).avaliar(
             pesos: [Pesos.whisper],
             ramMinima: Preflight.ramMinimaNaNuvem
@@ -1384,7 +1394,8 @@ final class Biblioteca {
         PerfProbe.shared.registrarPipelineInicio(arquivoCompleto)
 #endif
 
-        // Antes de qualquer checagem de modelo: pedir o impossível deve dizer por quê, e não "faltam os pesos".
+        // Antes de qualquer checagem de modelo: pedir o impossível deve dizer por quê, e não "faltam os
+        // pesos".
         if modo == .somenteResumo, arquivoCompleto.trechos.isEmpty {
             erros[chave] = "Não há transcrição para resumir.".localized
             filaPersistida.remover(arquivo.id)
@@ -1413,8 +1424,7 @@ final class Biblioteca {
         fases[chave] = modo == .somenteResumo ? .resumindo : .transcrevendo
         iniciadoEm[chave] = Date()
 
-        // O usuário iniciou explicitamente a transcrição. Mantém o trabalho elegível para execução em segundo plano sem depender do App
-        // Nap; o defer libera a asserção também em erro, retorno antecipado ou cancelamento, depois da descarga garantida dos modelos.
+        // O usuário iniciou a transcrição.
         let motor = motorDeTranscricao
         let idiomaDaFala = LocalizacaoDoApp.localeAtual
         let atividadeDeProcessamento = ProcessInfo.processInfo.beginActivity(
@@ -1436,13 +1446,13 @@ final class Biblioteca {
         // Eles não podem ficar residentes entre gravações num Mac de 18 GB.
         let motores = criarMotoresLocais()
 
-        // Diarização acústica: mini modelos embutidos no bundle (~40 MB compilados). Se o bootstrap não os estagiou, a primeira diarização
-        // falha — e o pipeline engole: é uma camada decorativa por cima da transcrição, nunca um bloqueio (ver PipelineDeArquivo).
+        // Se o bootstrap não os estagiou, a primeira diarização falha — e o pipeline engole: é uma
+        // camada decorativa por cima da transcrição, nunca um bloqueio.
         let diarizacao = GerenciadorDeModelosDeDiarizacao.embutido()
         await ciclo.registrar(diarizacao)
 
-        // Na nuvem privada o Qwen nunca carrega: o resumo vai para a Apple e os falantes ficam com o modelo on-device, que não
-        // gasta a cota diária. O pipeline local é o mesmo de sempre — e o plano B quando a nuvem falha com o Qwen em disco.
+        // Na nuvem privada o Qwen nunca carrega: o resumo vai para a Apple e os falantes ficam com o modelo
+        // on-device, que não gasta a cota diária.
         let resumoNaNuvem = modoDeResumo == .nuvemPrivada
         let gerarResumo = resumoNaNuvem || modeloLocalPronto
         let resumirNaNuvem = self.resumirNaNuvem
@@ -1512,7 +1522,8 @@ final class Biblioteca {
                         try await pipeline.resumirExistente(arquivoCompleto, aoProgredir: aoProgredir)
                     }
                 } catch let erroDaNuvem as ErroDaNuvemPrivada {
-                    // Só o resumo pela nuvem lança isto, e a transcrição já foi salva antes dele: nada aqui refaz o Whisper.
+                    // Só o resumo pela nuvem lança isto, e a transcrição já foi salva antes dele: nada
+                    // aqui refaz o Whisper.
                     switch ReacaoAoErroDaNuvem.para(erroDaNuvem, modeloLocalPronto: modeloLocalPronto) {
                     case .resumirNoMac:
                         let transcrito = try await exigirArquivoCompleto(arquivoCompleto.id)
@@ -1545,8 +1556,8 @@ final class Biblioteca {
                 // O trabalho está salvo no banco, qualquer que seja o espaço aberto agora.
                 filaPersistida.remover(arquivoCompleto.id)
                 guard identificadorDaExecucao == execucao else { return }
-                // O pipeline gravou só transcrição e resumo; título, data e notas podem ter mudado enquanto ele trabalhava. A
-                // versão que vai para a tela e para a equipe é a do banco.
+                // O pipeline gravou só transcrição e resumo; título, data e notas podem ter mudado
+                // enquanto ele trabalhava. A versão que vai para a tela e para a equipe é a do banco.
                 let final = try await exigirArquivoCompleto(arquivoCompleto.id)
                 guard identificadorDaExecucao == execucao else { return }
                 guard final.espaco == espaco,
@@ -1603,7 +1614,8 @@ final class Biblioteca {
         }
     }
 
-    /// Reaproveite a transcrição legada com o diarizador de ~40 MB, sem Whisper nem resumo. Carregue Qwen só para casos curtos entre vozes diferentes.
+    /// Reaproveite a transcrição legada com o diarizador de ~40 MB, sem Whisper nem resumo. Carregue Qwen
+    /// só para casos curtos entre vozes diferentes.
     func diarizarTranscricao(_ arquivo: Arquivo) async {
         guard arquivoEmProcessamento != arquivo.id,
               !filaDeProcessamento.contains(arquivo.id),
@@ -1640,8 +1652,8 @@ final class Biblioteca {
         }
         await ciclo.registrar(diarizacao)
 
-        // Os motores são apenas o contrato do pipeline; o caminho leve nunca chama transcrever/resumir, então o Whisper não entra em memória. A resolução contextual usa o Qwen
-        // quando há caso entre vozes diferentes (o mesmo modelo do resumo, carregado e descarregado aqui) — ou, com o resumo na nuvem privada, o modelo on-device da Apple.
+        // Os motores são apenas o contrato do pipeline; o caminho leve nunca chama transcrever/resumir,
+        // então o Whisper não entra em memória.
         let resumoNaNuvem = modoDeResumo == .nuvemPrivada
         let podeResolverLocalmente = modeloLocalPronto
         let motores = criarMotoresLocais()
@@ -1716,8 +1728,8 @@ final class Biblioteca {
         revisoes[arquivo.id, default: 0] += 1
     }
 
-    /// Após a suspensão da edição, confira se o espaço continua aberto antes de exibir ou enviar ao iCloud para não vazar à zona de outra equipe.
-    /// O registro salvo permanece no espaço original.
+    /// Após a suspensão da edição, confira se o espaço continua aberto antes de exibir ou enviar ao
+    /// iCloud para não vazar à zona de outra equipe. O registro salvo permanece no espaço original.
     private func publicar(_ arquivo: Arquivo) async {
         guard arquivo.espaco == espaco else { return }
         if arquivo.apagadoEm == nil {
@@ -1743,16 +1755,16 @@ final class Biblioteca {
         }
     }
 
-    /// Processa a fila do iCloud fora do caminho de quem salvou. Antes, registrar uma gravação, salvar notas ou mover para a lixeira esperavam a fila inteira passar pela rede: em equipe, a transcrição só entrava na
-    /// fila depois dessa tentativa e as notas ficavam em "Salvando…" no ritmo do iCloud. A operação já está gravada na fila durável; o envio é uma tarefa única que se repete se algo novo chegar enquanto ela roda.
+    /// Processa a fila do iCloud fora do caminho de quem salvou. A operação já está gravada na fila
+    /// durável; o envio é uma tarefa única que se repete se algo novo chegar enquanto ela roda.
     private func dispararEnvioCloudKit(agruparEdicoes: Bool = false) {
         guard tarefaDeEnvioCloudKit == nil else {
             haEnvioCloudKitAguardando = true
             return
         }
         tarefaDeEnvioCloudKit = Task { @MainActor [weak self] in
-            // A fila já persistiu a edição. Espere uma janela fixa antes da primeira leitura para enviar só a última revisão de
-            // cada conversa. Novas edições não estendem a janela nem adiam indefinidamente o envio.
+            // A fila já persistiu a edição. Espere uma janela fixa antes da primeira leitura para enviar
+            // só a última revisão de cada conversa.
             if agruparEdicoes {
                 try? await Task.sleep(for: .milliseconds(350))
             }
@@ -1801,7 +1813,8 @@ final class Biblioteca {
                     ? ""
                     : ": \(DiagnosticoDaSincronizacaoCloudKit.mensagem(paraTexto: erro))"
                 if resultado.bloqueadas == resultado.pendentes {
-                    // Tudo o que resta foi recusado por algo que repetir não resolve: dizer isso, em vez de "nova tentativa".
+                    // Tudo o que resta foi recusado por algo que repetir não resolve: dizer isso, em vez de
+                    // "nova tentativa".
                     estadoDaSincronizacaoCloudKit = .falhou(
                         "%d alteração(ões) não puderam ser enviadas ao iCloud e ficaram só neste Mac%@. Verifique sua permissão na equipe e o espaço no iCloud, depois toque em tentar de novo.".localized(resultado.pendentes, detalhe)
                     )
@@ -1837,8 +1850,8 @@ final class Biblioteca {
         }
     }
 
-    /// Envia o que estiver pendente e relê a zona inteira da equipe. É o caminho do botão "Tentar agora": além de repetir a
-    /// fila, serve de recuperação se a cópia local tiver se afastado do iCloud.
+    /// Envia o que estiver pendente e relê a zona inteira da equipe. É o caminho do botão "Tentar agora":
+    /// além de repetir a fila, serve de recuperação se a cópia local tiver se afastado do iCloud.
     func sincronizarEquipeAgora() async {
         await retomarSincronizacaoCloudKit(forcar: true)
         await baixarAtualizacoesDaEquipe(completa: true)
@@ -1872,8 +1885,8 @@ final class Biblioteca {
         discreta: Bool = false
     ) async {
         guard let equipeCloudKit else { return }
-        // Duas baixas simultâneas do mesmo espaço aplicariam as mesmas alterações e poderiam gravar um marcador antigo por cima
-        // do novo. A de um espaço anterior não bloqueia: ela se encerra sozinha ao perceber que o contexto mudou.
+        // Duas baixas simultâneas do mesmo espaço aplicariam as mesmas alterações e poderiam gravar um
+        // marcador antigo por cima do novo.
         let contexto = contextoDoEspaco
         guard baixaDaEquipeEmAndamento != contexto else { return }
         baixaDaEquipeEmAndamento = contexto
@@ -1891,8 +1904,8 @@ final class Biblioteca {
             let marcador = completa || semBaseLocal
                 ? nil
                 : await marcadoresCloudKit.marcador(para: equipeCloudKit)
-            // Revisões que este Mac já tem: o próprio envio que volta pela zona e o remoto já aplicado a uma conversa local. O conteúdo só deixa de ser baixado quando o transporte
-            // também comprova, pela etiqueta do registro, que a versão no servidor é a que ele salvou ou leu com exatamente essa revisão; a decisão abaixo a ignoraria.
+            // Revisões que este Mac já tem: o próprio envio que volta pela zona e o remoto já aplicado a
+            // uma conversa local.
             var conhecidas = await filaCloudKit.revisoesEntregues(equipeID: equipeCloudKit.id)
             let idsLocais = Set((arquivos + arquivosNaLixeira).map(\.id))
             for (id, revisao) in revisoesRemotasAplicadas where idsLocais.contains(id) {
@@ -1946,7 +1959,8 @@ final class Biblioteca {
                     local: local,
                     midiaLocalExiste: midiaLocalExiste
                 )
-                // Com o estado de lixeira que veio: a restauração (ou a exclusão) feita por um colega vale aqui também.
+                // Com o estado de lixeira que veio: a restauração (ou a exclusão) feita por um colega vale
+                // aqui também.
                 try await repositorio.salvarRecebido(combinado)
                 revisoesRemotasAplicadas[conversa.arquivo.id] = conversa.atualizadoEm
                 revisoes[conversa.arquivo.id, default: 0] += 1
@@ -1968,12 +1982,13 @@ final class Biblioteca {
                 guard revisoesPendentes[id] == nil else { continue }
                 if try await recolherConversaApagadaNaEquipe(id) { mudouAlgo = true }
             }
-            // Só depois de tudo aplicado: se algo acima falhar, a próxima baixa recebe as mesmas alterações outra vez.
+            // Só depois de tudo aplicado: se algo acima falhar, a próxima baixa recebe as mesmas
+            // alterações outra vez.
             try await marcadoresCloudKit.guardar(baixado.marcador, para: equipeCloudKit)
             guard contexto == contextoDoEspaco, !Task.isCancelled else { return }
             if mudouAlgo || !discreta {
-                // A lixeira da equipe só é expurgada com o estado dos colegas já aplicado — e inteiro: uma conversa ilegível
-                // pode ser justamente a restauração feita por alguém.
+                // A lixeira da equipe só é expurgada com o estado dos colegas já aplicado — e inteiro:
+                // uma conversa ilegível pode ser justamente a restauração feita por alguém.
                 lixeiraDaEquipeConferida = ilegiveis == 0
                 await carregar()
                 lixeiraDaEquipeConferida = false
@@ -2005,8 +2020,8 @@ final class Biblioteca {
         }
     }
 
-    /// Alguém da equipe apagou a conversa definitivamente. Neste Mac ela vai para a lixeira em vez de sumir: a mídia só existe aqui, e uma ação
-    /// remota não deve destruir o que ainda pode ser recuperado. Não há envio de volta — isso recriaria o registro que acabou de ser apagado.
+    /// Alguém da equipe apagou a conversa definitivamente. Neste Mac ela vai para a lixeira em vez de sumir:
+    /// a mídia só existe aqui, e uma ação remota não deve destruir o que ainda pode ser recuperado.
     private func recolherConversaApagadaNaEquipe(_ id: ArquivoID) async throws -> Bool {
         guard arquivos.contains(where: { $0.id == id }) else { return false }
         await cancelarProcessamentoDoArquivo(id)
@@ -2031,8 +2046,8 @@ final class Biblioteca {
         return arquivo
     }
 
-    /// Apaga a pasta de anexos de uma conversa sem áudio — o repositório só conhece `pastaRelativa`, que nelas é vazia. Inclui
-    /// o endereço antigo (`MidiaIndisponivel/<id>`), de antes de a pasta ir para `Gravacoes`.
+    /// Apaga a pasta de anexos de uma conversa sem áudio — o repositório só conhece `pastaRelativa`, que
+    /// nelas é vazia.
     private func removerPastaDeAnexos(de arquivo: Arquivo) {
         guard arquivo.semAudio else { return }
         let id = arquivo.id.rawValue
@@ -2052,8 +2067,8 @@ final class Biblioteca {
             .appendingPathComponent("pastas-registradas.json")
     }
 
-    /// Acrescenta `atuais` às pastas que já tiveram registro e devolve o conjunto anterior. Sem o iCloud ligado não guarda
-    /// nada: sem espelho, nenhum registro some por fora.
+    /// Acrescenta `atuais` às pastas que já tiveram registro e devolve o conjunto anterior. Sem o iCloud
+    /// ligado não guarda nada: sem espelho, nenhum registro some por fora.
     private func registrarPastasConhecidas(_ atuais: [String]) -> Set<String> {
         guard audioNoICloud != nil else { return [] }
         let url = urlDasPastasRegistradas
@@ -2152,12 +2167,11 @@ final class Biblioteca {
         }
     }
 
-    /// Canal principal para reprodução, na nova convenção: `microfone.wav`. Gravações antigas e arquivos importados têm **um único arquivo** (a mixagem legada
-    /// `gravacao.m4a` ou o original copiado como `gravacao.<ext>`); nesses casos ele é o canal único. A reprodução em dois canais usa `audioSecundario` junto.
+    /// Canal principal para reprodução, na nova convenção: `microfone.wav`. A reprodução em dois canais
+    /// usa `audioSecundario` junto.
     func audio(de arquivo: Arquivo) -> URL {
         if arquivo.semAudio {
-            // Sem áudio (Granola, conversa de colega), a pasta da conversa só existe para os anexos. Ela mora em `Gravacoes/<id>`
-            // como todas as outras: fora dali a lixeira de mídia recusava os anexos e nada os apagava junto com a conversa.
+            // Sem áudio (Granola, conversa de colega), a pasta da conversa só existe para os anexos.
             return armazenamento
                 .resolver(relativo: Armazenamento.caminhoRelativo(id: arquivo.id.rawValue))
                 .appendingPathComponent("audio-indisponivel")
@@ -2168,15 +2182,15 @@ final class Biblioteca {
         return Self.arquivoDeCanalUnico(em: pasta)
     }
 
-    /// Veio de arquivo escolhido pela pessoa, e não do microfone. Deduzido do disco, e não guardado no modelo: gravação sempre escreve `microfone.wav`, importação
-    /// sempre escreve `gravacao.<extensão>`. Um campo novo em `Arquivo` obrigaria a migrar o que já está salvo para responder algo que os próprios arquivos já dizem.
+    /// Veio de arquivo escolhido pela pessoa, e não do microfone. Deduzido do disco, e não guardado no
+    /// modelo: gravação sempre escreve `microfone.wav`, importação sempre escreve `gravacao.<extensão>`.
     func importado(_ arquivo: Arquivo) -> Bool {
         let pasta = armazenamento.resolver(relativo: arquivo.pastaRelativa)
         return !Self.existe(pasta.appendingPathComponent(Armazenamento.Nome.microfone))
     }
 
-    /// Canal do sistema tocado em paralelo ao microfone — `sistema.caf`. Só existe quando a gravação capturou os dois canais (o
-    /// tap subiu). Importado e legado são canal único: `nil` aqui, e a reprodução toca só o principal.
+    /// Só existe quando a gravação capturou os dois canais (o tap subiu). Importado e legado são canal
+    /// único: `nil` aqui, e a reprodução toca só o principal.
     func audioSecundario(de arquivo: Arquivo) -> URL? {
         let pasta = armazenamento.resolver(relativo: arquivo.pastaRelativa)
         guard Self.existe(pasta.appendingPathComponent(Armazenamento.Nome.microfone)) else {
@@ -2209,8 +2223,8 @@ final class Biblioteca {
         return mixagem
     }
 
-    /// O estado tipado mantém a classificação coerente entre telas. O progresso usa segundos decorridos e estimativa calibrada no Mac porque os motores não reportam percentual.
-    /// Limite a fração a 95% até o trabalho terminar.
+    /// O estado tipado mantém a classificação coerente entre telas. O progresso usa segundos decorridos e
+    /// estimativa calibrada no Mac porque os motores não reportam percentual.
     func progresso(de arquivo: Arquivo) -> (inicio: Date, estimativa: TimeInterval)? {
         let chave = arquivo.id.rawValue
         guard fases[chave] != nil, let inicio = iniciadoEm[chave] else { return nil }
@@ -2232,7 +2246,8 @@ final class Biblioteca {
         return .prontoParaTranscrever
     }
 
-    /// A pendência só vira conversa com áudio gravado ou importado. Áudio vindo de fora entra na fila de processamento.
+    /// A pendência só vira conversa com áudio gravado ou importado. Áudio vindo de fora entra na fila de
+    /// processamento.
     @discardableResult
     func criarArquivoDeReuniaoPendente(
         _ pendente: ReuniaoPendenteCalendar,
@@ -2269,8 +2284,7 @@ final class Biblioteca {
             tituloManual: true
         )
 
-        // Só a pasta que esta função criou pode ser apagada num erro. A da gravação interna é o próprio áudio recém-gravado:
-        // apagá-la numa falha de salvamento destruía a reunião que a pessoa acabou de ter.
+        // Só a pasta que esta função criou pode ser apagada num erro.
         var pastaCriadaAqui: String?
         func desfazerPastaCriada() {
             guard let pastaCriadaAqui else { return }
@@ -2284,8 +2298,8 @@ final class Biblioteca {
                     .appendingPathComponent(Armazenamento.pastaGravacoes, isDirectory: true)
                     .standardizedFileURL
             if audioURL.lastPathComponent == Armazenamento.Nome.microfone, dentroDasGravacoes {
-                // Veio da gravação interna (`microfone.wav` dentro de `Gravacoes/`): a pasta já existe no lugar canônico; só
-                // apontamos para ela. Um arquivo de fora que por acaso se chame `microfone.wav` é importado como qualquer outro.
+                // Veio da gravação interna (`microfone.wav` dentro de `Gravacoes/`): a pasta já existe no
+                // lugar canônico; só apontamos para ela.
                 arquivo.pastaRelativa = "\(Armazenamento.pastaGravacoes)/\(pastaDoAudio.lastPathComponent)"
             } else {
                 // Importado: pasta nova + extensão preservada (`gravacao.<ext>`).
@@ -2298,7 +2312,8 @@ final class Biblioteca {
                 try FileManager.default.copyItem(at: audioURL, to: destino)
                 arquivo.pastaRelativa = Armazenamento.caminhoRelativo(id: idNovo)
                 arquivo.importadoEm = Date()
-                // Duração real lida do arquivo: alimenta a estimativa de progresso e o cartão desde o primeiro segundo.
+                // Duração real lida do arquivo: alimenta a estimativa de progresso e o cartão desde o
+                // primeiro segundo.
                 if duracao == nil {
                     arquivo.duracao = await Self.duracaoDoAudio(audioURL)
                 }
@@ -2328,8 +2343,8 @@ final class Biblioteca {
         }
         guard espaco == espacoDestino else { return arquivo }
 
-        // Em memória ANTES de enfileirar: o loop da fila resolve o próximo arquivo buscando neste array — ausente aqui, o
-        // processamento morria silenciosamente no primeiro tick.
+        // Em memória ANTES de enfileirar: o loop da fila resolve o próximo arquivo buscando neste array —
+        // ausente aqui, o processamento morria silenciosamente no primeiro tick.
         arquivos.insert(arquivo, at: 0)
         arquivos.sort { $0.criadoEm > $1.criadoEm }
 

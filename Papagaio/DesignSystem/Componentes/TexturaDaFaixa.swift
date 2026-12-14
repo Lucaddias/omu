@@ -5,8 +5,8 @@ import SwiftUI
 struct TexturaDaFaixa: View {
     var body: some View {
         ZStack {
-            // Claro no alto à esquerda, escuro embaixo à direita: é a direção que o olho lê como luz vinda de cima, a mesma de
-            // qualquer superfície iluminada. Invertida, a faixa parece um buraco.
+            // Claro no alto à esquerda, escuro embaixo à direita: é a direção que o olho lê como luz
+            // vinda de cima, a mesma de qualquer superfície iluminada. Invertida, a faixa parece um buraco.
             LinearGradient(
                 colors: [
                     .white.opacity(0.14),
@@ -19,8 +19,8 @@ struct TexturaDaFaixa: View {
 
             Image(nsImage: Self.grao)
                 .resizable(resizingMode: .tile)
-                // `overlay` clareia o que é claro e escurece o que é escuro, mantendo a matiz: o grão vira textura da cor em
-                // vez de uma sujeira cinza por cima dela.
+                // `overlay` clareia o que é claro e escurece o que é escuro, mantendo a matiz: o grão vira
+                // textura da cor em vez de uma sujeira cinza por cima dela.
                 .blendMode(.overlay)
                 .opacity(0.22)
         }
@@ -28,8 +28,7 @@ struct TexturaDaFaixa: View {
         .allowsHitTesting(false)
     }
 
-    /// Um ladrilho de ruído, gerado uma única vez. 64x64 é pequeno o bastante para o desenho ser barato e grande o bastante
-    /// para a repetição não formar padrão visível — em 16x16 a grade do ladrilho aparece como xadrez.
+    /// O ladrilho de ruído de 64 × 64 é gerado uma vez e evita o padrão visível de uma textura menor.
     private static let grao: NSImage = {
         let lado = 64
         let imagem = NSImage(size: NSSize(width: lado, height: lado))

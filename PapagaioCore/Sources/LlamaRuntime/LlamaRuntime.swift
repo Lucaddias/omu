@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
-// `internal`: impede que o módulo C `llama` — e com ele o ggml — vaze para quem importa este target. Sem isso, `PapagaioCore`
-// carrega os dois ggml no mesmo contexto clang e o build quebra.
+// `internal`: impede que o módulo C `llama` — e com ele o ggml — vaze para quem importa este target. Sem
+// isso, `PapagaioCore` carrega os dois ggml no mesmo contexto clang e o build quebra.
 internal import llama
 
 /// Fronteira Swift do `llama.cpp`. Somente este target importa `llama`.

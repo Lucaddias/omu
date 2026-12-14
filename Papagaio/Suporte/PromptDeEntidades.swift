@@ -3,21 +3,21 @@ import EventKit
 import Foundation
 import PapagaioCore
 
-/// Vocabulário curto usado apenas como contexto inicial do Whisper. É um prior para nomes próprios, não uma correção
-/// automática: o texto reconhecido ainda precisa ser produzido pelo áudio.
+/// Vocabulário curto usado apenas como contexto inicial do Whisper. É um prior para nomes próprios, não
+/// uma correção automática: o texto reconhecido ainda precisa ser produzido pelo áudio.
 enum PromptDeEntidades {
     static let chaveDaPreferencia = "usarContatosECalendarioNaTranscricao"
     static let limiteDeTermos = 40
 
-    /// Vale a escolha feita nos Ajustes; sem escolha, o que o macOS já tinha autorizado antes de a preferência existir. O processamento
-    /// nunca pede acesso por conta própria — o pedido aparecia no meio da primeira transcrição, sem explicação (PS-03).
+    /// Vale a escolha feita nos Ajustes; sem escolha, o que o macOS já tinha autorizado antes de a
+    /// preferência existir.
     static func habilitado(em defaults: UserDefaults = .standard) -> Bool {
         if let escolha = defaults.object(forKey: chaveDaPreferencia) as? Bool { return escolha }
         return calendarioAutorizado || contatosAutorizados
     }
 
-    /// Chamado ao ligar a preferência: é aqui, com a pessoa olhando para a explicação, que o macOS pergunta. Devolve se ao
-    /// menos uma das fontes ficou disponível.
+    /// Chamado ao ligar a preferência: é aqui, com a pessoa olhando para a explicação, que o macOS
+    /// pergunta. Devolve se ao menos uma das fontes ficou disponível.
     @discardableResult
     static func pedirAcesso() async -> Bool {
         let calendario = await acessoAoCalendario(EKEventStore())
@@ -28,7 +28,8 @@ enum PromptDeEntidades {
 #if OMU_PERF
     static func construir(para arquivo: Arquivo, termosSinteticos: [String]? = nil) async -> String? {
         if let termosSinteticos {
-            // A medição compara execuções: o vocabulário sintético mantém a ordem alfabética de sempre.
+            // A medição compara execuções: o vocabulário sintético mantém a ordem alfabética de
+            // sempre.
             return montarPrompt(daFicha: termosSinteticos.sorted(), doEvento: [], contatos: [])
         }
         return await construirComFontesReais(para: arquivo)
@@ -59,8 +60,8 @@ enum PromptDeEntidades {
         )
     }
 
-    /// Monta o vocabulário por prioridade: quem está na ficha, depois o evento do calendário naquele horário. Os contatos só entram para completar um nome
-    /// que já é candidato ("Ana" → "Ana Beatriz Souza"); a agenda inteira no prompt puxava o Whisper para grafias de pessoas que nem estavam na reunião.
+    /// Os contatos só entram para completar um nome que já é candidato ("Ana" → "Ana Beatriz Souza"); a
+    /// agenda inteira no prompt puxava o Whisper para grafias de pessoas que nem estavam na reunião.
     static func montarPrompt(daFicha: [String], doEvento: [String], contatos: [String]) -> String? {
         func chave(_ texto: String) -> String {
             texto.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)

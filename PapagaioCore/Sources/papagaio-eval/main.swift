@@ -54,8 +54,9 @@ func uso() {
     """)
 }
 
-/// Servidor HTTP de um pedido só, em 127.0.0.1:porta livre — o redirect URI que os clientes MCP DCR aprovam sem custom scheme.
-/// Captura o `code` da primeira requisição (e responde para o navegador fechar a aba).
+/// Servidor HTTP de um pedido só, em 127.0.0.1:porta livre — o redirect URI que os clientes MCP DCR
+/// aprovam sem custom scheme. Captura o `code` da primeira requisição (e responde para o navegador fechar a
+/// aba).
 final class ServidorDeLoopback: @unchecked Sendable {
     private var fd: Int32 = -1
     private var porta: UInt16 = 0
@@ -343,8 +344,8 @@ case "diarizar":
     let audioD = URL(fileURLWithPath: argumentos[1])
     print("áudio:  \(audioD.lastPathComponent)")
 
-    // Modelos diarização embutidos no bundle do PapagaioCore (estagiados pelo bootstrap). `--pasta` permite apontar para o
-    // layout do ModelHub (…/speaker-diarization) quando o bundle não estiver montado.
+    // Modelos diarização embutidos no bundle do PapagaioCore (estagiados pelo bootstrap). `--pasta` permite
+    // apontar para o layout do ModelHub (…/speaker-diarization) quando o bundle não estiver montado.
     let gerente: GerenciadorDeModelosDeDiarizacao
     if let i = argumentos.firstIndex(of: "--pasta") {
         let pasta = URL(fileURLWithPath: argumentos[i + 1])
@@ -639,7 +640,8 @@ case "bench":
 
     EscritorDeRelatorio.imprimir(todos)
 
-    // Comparar ANTES de gravar: gravar primeiro e depois carregar o mesmo arquivo faria a comparação sempre sair "igual".
+    // Comparar ANTES de gravar: gravar primeiro e depois carregar o mesmo arquivo faria a comparação sempre
+    // sair "igual".
     if let baselineCaminho = compararCom,
        let baseline = EscritorDeRelatorio.carregarBaseline(caminho: baselineCaminho) {
         EscritorDeRelatorio.comparar(atual: todos, baseline: baseline)

@@ -70,8 +70,7 @@ final class CanceladorDeEcoTests: XCTestCase {
 
     // MARK: - Equivalência com a formulação de referência
 
-    /// O NLMS escrito do jeito óbvio — janela remontada a cada amostra, norma recalculada por inteiro. É a definição contra a
-    /// qual a versão otimizada (janela contígua, norma incremental, `vDSP_vsma`) é conferida.
+    /// O NLMS escrito do jeito óbvio — janela remontada a cada amostra, norma recalculada por inteiro.
     private func nlmsDeReferencia(
         microfone: [Float],
         sistema: [Float],

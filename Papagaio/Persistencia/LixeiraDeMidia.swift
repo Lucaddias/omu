@@ -49,7 +49,8 @@ enum LixeiraDeMidia {
         )
         try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
 
-        // Prefixo com UUID: dois "gravacao.m4a" apagados em momentos diferentes não podem se sobrescrever dentro da lixeira.
+        // Prefixo com UUID: dois "gravacao.m4a" apagados em momentos diferentes não podem se sobrescrever
+        // dentro da lixeira.
         let identificador = UUID()
         let destino = pasta.appendingPathComponent("\(identificador.uuidString)-\(nome)")
         try FileManager.default.moveItem(at: url, to: destino)
@@ -72,22 +73,22 @@ enum LixeiraDeMidia {
         do {
             try aposMover()
         } catch {
-            // A conversa ainda guarda o bookmark para o caminho de origem. Se a persistência dessa lista falhar, devolver o
-            // arquivo evita que ela fique apontando para um caminho que não existe.
+            // A conversa ainda guarda o bookmark para o caminho de origem. Se a persistência dessa lista
+            // falhar, devolver o arquivo evita que ela fique apontando para um caminho que não existe.
             do {
                 try FileManager.default.moveItem(at: destino, to: url)
                 descartarRegistro(item, em: defaults)
             } catch {
-                // A reversão também pode falhar (por exemplo, se outro processo ocupou o nome original). Nesse caso o registro
-                // na lixeira permanece como caminho recuperável.
+                // A reversão também pode falhar (por exemplo, se outro processo ocupou o nome original).
+                // Nesse caso o registro na lixeira permanece como caminho recuperável.
                 throw Erro.falhaAoReverterMovimento
             }
             throw error
         }
     }
 
-    /// Devolve o arquivo ao lugar e ao **nome** de origem. O nome importa: o app procura o áudio por nome exato (`microfone.wav`, `sistema.caf`, `gravacao.<ext>`). Na lixeira o arquivo ganha
-    /// um prefixo com UUID para dois homônimos não se sobrescreverem, e é aqui que esse prefixo sai. Restaurar por fora, arrastando no Finder, deixaria o prefixo e o player não acharia nada.
+    /// Restaura o nome original porque o player procura os nomes canônicos. O UUID na lixeira evita
+    /// colisões entre homônimos.
     @discardableResult
     static func restaurar(
         _ item: MidiaNaLixeira,
@@ -119,8 +120,8 @@ enum LixeiraDeMidia {
             do {
                 try registrarAnexoRestaurado(item, em: destino, defaults: defaults)
             } catch {
-                // O arquivo voltou para a conversa, mas o bookmark não pôde ser salvo. Reverte o move para a lixeira, que é o
-                // único estado em que o item segue recuperável.
+                // O arquivo voltou para a conversa, mas o bookmark não pôde ser salvo. Reverte o move para
+                // a lixeira, que é o único estado em que o item segue recuperável.
                 try? FileManager.default.moveItem(at: destino, to: origem)
                 throw error
             }
@@ -161,8 +162,8 @@ enum LixeiraDeMidia {
         return restaurouTudo
     }
 
-    /// Tenta todos os itens, mas preserva os registros cujos arquivos não puderam ser removidos. Assim uma falha não vira
-    /// sucesso falso nem deixa lixo inacessível no disco.
+    /// Tenta todos os itens, mas preserva os registros cujos arquivos não puderam ser removidos. Assim uma
+    /// falha não vira sucesso falso nem deixa lixo inacessível no disco.
     static func esvaziar(
         em defaults: UserDefaults = .standard,
         armazenamento: Armazenamento? = nil
@@ -209,8 +210,8 @@ enum LixeiraDeMidia {
         try fm.removeItem(at: caminho)
     }
 
-    /// A lista de anexos vem de bookmarks persistidos. Antes de mover, ela não pode conceder a um bookmark legado/corrompido
-    /// poder de retirar um arquivo de fora da conversa.
+    /// A lista de anexos vem de bookmarks persistidos. Antes de mover, ela não pode conceder a um bookmark
+    /// legado/corrompido poder de retirar um arquivo de fora da conversa.
     private static func validarOrigem(
         _ origem: URL,
         naPastaDaConversa pastaDaConversa: URL
@@ -224,8 +225,8 @@ enum LixeiraDeMidia {
         else { throw Erro.caminhoForaDasGravacoes }
     }
 
-    /// Áudio canônico da gravação é descoberto diretamente na pasta da conversa. Anexos, por outro lado, existem na interface apenas
-    /// quando seu bookmark está em `MidiasDaConversa`; restaurar só o arquivo os deixaria invisíveis no próximo carregamento.
+    /// Anexos, por outro lado, existem na interface apenas quando seu bookmark está em `MidiasDaConversa`;
+    /// restaurar só o arquivo os deixaria invisíveis no próximo carregamento.
     private static func registrarAnexoRestaurado(
         _ item: MidiaNaLixeira,
         em destino: URL,
@@ -242,7 +243,7 @@ enum LixeiraDeMidia {
     }
 
     /// Os dois caminhos vêm de UserDefaults e não podem ganhar autoridade para mover ou apagar algo fora de
-    /// `Gravacoes/<conversa>`. A comparação por componentes canônicos também bloqueia prefixos irmãos e symlinks.
+    /// `Gravacoes/<conversa>`.
     private static func validarCaminhos(
         do item: MidiaNaLixeira,
         armazenamento: Armazenamento
@@ -268,8 +269,8 @@ enum LixeiraDeMidia {
               Array(componentesDaLixeira.prefix(componentesDaConversa.count)) == componentesDaConversa,
               componentesDoOriginal.count > componentesDaConversa.count,
               Array(componentesDoOriginal.prefix(componentesDaConversa.count)) == componentesDaConversa,
-              // O destino restaurado pode viver em qualquer lugar legítimo da conversa, mas nunca dentro da própria pasta de
-              // lixeira. Um registro corrompido não pode tratar um arquivo ainda excluído como destino legítimo de restauração.
+              // Restrinja a restauração à pasta da conversa, fora da lixeira, mesmo se o registro estiver
+              // corrompido.
               !componentesDoOriginal.starts(with: componentesDaPastaDaLixeira)
         else { throw Erro.caminhoForaDasGravacoes }
 

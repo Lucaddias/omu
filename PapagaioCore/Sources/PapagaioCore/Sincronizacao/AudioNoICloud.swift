@@ -8,14 +8,15 @@ import os
 public protocol TransporteDeAudioNoICloud: Sendable {
     /// Grava ou substitui o áudio compactado da conversa `id`.
     func enviar(id: String, arquivo: URL) async throws
-    /// Copia o áudio da conversa `id` para `destino`. `false` quando o iCloud ainda não tem áudio dessa conversa.
+    /// Copia o áudio da conversa `id` para `destino`. `false` quando o iCloud ainda não tem áudio dessa
+    /// conversa.
     func baixar(id: String, para destino: URL) async throws -> Bool
     /// Remove o áudio da conversa. Ausente não é erro.
     func remover(id: String) async throws
 }
 
-/// Banco privado do iCloud, numa zona própria: um registro por conversa, com o nome igual ao `ArquivoID` e o áudio num
-/// `CKAsset`. Sem consulta nem índice: tudo é lido pelo nome do registro.
+/// Banco privado do iCloud, numa zona própria: um registro por conversa, com o nome igual ao `ArquivoID` e o
+/// áudio num `CKAsset`. Sem consulta nem índice: tudo é lido pelo nome do registro.
 public actor TransporteDeAudioNoICloudReal: TransporteDeAudioNoICloud {
     static let zona = CKRecordZone.ID(zoneName: "AudiosDasConversas")
     static let tipo = "AudioDaConversa"
@@ -88,7 +89,8 @@ public actor TransporteDeAudioNoICloudReal: TransporteDeAudioNoICloud {
 }
 
 enum ArquivoAtomico {
-    /// O destino só aparece completo: uma cópia interrompida não deixa um áudio truncado que o player tentaria abrir.
+    /// O destino só aparece completo: uma cópia interrompida não deixa um áudio truncado que o player
+    /// tentaria abrir.
     static func copiar(_ origem: URL, para destino: URL) throws {
         let fm = FileManager.default
         let pasta = destino.deletingLastPathComponent()
@@ -108,9 +110,9 @@ enum ArquivoAtomico {
     }
 }
 
-/// Mistura os canais de uma gravação num AAC mono leve. O `sistema.caf` guarda o formato nativo do tap (48 kHz, estéreo, float)
-/// e passa de 1 GB por hora; o `microfone.wav` tem 115 MB por hora. Para tocar em outro aparelho basta uma mixagem em AAC mono
-/// de 16 kHz, perto de 15 MB por hora. A transcrição e o resumo viajam pelo banco, não dependem dela.
+/// Mistura os canais de uma gravação num AAC mono leve. O `sistema.caf` guarda o formato nativo do tap (48
+/// kHz, estéreo, float) e passa de 1 GB por hora; o `microfone.wav` tem 115 MB por hora. Para tocar em outro
+/// aparelho basta uma mixagem em AAC mono de 16 kHz, perto de 15 MB por hora.
 public enum CompactadorDeAudio {
     public static let taxaDeAmostragem: Double = 16_000
     public static let taxaDeBits = 32_000
@@ -130,8 +132,8 @@ public enum CompactadorDeAudio {
         }
         let faixas = composicao.tracks(withMediaType: .audio)
         guard !faixas.isEmpty else { throw ErroDoAudioNoICloud.semAudio }
-        // Ler e escrever amostras bloqueia a thread. Fora do pool cooperativo: uma gravação de uma hora prenderia threads de
-        // que o resto do app (e os testes em paralelo) precisam.
+        // Ler e escrever amostras bloqueia a thread. Fora do pool cooperativo: uma gravação de uma hora
+        // prenderia threads de que o resto do app (e os testes em paralelo) precisam.
         let trabalho = Codificacao(composicao: composicao, faixas: faixas, destino: destino)
         try await withCheckedThrowingContinuation { (continuacao: CheckedContinuation<Void, any Error>) in
             fila.async {
@@ -216,9 +218,9 @@ public enum ErroDoAudioNoICloud: Error, Equatable {
     case formatoNaoSuportado
 }
 
-/// Leva o áudio das conversas para o iCloud e o traz de volta só quando a pessoa abre a conversa em outro aparelho. O texto
-/// (transcrição, resumo, notas) chega pelo banco espelhado. O áudio sobe uma vez, compactado, e cada aparelho guarda num
-/// registro local o que já enviou ou baixou, para não repetir o envio.
+/// Leva o áudio das conversas para o iCloud e o traz de volta só quando a pessoa abre a conversa em outro
+/// aparelho. O áudio sobe uma vez, compactado, e cada aparelho guarda num registro local o que já enviou ou
+/// baixou, para não repetir o envio.
 public actor SincronizadorDeAudioNoICloud {
     /// Nome do arquivo baixado: a mixagem de canal único que os dois apps já sabem tocar.
     public static let nomeBaixado = Armazenamento.Nome.mixagem
@@ -293,7 +295,8 @@ public actor SincronizadorDeAudioNoICloud {
         !fontes(de: arquivo, em: armazenamento).isEmpty
     }
 
-    /// Nome, tamanho e data de modificação das fontes. Muda quando a gravação muda; igual ao registrado, não há o que enviar.
+    /// Nome, tamanho e data de modificação das fontes. Muda quando a gravação muda; igual ao registrado,
+    /// não há o que enviar.
     nonisolated static func assinatura(_ fontes: [URL]) -> String {
         fontes.map { url in
             let valores = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
@@ -328,8 +331,9 @@ public actor SincronizadorDeAudioNoICloud {
 
     // MARK: - Envio
 
-    /// Envia o áudio das conversas que ainda não subiram, ou que mudaram desde o último envio. Conversas na lixeira ficam para
-    /// depois. Uma falha numa conversa não impede as outras; ela é tentada de novo na próxima vez.
+    /// Envia o áudio das conversas que ainda não subiram, ou que mudaram desde o último envio. Conversas
+    /// na lixeira ficam para depois. Uma falha numa conversa não impede as outras; ela é tentada de novo na
+    /// próxima vez.
     @discardableResult
     public func enviarPendentes(_ arquivos: [Arquivo]) async -> Int {
         var enviados = 0

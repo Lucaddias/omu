@@ -15,8 +15,8 @@ public struct IntervaloDeFala: Sendable, Codable, Equatable {
     func contem(_ instante: TimeInterval) -> Bool { instante >= inicio && instante < fim }
 }
 
-/// DER (*diarization error rate*) no formato do `md-eval` do NIST: fala perdida, falso alarme e confusão de falante, somados e
-/// divididos pelo tempo de fala da referência.
+/// DER (*diarization error rate*) no formato do `md-eval` do NIST: fala perdida, falso alarme e confusão de
+/// falante, somados e divididos pelo tempo de fala da referência.
 public struct ResultadoDeDiarizacao: Sendable, Codable, Equatable {
     public var falaDeReferencia: TimeInterval
     public var falaPerdida: TimeInterval
@@ -59,9 +59,8 @@ public struct ResultadoDeDiarizacao: Sendable, Codable, Equatable {
 }
 
 public enum ErroDeDiarizacao {
-    /// Calcula o DER quadro a quadro. - Parameters: - colar: segundos ignorados em volta de cada fronteira da referência (0,25
-    /// s é o padrão do NIST). A fronteira exata de um turno é ambígua até para quem anota à mão; sem colar, o DER mede mais a
-    /// anotação do que o modelo. - passo: resolução dos quadros.
+    /// Calcula o DER quadro a quadro. - Parameters: - colar: segundos ignorados em volta de cada fronteira da
+    /// referência (0,25 s é o padrão do NIST).
     public static func avaliar(
         referencia: [IntervaloDeFala],
         hipotese: [IntervaloDeFala],
@@ -84,7 +83,8 @@ public enum ErroDeDiarizacao {
             ))
         }
 
-        // O rótulo da hipótese é arbitrário ("S1", "S2"…): o mapeamento que mais sobrepõe a referência é o que o DER assume.
+        // O rótulo da hipótese é arbitrário ("S1", "S2"…): o mapeamento que mais sobrepõe a
+        // referência é o que o DER assume.
         var sobreposicao: [String: [String: Double]] = [:]
         for quadro in avaliados {
             for h in quadro.hip {
@@ -109,9 +109,9 @@ public enum ErroDeDiarizacao {
         return resultado
     }
 
-    /// Mapeamento injetivo hipótese → referência de maior peso total. Busca exaustiva: com os poucos falantes de uma reunião (a
-    /// hipótese raramente passa de oito rótulos) ela termina em microssegundos e não tem os casos de empate mal resolvidos de
-    /// um guloso. Acima de dez rótulos cai no guloso para não explodir.
+    /// Mapeamento injetivo hipótese → referência de maior peso total. Busca exaustiva: com os poucos
+    /// falantes de uma reunião (a hipótese raramente passa de oito rótulos) ela termina em microssegundos
+    /// e não tem os casos de empate mal resolvidos de um guloso.
     public static func melhorMapeamento(_ peso: [String: [String: Double]]) -> [String: String] {
         let hipoteses = peso.keys.sorted()
         let referencias = Set(peso.values.flatMap(\.keys)).sorted()
@@ -165,9 +165,9 @@ public struct PalavraAtribuida: Sendable, Equatable {
     }
 }
 
-/// Acerto de falante **por palavra**: o que a pessoa vê na transcrição. O DER mede segmentos acústicos; o app mostra palavras.
-/// Uma palavra pode cair na fronteira de dois segmentos ou num buraco entre eles, e é o alinhamento do app que decide. Esta
-/// métrica mede o resultado final.
+/// Acerto de falante por palavra: o que a pessoa vê na transcrição. O DER mede segmentos acústicos; o app
+/// mostra palavras. Uma palavra pode cair na fronteira de dois segmentos ou num buraco entre eles, e é o
+/// alinhamento do app que decide. Esta métrica mede o resultado final.
 public struct AcertoDeFalantePorPalavra: Sendable, Codable, Equatable {
     public var total: Int
     public var atribuidas: Int

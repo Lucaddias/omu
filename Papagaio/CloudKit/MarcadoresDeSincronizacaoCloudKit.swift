@@ -1,11 +1,13 @@
 import Foundation
 
-/// Guarda, por equipe, até onde este Mac já leu as alterações da zona. Com o marcador a baixa traz só o que mudou — sem ele cada troca de espaço baixava de novo todas as conversas — e
-/// o servidor passa a relatar as conversas apagadas, que numa leitura completa simplesmente não aparecem. Perder este arquivo é inofensivo: a próxima baixa volta a ser completa.
+/// Guarda, por equipe, até onde este Mac já leu as alterações da zona. Com o marcador a baixa traz só o
+/// que mudou — sem ele cada troca de espaço baixava de novo todas as conversas — e o servidor passa a
+/// relatar as conversas apagadas, que numa leitura completa não aparecem.
 actor MarcadoresDeSincronizacaoCloudKit {
     private struct Entrada: Codable {
         let equipeID: String
-        /// Banco, dono e zona. Se a equipe passar a apontar para outro lugar, o marcador antigo deixa de valer.
+        /// Banco, dono e zona. Se a equipe passar a apontar para outro lugar, o marcador antigo deixa de
+        /// valer.
         let referencia: String
         let marcador: Data
     }

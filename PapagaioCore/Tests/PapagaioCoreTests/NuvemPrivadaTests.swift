@@ -6,8 +6,8 @@ import Testing
 import FoundationModels
 #endif
 
-// Resumo pela nuvem privada da Apple (Private Cloud Compute). A rede nunca entra aqui: o modelo de servidor é trocado por um
-// falso que conta as requisições — é a contagem delas que gasta o limite diário de quem usa.
+// A rede nunca entra aqui: o modelo de servidor é trocado por um falso que conta as requisições — é a
+// contagem delas que gasta o limite diário de quem usa.
 
 // MARK: - Modelo falso
 
@@ -611,8 +611,7 @@ func traducaoDosErrosDaApple() throws {
         traduzido(LanguageModelError.guardrailViolation(.init(debugDescription: "x")))
             == .conteudoRecusado
     )
-    // `.refusal` segue o mesmo ramo do guardrail. Não é construído aqui: o inicializador público de `Refusal` existe no SDK do
-    // Xcode 27 beta e falta no macOS 27.0.1 instalado — chamá-lo derruba o processo de testes.
+    // `.refusal` segue o mesmo ramo do guardrail.
     #expect(traduzido(LanguageModelError.timeout(.init(debugDescription: "x"))) == .servicoIndisponivel)
     #expect(
         traduzido(LanguageModelError.unsupportedLanguageOrLocale(

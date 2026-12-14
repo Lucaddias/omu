@@ -3,8 +3,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes da camada de Integracao: OAuth (PKCE, metadados, URLs) e o mapeador Granola. O fluxo de rede/persistência real é
-// exercitado pela CLI (`papagaio-eval granola`) — aqui ficam as partes puras, sem servidor.
+// O fluxo de rede/persistência real é exercitado pela CLI (`papagaio-eval granola`) — aqui ficam as
+// partes puras, sem servidor.
 
 @Suite("AutenticacaoOAuth — PKCE e URLs")
 struct AutenticacaoOAuthTests {

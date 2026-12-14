@@ -1,7 +1,8 @@
 import CloudKit
 import Foundation
 
-/// CKDatabase.modifyRecords só lança quando o lote todo falha. Inspecione cada resultado para detectar conflito, campo ausente ou permissão negada.
+/// CKDatabase.modifyRecords só lança quando o lote todo falha. Inspecione cada resultado para detectar
+/// conflito, campo ausente ou permissão negada.
 enum LoteCloudKit {
     /// Salva os registros numa única operação atômica e devolve as versões
     /// confirmadas pelo servidor, na mesma ordem em que foram enviados.

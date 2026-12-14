@@ -1,15 +1,16 @@
 import CryptoKit
 import Foundation
 
-/// Metadados de autenticação do servidor OAuth (RFC 8414). Descobertos em `/.well-known/oauth-authorization-server` acima da
-/// raiz do servidor MCP — o Granola registra os endpoints lá, no mesmo padrão do MCP spec. Todos os campos que usamos podem
-/// faltar; o fluxo autoriza e falha com mensagem clara quando um endpoint vital não existe.
+/// Metadados de autenticação do servidor OAuth (RFC 8414). Descobertos em
+/// `/.well-known/oauth-authorization-server` acima da raiz do servidor MCP — o Granola registra os
+/// endpoints lá, no mesmo padrão do MCP spec.
 public struct MetadadosDeAutenticacao: Sendable, Decodable {
     public let emissor: String?
     public let autorizacaoEndpoint: URL?
     public let tokenEndpoint: URL?
     public let registroEndpoint: URL?
-    /// `nil` quando o servidor não publica a lista — o pedido de autorização então sai sem `scope` e vale o padrão do servidor.
+    /// `nil` quando o servidor não publica a lista — o pedido de autorização então sai sem `scope` e
+    /// vale o padrão do servidor.
     public let escoposSuportados: [String]?
 
     enum CodingKeys: String, CodingKey {
@@ -21,11 +22,12 @@ public struct MetadadosDeAutenticacao: Sendable, Decodable {
     }
 }
 
-/// Registro do cliente feito por Dynamic Client Registration (DCR). O MCP exige DCR: não existem client ID/secret pré-gerados —
-/// o próprio app se registra na primeira autenticação e guarda o resultado.
+/// Registro do cliente feito por Dynamic Client Registration (DCR). O MCP exige DCR: não existem client
+/// ID/secret pré-gerados — o próprio app se registra na primeira autenticação e guarda o resultado.
 public struct ClienteRegistrado: Sendable, Equatable {
     public let id: String
-    /// Conforme o método de auth do servidor; o Granola usa `none` (public client com PKCE), então em geral é `nil`.
+    /// Conforme o método de auth do servidor; o Granola usa `none` (public client com PKCE), então em geral
+    /// é `nil`.
     public let segredo: String?
     public let redirecionamento: URL
 
@@ -92,8 +94,8 @@ public enum ErroOAuth: LocalizedError, Equatable {
     }
 }
 
-/// Passos HTTP puros do fluxo OAuth 2.0 (Authorization Code + PKCE + DCR). Sem estado: cada função recebe o que precisa e
-/// devolve o resultado. A orquestração (cache, refresh, persistência) vive em `SessaoOAuth`.
+/// Passos HTTP puros do fluxo OAuth 2.0 (Authorization Code + PKCE + DCR). Sem estado: cada função recebe o
+/// que precisa e devolve o resultado. A orquestração (cache, refresh, persistência) vive em `SessaoOAuth`.
 public enum AutenticacaoOAuth {
     /// Onde o MCP publica os metadados de auth — RFC 8414 pede
     /// `/.well-known/oauth-authorization-server` acima do caminho do servidor.

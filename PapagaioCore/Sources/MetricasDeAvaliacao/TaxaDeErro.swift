@@ -1,8 +1,8 @@
 import Foundation
 
-/// Forma canônica de texto para medir WER e CER. Segue a ideia do `BasicTextNormalizer` que o Whisper usa nos idiomas que não são inglês: caixa baixa,
-/// sem pontuação nem símbolos, espaços colapsados. O acento **fica**: "e" e "é" são palavras diferentes em português, e tirar o acento esconderia erros
-/// reais do modelo. O que está entre colchetes ou parênteses sai antes: é onde o Whisper põe marcações como "[Música]", que não são fala.
+/// Forma canônica de texto para medir WER e CER. O acento fica: "e" e "é" são palavras diferentes em
+/// português, e tirar o acento esconderia erros reais do modelo. O que está entre colchetes ou parênteses
+/// sai antes: é onde o Whisper põe marcações como "[Música]", que não são fala.
 public enum NormalizacaoDeTexto {
     public static func normalizar(_ texto: String) -> String {
         let semMarcacoes = texto
@@ -27,8 +27,9 @@ public enum NormalizacaoDeTexto {
     }
 }
 
-/// Substituições, deleções e inserções de um alinhamento de Levenshtein. Guarda as três parcelas, e não só o total, porque elas
-/// contam histórias diferentes: deleção alta é fala perdida (VAD cortando, janela engolida), inserção alta é alucinação.
+/// Substituições, deleções e inserções de um alinhamento de Levenshtein. Guarda as três parcelas, e
+/// não só o total, porque elas contam histórias diferentes: deleção alta é fala perdida (VAD cortando,
+/// janela engolida), inserção alta é alucinação.
 public struct ContagemDeErros: Sendable, Codable, Equatable {
     public var substituicoes: Int
     public var delecoes: Int
@@ -48,8 +49,8 @@ public struct ContagemDeErros: Sendable, Codable, Equatable {
     /// Pode passar de 1: inserções não têm teto.
     public var taxa: Double { referencia > 0 ? Double(erros) / Double(referencia) : 0 }
 
-    /// Soma para a taxa do corpus inteiro: erros totais sobre referência total, e não a média das taxas — uma frase de três
-    /// palavras não pode pesar tanto quanto uma de trinta.
+    /// Soma para a taxa do corpus inteiro: erros totais sobre referência total, e não a média das taxas
+    /// — uma frase de três palavras não pode pesar tanto quanto uma de trinta.
     public static func + (a: ContagemDeErros, b: ContagemDeErros) -> ContagemDeErros {
         ContagemDeErros(
             substituicoes: a.substituicoes + b.substituicoes,
@@ -61,8 +62,9 @@ public struct ContagemDeErros: Sendable, Codable, Equatable {
 }
 
 public enum DistanciaDeEdicao {
-    /// Alinhamento de custo mínimo, com custo 1 para cada operação. Programação dinâmica com duas linhas: cada célula carrega
-    /// as três parcelas do melhor caminho até ali, então não é preciso guardar a matriz inteira para reconstruir a contagem.
+    /// Alinhamento de custo mínimo, com custo 1 para cada operação. Programação dinâmica com duas
+    /// linhas: cada célula carrega as três parcelas do melhor caminho até ali, então não é preciso
+    /// guardar a matriz inteira para reconstruir a contagem.
     public static func contar<T: Equatable>(referencia: [T], hipotese: [T]) -> ContagemDeErros {
         typealias Celula = (custo: Int, s: Int, d: Int, i: Int)
 

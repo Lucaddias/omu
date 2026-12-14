@@ -1,8 +1,9 @@
 import Foundation
 import PapagaioCore
 
-/// get_account_info retorna JSON. list_meetings e get_meetings retornam XML meetings_data, com resumo e notas Markdown na reunião completa.
-/// get_meeting_transcript retorna JSON com o campo transcript. Quando o plano impede acesso, a reunião entra sem transcrição.
+/// get_account_info retorna JSON. list_meetings e get_meetings retornam XML meetings_data, com resumo e notas
+/// Markdown na reunião completa. get_meeting_transcript retorna JSON com o campo transcript. Quando o plano
+/// impede acesso, a reunião entra sem transcrição.
 struct FonteGranola: FonteDeReunioesExternas {
     let identificador = "granola"
     let cliente: ClienteMCP
@@ -101,7 +102,8 @@ struct FonteGranola: FonteDeReunioesExternas {
         try Task.checkCancellation()
         var transcricao: [SegmentoDeTranscricaoExterna]? = nil
         if incluirTranscricao {
-            // A transcrição é um extra dos planos pagos: quando o servidor a recusa, a reunião ainda entra com notas e resumo.
+            // A transcrição é um extra dos planos pagos: quando o servidor a recusa, a reunião ainda
+            // entra com notas e resumo.
             do {
                 transcricao = try await transcricaoDaReuniao(id: reuniao.id)
             } catch is CancellationError {
@@ -156,8 +158,7 @@ enum FonteGranolaErro: LocalizedError {
     }
 }
 
-/// Parser tolerante do formato real do Granola. As ferramentas de lista/detalhe devolvem um documento de marcação própria: ``` <meetings_data from="Jul 24, 2026" to="Jul 27, 2026" count="4"> <meeting id="..." title="..." date="Jul 27, 2026 5:12 PM GMT-3"> <known_participants>
-/// FELIPE AZAMBUJA CARVALHO (note creator) from Poli &lt;email&gt; </known_participants> <summary>### ...</summary> <notes>...</notes> </meeting> </meetings_data> ``` Algumas ferramentas ainda respondem JSON (conta, transcrição); o parser cobre os dois no mesmo lugar.
+/// Parser tolerante do formato real do Granola.
 private enum FonteGranolaXML {
     /// Converte uma resposta em reuniões. Aceita o documento `<meetings_data>`
     /// e, como atalho, JSON nos moldes antigos (`[{...}]`, `{meetings:[...]}`).
@@ -201,8 +202,8 @@ private enum FonteGranolaXML {
         }
     }
 
-    /// A transcrição chega como um texto corrido com rótulos de virada (`Me:`, `Them:`). Cada rótulo abre uma fala; o que vem antes do primeiro é uma fala sem falante. A fonte não dá tempos. Eles são **estimados** pelo tamanho da fala (ritmo de conversa, ~150 palavras por minuto) por dois
-    /// motivos: os trechos precisam de um `start` crescente para manter a ordem ao recarregar do banco, e uma conversa de duração zero some das contas de tempo. Antes, tudo virava um trecho só, de 0 a 0 s, atribuído a quem falou primeiro — as falas do interlocutor entravam como "eu".
+    /// A transcrição chega como um texto corrido com rótulos de virada (`Me:`, `Them:`). Cada rótulo abre
+    /// uma fala; o que vem antes do primeiro é uma fala sem falante. A fonte não dá tempos.
     static func segmentos(de texto: String) -> [SegmentoDeTranscricaoExterna] {
         let corrido = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !corrido.isEmpty else { return [] }

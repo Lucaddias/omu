@@ -4,8 +4,7 @@ import SwiftData
 import Testing
 @testable import Papagaio
 
-// O ciclo de vida das pastas vivia privado na BibliotecaHomeView. No coordenador `PastasDaBiblioteca` ele ganha teste de ponta a ponta: apagar leva as conversas junto com um retrato na lixeira; restaurar devolve o conjunto. A
-// biblioteca é injetada (container em memória + armazenamento temporário), e o nome da pasta é único por execução — a lista de pastas e a lixeira de pastas são chaves globais de UserDefaults, e o fim do teste limpa o rastro.
+// O ciclo de vida das pastas vivia privado na BibliotecaHomeView.
 
 @MainActor
 private func bibliotecaDeTeste() throws -> Biblioteca {
@@ -25,8 +24,8 @@ private func bibliotecaDeTeste() throws -> Biblioteca {
     return biblioteca
 }
 
-// Estes testes leem e regravam as mesmas chaves globais de `UserDefaults` (pastas e lixeira de pastas). Em paralelo, um apagava
-// o retrato que o outro acabara de guardar e a suíte falhava de vez em quando.
+// Estes testes leem e regravam as mesmas chaves globais de `UserDefaults` (pastas e lixeira de pastas). Em
+// paralelo, um apagava o retrato que o outro acabara de guardar e a suíte falhava de vez em quando.
 @Suite(.serialized)
 struct PastasDaBibliotecaTests {
     @MainActor

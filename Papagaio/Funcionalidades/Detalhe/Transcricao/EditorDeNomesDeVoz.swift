@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// Controle no topo da aba de Transcrição para dar nome de verdade às vozes que a diarização só rotula como "Voz 1", "Voz 2"... Sem isto, ler uma entrevista longa vira uma adivinhação de qual "Voz" é o entrevistado e qual é quem entrevista. Renomear
-/// aqui não toca a transcrição em si (`Trecho`/`Palavra` no domínio) — é só uma preferência de exibição (ver `PreferenciasVisuaisDoArquivo.nomesDeVoz`), então todas as falas daquela voz mudam de rótulo instantaneamente, sem reescrever nada no disco.
+/// Controle no topo da aba de Transcrição para dar nome às vozes que a diarização só rotula como "Voz
+/// 1", "Voz 2"... Sem isto, ler uma entrevista longa vira uma adivinhação de qual "Voz" é o entrevistado e
+/// qual é quem entrevista.
 struct EditorDeNomesDeVoz: View {
     /// Rótulos acústicos brutos ("S1", "S2"...), na ordem em que a diarização os numerou.
     let vozes: [String]
     /// Nome escolhido para cada rótulo bruto — ausente ou vazio quando ainda não renomeado.
     let nomes: [String: String]
-    /// Nomes já digitados na ficha da entrevista (entrevistado + entrevistadores), para sugerir enquanto a pessoa digita.
+    /// Nomes já digitados na ficha da entrevista (entrevistado + entrevistadores), para sugerir enquanto a
+    /// pessoa digita.
     let sugestoes: [String]
     let aoRenomear: (_ vozAcustica: String, _ novoNome: String) -> Void
 
@@ -48,8 +50,8 @@ struct EditorDeNomesDeVoz: View {
     }
 }
 
-/// Um campo "Voz N: [nome]" com autocomplete simples — uma lista de sugestões que aparece por baixo do campo enquanto a pessoa
-/// digita, filtrada pelo que já foi escrito.
+/// Um campo "Voz N: [nome]" com autocomplete simples — uma lista de sugestões que aparece por baixo do
+/// campo enquanto a pessoa digita, filtrada pelo que já foi escrito.
 private struct CampoDeNomeDeVoz: View {
     let rotuloPadrao: String
     let nomeAtual: String
@@ -67,8 +69,8 @@ private struct CampoDeNomeDeVoz: View {
         _texto = State(initialValue: nomeAtual)
     }
 
-    /// Sugestões que ainda fazem sentido mostrar: casam com o que já foi digitado (prefixo, sem diferenciar maiúsculas) e não
-    /// são exatamente o que já está no campo.
+    /// Sugestões que ainda fazem sentido mostrar: casam com o que já foi digitado (prefixo, sem diferenciar
+    /// maiúsculas) e não são exatamente o que já está no campo.
     private var sugestoesFiltradas: [String] {
         guard focado else { return [] }
         let digitado = texto.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -100,8 +102,7 @@ private struct CampoDeNomeDeVoz: View {
                 }
                 .focused($focado)
                 .onSubmit(salvar)
-                // Perder o foco (clicar fora, trocar de campo) também conta como "terminei de digitar" — sem isto, um nome só
-                // salvava apertando Enter, e a maioria das pessoas simplesmente clica em outro lugar depois de digitar.
+                // Confirma a edição também ao sair do campo, sem exigir Enter.
                 .onChange(of: focado) { estava, agora in
                     if estava, !agora { salvar() }
                 }
@@ -110,8 +111,7 @@ private struct CampoDeNomeDeVoz: View {
         .overlay(alignment: .topLeading) {
             if !sugestoesFiltradas.isEmpty {
                 listaDeSugestoes
-                    // Abaixo do campo, e não do rótulo — some visualmente por cima do que vier depois na grade, então sai do
-                    // fluxo do `LayoutDeFluxo` via `.overlay` em vez de empurrar as outras vozes para baixo.
+                    // Use um overlay abaixo do campo para que a dica não desloque as outras vozes.
                     .offset(y: PapagaioTema.Altura.compacta + 18)
                     .zIndex(1)
             }

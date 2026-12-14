@@ -3,8 +3,9 @@ import CoreData
 import Foundation
 import SwiftData
 
-/// Em Debug, use banco temporário vazio e áudio de um byte para criar CD_* e AudioDaConversa sem enviar dados reais.
-/// A primeira gravação provisiona os tipos para deploy do schema pelo CloudKit Console; o áudio de teste é apagado.
+/// Em Debug, use banco temporário vazio e áudio de um byte para criar CD_* e AudioDaConversa sem enviar
+/// dados reais. A primeira gravação provisiona os tipos para deploy do schema pelo CloudKit Console; o
+/// áudio de teste é apagado.
 public enum EsquemaDoCloudKit {
     public static func inicializar(containerDoICloud: String) async throws {
         try inicializarTiposDoSwiftData(containerDoICloud: containerDoICloud)

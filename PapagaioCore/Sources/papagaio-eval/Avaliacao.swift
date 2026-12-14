@@ -3,8 +3,8 @@ import LlamaRuntime
 import MetricasDeAvaliacao
 import PapagaioCore
 
-/// `papagaio-eval run`: mede a **qualidade** do pipeline do app, não o tempo de cada peça (isso é o `bench`). Roda o mesmo caminho de um arquivo importado no app — Whisper com VAD, filtro de repetição, agrupamento em trechos,
-/// diarização com alinhamento por palavra e o resumo do Qwen com validação de citações — e compara o resultado com uma referência conhecida. Os dados vêm de `Scripts/avaliacao/preparar-dados.py`; ver a seção "Avaliação" do README.
+/// `papagaio-eval run`: mede a qualidade do pipeline do app, não o tempo de cada peça (isso é o `bench`).
+/// Os dados vêm de `Scripts/avaliacao/preparar-dados.py`; ver a seção "Avaliação" do README.
 enum Avaliacao {
     enum Suite: String, CaseIterable, Codable {
         /// Falas isoladas com transcrição de referência: WER, CER e velocidade.
@@ -182,8 +182,8 @@ enum Avaliacao {
             )
         }
 
-        // O resumo transcreve primeiro e só então troca o Whisper pelo Qwen: os dois juntos não cabem com folga em 24 GB, e é a
-        // mesma alternância que o `MotoresLocais` faz no app.
+        // O resumo transcreve primeiro e só então troca o Whisper pelo Qwen: os dois juntos não cabem com
+        // folga em 24 GB, e é a mesma alternância que o `MotoresLocais` faz no app.
         var transcricoesDasReunioes: [(reuniao: Manifesto.Conversa, trechos: [Trecho])] = []
         if opcoes.suites.contains(.resumo) {
             print("\n--- resumo: \(limitar(manifesto.reunioes).count) reuniões ---")
@@ -263,8 +263,8 @@ enum Avaliacao {
                 hipotese: segmentos.map { IntervaloDeFala(falante: $0.falanteId, inicio: $0.inicio, fim: $0.fim) }
             )
 
-            // O caminho do app para um arquivo de canal único: atribui cada palavra ao segmento acústico e costura as vozes
-            // iguais. A resolução pelo contexto (Qwen) fica de fora — ela é opcional no app e mediria o Qwen, não a diarização.
+            // O caminho do app para um arquivo de canal único: atribui cada palavra ao segmento acústico e
+            // costura as vozes iguais.
             let alinhados = trechos.map { trecho in
                 trecho.palavras.isEmpty
                     ? trecho
@@ -320,8 +320,8 @@ enum Avaliacao {
                 try await qwen.summarizeComCitacoesSugeridas(trechos)
             }
 
-            // O que a pessoa lê no resumo. As citações ficam de fora: elas são fala literal, e contá-las daria crédito ao
-            // resumo por um fato que só foi copiado da transcrição.
+            // O que a pessoa lê no resumo. As citações ficam de fora: elas são fala literal, e contá-las
+            // daria crédito ao resumo por um fato que só foi copiado da transcrição.
             let textoDoResumo = (
                 [resumo.titulo, resumo.visaoGeral]
                     + resumo.temas.flatMap { [$0.titulo, $0.detalhe] }

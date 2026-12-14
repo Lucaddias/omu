@@ -5,8 +5,9 @@ extension Notification.Name {
     static let aparenciaDoAppMudou = Notification.Name("aparenciaDoAppMudou")
 }
 
-/// Ponte SwiftUI -> AppKit para tema. `.preferredColorScheme(nil)` sozinho não força a `NSWindow` a reconsultar `NSApp.effectiveAppearance` na hora — ela só recalcula em
-/// resign/become key. Por isso a troca para "Sistema" parecia presa até clicar fora e voltar. Aqui setamos `window.appearance = nil` explicitamente e invalidamos o desenho.
+/// Ponte SwiftUI -> AppKit para tema. `.preferredColorScheme(nil)` sozinho não força a `NSWindow` a
+/// reconsultar `NSApp.effectiveAppearance` na hora — ela só recalcula em resign/become key. Por isso a
+/// troca para "Sistema" parecia presa até clicar fora e voltar.
 @MainActor
 enum SincroniaDeAparencia {
     static func aplicar(_ aparencia: AparenciaDoApp) {

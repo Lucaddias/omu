@@ -2,7 +2,8 @@ import Foundation
 
 /// Regras puras de ordenacao das tarefas do painel.
 enum OrdenacaoDeTarefas {
-    /// Data limite ascendente; empate resolve por prioridade e titulo. Tarefas sem prazo ficam no fim, em ordem de titulo.
+    /// Data limite ascendente; empate resolve por prioridade e titulo. Tarefas sem prazo ficam no fim, em
+    /// ordem de titulo.
     static func porDeadline(_ primeira: TarefaDaConversa, _ segunda: TarefaDaConversa) -> Bool {
         switch (primeira.prazo, segunda.prazo) {
         case let (a?, b?):

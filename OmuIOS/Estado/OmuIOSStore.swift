@@ -298,7 +298,8 @@ final class OmuIOSStore {
         }
     }
 
-    /// Traz do iCloud o áudio de uma conversa gravada em outro aparelho. `true` quando, ao final, o áudio está aqui.
+    /// Traz do iCloud o áudio de uma conversa gravada em outro aparelho. `true` quando, ao final, o áudio
+    /// está aqui.
     @discardableResult
     func baixarAudioDoICloudSeNecessario(_ arquivo: Arquivo) async -> Bool {
         guard !arquivo.semAudio else { return false }
@@ -831,7 +832,8 @@ final class OmuIOSStore {
             estadosDeProcessamento[uuid] = nil
         } catch {
             guard tokensProcessamento[uuid] == token else { return }
-            // O pipeline persiste a transcrição antes do resumo. Sem Private Cloud Compute, como no Simulator, mantenha o texto local e registre a causa.
+            // O pipeline persiste a transcrição antes do resumo. Sem Private Cloud Compute, como no
+            // Simulator, mantenha o texto local e registre a causa.
             let salvo = try? await repositorio.buscarCompleto(id: arquivoID)
             guard tokensProcessamento[uuid] == token else { return }
             if let salvo, !salvo.trechos.isEmpty {

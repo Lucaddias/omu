@@ -24,15 +24,14 @@ struct FiltroDeConversas: View {
     @Binding var atalhoSelecionado: AtalhoDaBiblioteca?
     let aoLimparAtalhoVisual: () -> Void
     var compacto = false
-    /// Só o glifo, sem o texto — a pastilha vira um botão redondo pequeno, e o nome do filtro passa a viver só no `.help()`
-    /// (tooltip ao passar o mouse). Usado quando nem o texto compacto cabe na janela; ver `BibliotecaHomeView.filtrosEPastas`.
+    /// Só o glifo, sem o texto — a pastilha vira um botão redondo pequeno, e o nome do filtro passa a
+    /// viver só no `.help()` (tooltip ao passar o mouse).
     var somenteIcone = false
 
     var body: some View {
         HStack(spacing: PapagaioTema.Espaco.curto) {
             ForEach(FiltroDaBiblioteca.allCases) { filtro in
-                // Sem `Button`, e com `onTapGesture` na pastilha. Um `Button` decide sozinho onde termina o alvo, a partir do que o rótulo desenha — e foi essa decisão implícita que deixou "Todas" respondendo só sobre o texto,
-                // porque a pastilha não selecionada não desenha fundo nenhum. O `onTapGesture` não tem essa liberdade: ele vale exatamente na forma declarada logo antes dele, e essa forma é o retângulo inteiro da pastilha.
+                // Sem `Button`, e com `onTapGesture` na pastilha.
                 PastilhaDeFiltro(
                     filtro: filtro,
                     selecionada: selecionado == filtro,
@@ -57,8 +56,9 @@ struct FiltroDeConversas: View {
     }
 }
 
-/// O filtro era texto solto: só o glifo e as letras respondiam ao clique, e o espaço entre eles não. Como pastilha, a área
-/// clicável é o retângulo inteiro — e o estado selecionado deixa de depender só da cor da fonte, que some em tela clara.
+/// O filtro era texto solto: só o glifo e as letras respondiam ao clique, e o espaço entre eles não. Como
+/// pastilha, a área clicável é o retângulo inteiro — e o estado selecionado deixa de depender só da
+/// cor da fonte, que some em tela clara.
 private struct PastilhaDeFiltro: View {
     let filtro: FiltroDaBiblioteca
     let selecionada: Bool
@@ -66,8 +66,8 @@ private struct PastilhaDeFiltro: View {
     var somenteIcone: Bool = false
     @State private var pairando = false
 
-    /// Calculado antes da cadeia de modificadores, e não com ternários aninhados dentro dela: o compilador do Swift se perde tentando inferir o tipo de
-    /// `.frame(minWidth:height:)` com dois `?:` dentro do mesmo argumento — "Cannot infer contextual base" era exatamente esse sintoma, não um erro de lógica.
+    /// Resolva as dimensões antes de chamar frame para evitar falhas de inferência com ternários
+    /// aninhados.
     private var alturaDaPastilha: CGFloat { compacto ? 36 : PapagaioTema.Altura.compacta }
     private var larguraMinima: CGFloat { somenteIcone ? alturaDaPastilha : 0 }
     private var paddingHorizontal: CGFloat {
@@ -92,19 +92,19 @@ private struct PastilhaDeFiltro: View {
                     lineWidth: 1
                 )
             }
-            // Sem `.fixedSize()`, numa janela estreita o SwiftUI comprimia o rótulo abaixo da largura natural dele — "Todas" virava "To...", "Favoritos" virava "Fa-v..." quebrado ao meio com
-            // hífen. Com isto o texto nunca encolhe; quem cede espaço numa janela estreita é o rótulo inteiro sumindo (`somenteIcone`), decidido por `BibliotecaHomeView.filtrosEPastas`.
+            // Com isto o texto nunca encolhe; quem cede espaço numa janela estreita é o rótulo inteiro
+            // sumindo (`somenteIcone`), decidido por `BibliotecaHomeView.filtrosEPastas`.
             .fixedSize()
-            // A forma de clique é o retângulo inteiro da pastilha. Sem ela, o alvo era só o que está **desenhado** — e a pastilha não selecionada tem fundo `Color.clear`, que o SwiftUI não considera desenhado. Sobravam as letras e o glifo. Como a pastilha selecionada tem fundo com
-            // cor, ela funcionava inteira: por isso "Pastas" respondia enquanto se estava em Pastas, e "Todas" só respondia se o clique caísse exatamente sobre o texto. O sintoma trocava de lado junto com a seleção, o que fazia parecer que só um dos dois botões estava quebrado.
+            // A forma de clique é o retângulo inteiro da pastilha. O sintoma trocava de lado junto com a
+            // seleção, o que fazia parecer que só um dos dois botões estava quebrado.
             .contentShape(Rectangle())
             .onHover { pairando = $0 }
             .animation(.easeOut(duration: 0.14), value: pairando)
             .animation(.easeOut(duration: 0.14), value: selecionada)
     }
 
-    /// Ícone sozinho no modo compacto — o nome do filtro continua acessível pelo `.help(filtro.rawValue)` aplicado em
-    /// `FiltroDeConversas`, que vira o tooltip ao passar o mouse.
+    /// Ícone sozinho no modo compacto — o nome do filtro continua acessível pelo `.help(filtro.rawValue)`
+    /// aplicado em `FiltroDeConversas`, que vira o tooltip ao passar o mouse.
     @ViewBuilder
     private var conteudo: some View {
         if somenteIcone {
@@ -122,8 +122,8 @@ private struct PastilhaDeFiltro: View {
 
     private var fundo: Color {
         if selecionada { return PapagaioTema.destaque.opacity(0.14) }
-        // `superficie` com opacidade quase nula, e não `.clear`: visualmente é a mesma coisa, mas é uma cor desenhada — e cor desenhada
-        // recebe clique. Sozinha já resolveria; com o `contentShape` acima, é a segunda trava contra o mesmo problema voltar.
+        // `superficie` com opacidade quase nula, e não `.clear`: visualmente é a mesma coisa, mas é uma
+        // cor desenhada — e cor desenhada recebe clique.
         return pairando ? PapagaioTema.superficie : PapagaioTema.superficie.opacity(0.001)
     }
 }

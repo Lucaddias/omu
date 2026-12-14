@@ -1,8 +1,7 @@
 import Foundation
 
-/// Orquestra o fluxo OAuth do MCP de ponta a ponta, com persistência no Keychain e renovação silenciosa: 1. metadados (RFC 8414) → DCR → URL de autorização; 2. o
-/// `ApresentadorDeAutorizacaoOAuth` coleta o código no navegador; 3. troca por credenciais e guarda (credenciais + registro do cliente); 4. no próximo pedido: token válido → devolve;
-/// expirado → refresh; sem nada → refaz o fluxo. Divisão de responsabilidades: este ator não conhece MCP nem rede — recebe o servidor MCP e `AutenticacaoOAuth` faz o HTTP.
+/// Coordena autorização, troca e renovação OAuth. Guarda credenciais e registro do cliente no Keychain;
+/// AutenticacaoOAuth executa as requisições HTTP.
 public actor SessaoOAuth {
     private let servidorMCP: URL
     private let cofre: CofreDeTokens
@@ -35,9 +34,9 @@ public actor SessaoOAuth {
 
     // MARK: - Consulta pública
 
-    /// O token de acesso, válido para a chamada seguinte. Renova silenciosamente quando expirado; roda o fluxo completo quando
-    /// não há nada salvo (ou o refresh também falhou). Com `forcandoRenovacao`, pula a checagem de validade local — uso do
-    /// `ClienteMCP` quando o servidor devolveu 401/403 com um token que o cliente ainda julgava válido.
+    /// O token de acesso, válido para a chamada seguinte. Com `forcandoRenovacao`, pula a checagem de
+    /// validade local — uso do `ClienteMCP` quando o servidor devolveu 401/403 com um token que o cliente
+    /// ainda julgava válido.
     public func tokenDeAcesso(forcandoRenovacao: Bool = false) async throws -> String {
         await carregarSeNecessario()
         if !forcandoRenovacao, let credenciais = credenciaisGuardadas, credenciais.aindaValido() {
@@ -97,8 +96,8 @@ public actor SessaoOAuth {
             escopos: metadados.escoposSuportados
         )
         let codigo = try await apresentador.autorizar(url: url)
-        // `state` é nossa garantia contra CSRF no loopback real; por ora a sessão de autorização é a que apresentou a URL — o
-        // código só volta dela. O endpoint de troca valida `code_verifier` + `client_id`.
+        // `state` é nossa garantia contra CSRF no loopback real; por ora a sessão de autorização é a que
+        // apresentou a URL — o código só volta dela.
         return try await AutenticacaoOAuth.trocarCodigoPorToken(
             metadados,
             cliente: cliente,

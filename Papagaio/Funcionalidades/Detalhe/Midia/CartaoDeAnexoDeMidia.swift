@@ -4,8 +4,7 @@ struct CartaoDeAnexoDeMidia: View {
     let anexo: AnexoDeMidiaDaConversa
     let aoAbrir: () -> Void
     let aoRemover: () -> Void
-    /// Só usado pela tela agregada de Mídias (todas as conversas juntas) — `nil` na aba "Mídia" de dentro de uma conversa, onde repetir o
-    /// nome dela em cada cartão seria repetir o título da própria página (mesmo raciocínio de `CartaoDeTarefaDaConversa` para tarefas).
+    /// A grade agregada mostra a conversa de origem. No detalhe, o título da página já a identifica.
     var origem: String? = nil
 
     var body: some View {
@@ -15,8 +14,8 @@ struct CartaoDeAnexoDeMidia: View {
                     PreviaDoAnexoDeMidia(anexo: anexo)
                         .frame(maxWidth: .infinity)
 
-                    // Sem `.lineLimit`: o nome do arquivo é o que a pessoa deu a ele (ou o nome original do Finder) — sem tamanho garantido, cortar com "..." escondia justamente o que identifica
-                    // o anexo. `minHeight` aqui é só o piso de duas linhas; o cartão em volta não tem mais `maxHeight` (ver abaixo), então um nome maior estica o cartão em vez de ser cortado.
+                    // `minHeight` aqui é só o piso de duas linhas; o cartão em volta não tem mais
+                    // `maxHeight`, então um nome maior estica o cartão em vez de ser cortado.
                     Text(anexo.nome)
                         .font(.headline.weight(.semibold))
                         .foregroundStyle(PapagaioTema.texto)
@@ -36,8 +35,7 @@ struct CartaoDeAnexoDeMidia: View {
             .buttonStyle(.plain)
             .help("Mostrar %@ no Finder".localized(anexo.nome))
 
-            // Fora do botão: dentro dele, passar o mouse por cima dos selos (só informativos, não abrem nada) mostrava a mesma dica "Mostrar no Finder"
-            // bem em cima deles, tampando o texto que a pessoa estava tentando ler — o selo de tamanho ("4,1 MB") sumia atrás da bolha da dica.
+            // Mantenha os selos fora do botão para que a dica de abrir no Finder não cubra os metadados.
             HStack(spacing: PapagaioTema.Espaco.minimo) {
                 SeloDeMidia(texto: anexo.tipoVisual.localized, simbolo: anexo.simbolo)
                 SeloDeMidia(texto: anexo.extensaoVisual, simbolo: "doc.text")
@@ -66,8 +64,7 @@ struct CartaoDeAnexoDeMidia: View {
             }
         }
         .padding(PapagaioTema.Espaco.largo)
-        // Só `minHeight`: a maioria dos cartões continua nos mesmos 318pt de sempre, mas um nome de arquivo comprido (sem
-        // `.lineLimit` agora) pode precisar de mais — sem `maxHeight`, ele estica em vez de cortar por cima do texto.
+        // A altura mínima mantém o tamanho habitual e permite crescer para acomodar nomes longos.
         .frame(maxWidth: .infinity, minHeight: 318, alignment: .topLeading)
         .cartaoPapagaio()
     }

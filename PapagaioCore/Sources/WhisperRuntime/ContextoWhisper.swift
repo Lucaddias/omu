@@ -5,8 +5,9 @@ import Dispatch
 // `internal`: o módulo C não vaza para quem importa este target.
 internal import whisper
 
-/// Uma palavra com timestamps reais do Whisper (`token_timestamps`). Os tempos vêm em centésimos de segundo, como os do
-/// segmento. O agrupamento dos tokens em palavras é do `ContextoWhisper` — aqui só viaja o valor.
+/// Uma palavra com timestamps reais do Whisper (`token_timestamps`). Os tempos vêm em centésimos de
+/// segundo, como os do segmento. O agrupamento dos tokens em palavras é do `ContextoWhisper` — aqui só
+/// viaja o valor.
 public struct PalavraWhisper: Sendable, Equatable {
     public let start: TimeInterval
     public let end: TimeInterval
@@ -75,15 +76,16 @@ public enum ErroWhisper: Error, CustomStringConvertible, LocalizedError {
     }
 }
 
-/// Envolve um `whisper_context` num ator. **`whisper_context` não é thread-safe.** Um ator por contexto, e nunca duas chamadas
-/// concorrentes ao mesmo. É por isso que a carga do modelo e a transcrição vivem aqui dentro, e não numa struct qualquer. O
-/// contexto fica **residente** entre transcrições para evitar recarregar o peso de ~574 MB do disco a cada trecho.
+/// Envolve um `whisper_context` num ator. `whisper_context` não é thread-safe. Um ator por contexto, e
+/// nunca duas chamadas concorrentes ao mesmo. O contexto fica residente entre transcrições para evitar
+/// recarregar o peso de ~574 MB do disco a cada trecho.
 public actor ContextoWhisper {
 #if OMU_PERF
     public typealias RegistradorDeEventoPerf = @Sendable (String, TimeInterval?) -> Void
 #endif
-    /// Caixa em volta do ponteiro C. Existe por uma restrição do Swift 6: um `deinit` não isolado não pode tocar propriedade
-    /// isolada do ator. Com a caixa, quem libera o `whisper_context` é o `deinit` dela, que roda quando o ator morre.
+    /// Caixa em volta do ponteiro C. Existe por uma restrição do Swift 6: um `deinit` não isolado não
+    /// pode tocar propriedade isolada do ator. Com a caixa, quem libera o `whisper_context` é o `deinit`
+    /// dela, que roda quando o ator morre.
     private final class Caixa: @unchecked Sendable {
         var ponteiro: OpaquePointer?
         init(_ ponteiro: OpaquePointer? = nil) { self.ponteiro = ponteiro }
@@ -176,8 +178,8 @@ public actor ContextoWhisper {
     /// O idioma que o Whisper usou na última chamada — o detectado, quando `idioma` veio `nil`.
     public private(set) var idiomaDaUltimaTranscricao: String?
 
-    /// Transcreve e devolve junto o idioma usado. Uma chamada só, para que outra transcrição no mesmo ator não troque o valor
-    /// entre a inferência e a leitura.
+    /// Transcreve e devolve junto o idioma usado. Uma chamada só, para que outra transcrição no mesmo ator
+    /// não troque o valor entre a inferência e a leitura.
     public func transcreverInformandoIdioma(
         amostras: [Float],
         idioma: String? = nil,
@@ -187,9 +189,9 @@ public actor ContextoWhisper {
         return (segmentos, idiomaDaUltimaTranscricao)
     }
 
-    /// Transcreve amostras PCM Float32 mono 16 kHz. - Parameter idioma: código ISO-639-1 opcional. `nil` usa a detecção
-    /// automática do próprio Whisper; nunca deve receber o idioma da interface como se fosse o idioma falado. O peso
-    /// large-v3-turbo-q5_0 é multilíngue e não exige asset de locale separado.
+    /// Transcreve amostras PCM Float32 mono 16 kHz. - Parameter idioma: código ISO-639-1 opcional. `nil` usa
+    /// a detecção automática do próprio Whisper; nunca deve receber o idioma da interface como se fosse o
+    /// idioma falado. O peso large-v3-turbo-q5_0 é multilíngue e não exige asset de locale separado.
     public func transcrever(
         amostras: [Float],
         idioma: String? = nil,
@@ -211,10 +213,11 @@ public actor ContextoWhisper {
         params.print_timestamps = false
         params.print_special = false
         params.suppress_blank = true
-        // Uma hipótese ruim não pode contaminar janelas posteriores e virar repetição em cascata durante silêncio ou ruído.
+        // Uma hipótese ruim não pode contaminar janelas posteriores e virar repetição em cascata durante
+        // silêncio ou ruído.
         params.no_context = true
-        // Timestamps por token: é o que permite destacar a palavra exata que está tocando. A interface usa o `t0`/`t1` dos
-        // tokens para montar os intervalos de cada palavra.
+        // Timestamps por token: é o que permite destacar a palavra exata que está tocando. A interface usa
+        // o `t0`/`t1` dos tokens para montar os intervalos de cada palavra.
         params.token_timestamps = true
         let lingua = (idioma != nil && !idioma!.isEmpty) ? idioma! : "auto"
         let codigo = comCStringOpcional(initialPrompt) { prompt in
@@ -272,8 +275,8 @@ public actor ContextoWhisper {
         return string.withCString { corpo($0) }
     }
 
-    /// O espaço inicial do token abre palavra. t0 e t1 estão em centésimos, do primeiro ao último token da palavra.
-    /// Junte bytes antes de decodificar: tokens BPE podem dividir um caractere UTF-8 e produzir U+FFFD se decodificados separadamente.
+    /// Junte bytes antes de decodificar: tokens BPE podem dividir um caractere UTF-8 e produzir U+FFFD se
+    /// decodificados separadamente.
     private func palavrasDoSegmento(_ indice: Int32) -> [PalavraWhisper] {
         let total = whisper_full_n_tokens(contexto, indice)
         guard total > 0 else { return [] }
@@ -294,8 +297,8 @@ public actor ContextoWhisper {
             let conf: Float? = confiancasDaPalavra.isEmpty ? nil : confiancasDaPalavra.reduce(0, +) / Float(confiancasDaPalavra.count)
             confiancasDaPalavra.removeAll(keepingCapacity: true)
             guard !texto.isEmpty else { return }
-            // O Whisper gera caracteres de emoji (💕, 😊, 🎵) como texto quando processa silêncio ou ruído de fundo. Descarta
-            // palavras que são puramente emoji.
+            // O Whisper gera caracteres de emoji (💕, 😊, 🎵) como texto quando processa silêncio ou
+            // ruído de fundo. Descarta palavras que são puramente emoji.
             guard !palavraEhSomenteEmoji(texto) else { return }
             palavras.append(PalavraWhisper(
                 start: inicioDaPalavra,
@@ -309,8 +312,8 @@ public actor ContextoWhisper {
         for token in 0..<total {
             let dados = whisper_full_get_token_data(contexto, indice, token)
 
-            // Tokens especiais não são fala — timestamps, controle (`<|SOT|>`), idiomas, etc. Todos têm id a partir do `eot`. Filtra-se por **id**, nunca pelo texto: este build do
-            // whisper.cpp os renderiza como `[_BEG_]` e `[_TT_88]`, sem o `<|` do vocabulário, e o filtro de texto da primeira tentativa os vazou para as palavras mostradas.
+            // Tokens especiais não são fala — timestamps, controle (`<|SOT|>`), idiomas, etc. Todos têm
+            // id a partir do `eot`.
             guard dados.id < whisper_token_eot(contexto) else { continue }
 
             guard let cToken = whisper_full_get_token_text(contexto, indice, token) else { continue }
@@ -322,12 +325,11 @@ public actor ContextoWhisper {
 
             let t0 = TimeInterval(dados.t0) / 100
             let t1 = TimeInterval(dados.t1) / 100
-            // Usa a API específica de probabilidade. Ela é a fonte pública do valor `p` do token e continua funcionando mesmo
-            // quando a struct retornada por `whisper_full_get_token_data` muda entre versões do binding.
+            // Usa a API específica de probabilidade.
             let confiancaDoToken = whisper_full_get_token_p(contexto, indice, token)
 
-            // O espaço é sempre 0x20 em UTF-8 e nunca aparece dentro de uma sequência multibyte, então testar o primeiro byte é
-            // seguro sem decodificar nada.
+            // O espaço é sempre 0x20 em UTF-8 e nunca aparece dentro de uma sequência multibyte, então
+            // testar o primeiro byte é seguro sem decodificar nada.
             if bytesDoToken[0] == 0x20 {
                 fecharPalavra()
                 bytesDaPalavra = Array(bytesDoToken.dropFirst())
@@ -347,8 +349,8 @@ public actor ContextoWhisper {
         return palavras
     }
 
-    /// Verifica se um texto é composto exclusivamente por caracteres de emoji. Usado para descartar palavras hallucinadas pelo Whisper em silêncio
-    /// ou ruído (💕, 😊, 🎵 etc.). Não importa `PapagaioCore` para ter acesso ao `Character.ehEmoji`, então replica a lógica de ranges Unicode.
+    /// Verifica se um texto é composto exclusivamente por caracteres de emoji. Não importa `PapagaioCore`
+    /// para ter acesso ao `Character.ehEmoji`, então replica a lógica de ranges Unicode.
     private nonisolated func palavraEhSomenteEmoji(_ texto: String) -> Bool {
         for caracter in texto {
             guard caracter.unicodeScalars.allSatisfy({ scalar in

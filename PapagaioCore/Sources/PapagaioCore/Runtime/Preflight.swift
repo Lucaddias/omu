@@ -16,8 +16,9 @@ public struct PesoDeModelo: Sendable, Hashable {
     }
 }
 
-/// Whisper selecionado para transcrição e Qwen3.5 9B Q4_K_M (6,2 GB) para resumo local. As URLs apontam para um commit do
-/// repositório, não para `main`: o SHA-256 é fixo, e um arquivo trocado no ramo faria toda instalação nova falhar no checksum.
+/// Whisper selecionado para transcrição e Qwen3.5 9B Q4_K_M (6,2 GB) para resumo local. As URLs apontam
+/// para um commit do repositório, não para `main`: o SHA-256 é fixo, e um arquivo trocado no ramo faria
+/// toda instalação nova falhar no checksum.
 public enum Pesos {
     public static let whisperLargeV3TurboQ5 = PesoDeModelo(
         nomeArquivo: "ggml-large-v3-turbo-q5_0.bin",
@@ -89,8 +90,8 @@ public enum ResultadoPreflight: Sendable, Equatable {
 }
 
 extension ResultadoPreflight {
-    /// Três situações diferentes cabem em "memória insuficiente": o Mac não transcreve nem com o resumo na nuvem; o Mac não
-    /// carrega o Qwen mas a nuvem privada resolve; ou não há alternativa nenhuma.
+    /// Três situações diferentes cabem em "memória insuficiente": o Mac não transcreve nem com o resumo
+    /// na nuvem; o Mac não carrega o Qwen mas a nuvem privada resolve; ou não há alternativa nenhuma.
     static func mensagemDeRAM(
         instalada: Int64,
         minima: Int64,
@@ -111,13 +112,14 @@ extension ResultadoPreflight {
     }
 }
 
-/// Preflight de hardware e de pesos. Verifica o hardware primeiro para evitar baixar modelos em um Mac incompatível.
+/// Preflight de hardware e de pesos. Verifica o hardware primeiro para evitar baixar modelos em um Mac
+/// incompatível.
 public struct Preflight: Sendable {
     /// Mantido conservadoramente durante a avaliação do Qwen3.5: só uma
     /// medição real pode autorizar reduzir o mínimo de hardware.
     public static let ramMinima: Int64 = 18 * 1_073_741_824
-    /// Com resumo privado, só Whisper fica residente. M5 24 GiB, whisper.cpp 1.9.1 (Metal/Flash Attention): carga de 0,19–0,39 s a quente, 6,86 s na primeira inicialização medida.
-    /// Três clipes de 4,26–14,33 s: 3,11–11,74× tempo real com carga, pico de 802 MB de phys_footprint e 809 MB de RSS. O piso é o Mac com Apple Intelligence.
+    /// Com resumo privado, só Whisper fica residente. M5 24 GiB, whisper.cpp 1.9.1 (Metal/Flash Attention):
+    /// carga de 0,19–0,39 s a quente, 6,86 s na primeira inicialização medida.
     #if os(iOS)
     public static let ramMinimaNaNuvem: Int64 = 4 * 1_073_741_824
     #else
@@ -204,8 +206,9 @@ public struct Preflight: Sendable {
         return .pronto
     }
 
-    /// Um peso é válido se existe, tem o tamanho esperado e — quando pedido — bate o SHA-256. Checar os pesos em streaming não
-    /// é de graça: só na instalação e quando o usuário pedir verificação, não a cada abertura.
+    /// Um peso é válido se existe, tem o tamanho esperado e — quando pedido — bate o SHA-256. Checar os
+    /// pesos em streaming não é de graça: só na instalação e quando o usuário pedir verificação,
+    /// não a cada abertura.
     public func pesoValido(_ peso: PesoDeModelo, verificarChecksum: Bool) -> Bool {
         let caminho = pastaDeModelos.appendingPathComponent(peso.nomeArquivo)
         guard let atributos = try? FileManager.default.attributesOfItem(atPath: caminho.path),
@@ -240,7 +243,8 @@ public struct Preflight: Sendable {
         return Int64(deRaiz?.volumeAvailableCapacityForImportantUsage ?? 0)
     }
 
-    /// SHA-256 em streaming: um `Data(contentsOf:)` de vários GB estoura a memória justamente na máquina que já está no limite.
+    /// SHA-256 em streaming: um `Data(contentsOf:)` de vários GB estoura a memória justamente na máquina
+    /// que já está no limite.
     public static func sha256(de url: URL) throws -> String {
         let arquivo = try FileHandle(forReadingFrom: url)
         defer { try? arquivo.close() }

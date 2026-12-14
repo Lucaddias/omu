@@ -3,8 +3,8 @@ import PapagaioCore
 import Testing
 @testable import Papagaio
 
-// A regra de prazo e o ciclo de vida das tarefas viviam duplicados dentro da `ArquivoDetalheView` — e, por isso, sem teste nenhum. Com a migração para o `TarefasDaConversaViewModel` (que já existia e ninguém usava),
-// as decisões de domínio ficam aqui, exercitáveis sem montar a tela. Os testes usam um `ArquivoID` aleatório e não tocam nas tarefas reais do usuário: cada um escreve só na própria chave de `UserDefaults`.
+// Os testes usam um `ArquivoID` aleatório e não tocam nas tarefas reais do usuário: cada um escreve só na
+// própria chave de `UserDefaults`.
 
 @MainActor
 private func viewModelLimpo() -> TarefasDaConversaViewModel {

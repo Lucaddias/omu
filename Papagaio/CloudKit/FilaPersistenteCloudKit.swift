@@ -16,8 +16,8 @@ struct OperacaoPendenteCloudKit: Codable, Equatable, Sendable, Identifiable {
     let revisao: Date
     var tentativas: Int
     var proximaTentativa: Date
-    /// Preenchido quando o iCloud recusou a operação por um motivo que repetir não resolve (sem permissão de escrita, cota cheia). Ela
-    /// fica na fila — o conteúdo não se perde —, mas sai das tentativas automáticas; "Tentar de novo" na tela da equipe a reenvia.
+    /// Falhas definitivas, como cota ou permissão, mantêm o conteúdo na fila e suspendem retentativas
+    /// automáticas. A ação manual pode reenviar a operação.
     var bloqueadaPor: String?
 }
 
@@ -70,8 +70,9 @@ enum DestinoDaFalhaCloudKit: Equatable {
     }
 }
 
-/// Outbox durável para alterações do workspace. A operação entra no arquivo antes da chamada de rede; assim, encerrar o app no
-/// meio de uma falha não transforma uma edição local numa promessa impossível de retomar.
+/// Outbox durável para alterações do workspace. A operação entra no arquivo antes da chamada de rede;
+/// assim, encerrar o app no meio de uma falha não transforma uma edição local numa promessa impossível de
+/// retomar.
 actor FilaPersistenteCloudKit {
     private let url: URL
     private let fm: FileManager
@@ -82,8 +83,8 @@ actor FilaPersistenteCloudKit {
     /// Cópia do arquivo da fila que não pôde ser lido por inteiro, se houve.
     nonisolated let quarentena: URL?
 
-    /// Revisões que este Mac entregou ao servidor nesta execução, por equipe e conversa. A zona devolve o próprio envio como alteração
-    /// na baixa seguinte; sem este registro o eco seria aplicado por cima do banco local, que nesse meio-tempo pode ter avançado.
+    /// Registra as revisões já enviadas para que o eco na próxima baixa não sobrescreva mudanças locais
+    /// mais novas.
     private var revisoesEntregues: [String: [ArquivoID: Set<Date>]] = [:]
 
     init(url: URL, fm: FileManager = .default) {
@@ -102,8 +103,8 @@ actor FilaPersistenteCloudKit {
                 )
                 quarentena = nil
             } catch {
-                // Arquivo truncado, ou gravado por uma versão com campos que esta não conhece. Antes isso virava falha permanente: todo agendamento e todo
-                // processamento passavam a lançar, para sempre. O original vai para a quarentena e a fila segue com as operações que ainda dá para ler.
+                // Arquivo truncado, ou gravado por uma versão com campos que esta não conhece. O original
+                // vai para a quarentena e a fila segue com as operações que ainda dá para ler.
                 let destino = url.deletingPathExtension()
                     .appendingPathExtension("ilegivel-\(Int(Date().timeIntervalSince1970)).json")
                 try? fm.copyItem(at: url, to: destino)
@@ -274,8 +275,8 @@ actor FilaPersistenteCloudKit {
         try carregar()
     }
 
-    /// Uma zona apagada não pode continuar recebendo retentativas. Além de reter conteúdo que o proprietário excluiu, uma fila
-    /// sobrevivente faria a interface informar falhas recorrentes sem nenhuma ação útil.
+    /// Descarte a fila da zona excluída para remover conteúdo apagado pelo dono e parar retentativas
+    /// inúteis.
     func descartarOperacoes(daEquipeComID equipeID: String) throws {
         var operacoes = try carregar()
         operacoes.removeAll { $0.equipe.id == equipeID }

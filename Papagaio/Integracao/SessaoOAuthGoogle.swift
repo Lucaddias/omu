@@ -81,8 +81,8 @@ final class SessaoOAuthGoogle: Sendable {
         self.cofre = cofre
     }
 
-    /// - Parameter interativo: só o botão "Conectar" pode abrir o navegador. Temporizador, reconexão da abertura e chamadas de fundo pedem o token sem interação: sem
-    /// credencial renovável, a resposta é `.semRefreshToken`, e quem chama mostra "conecte de novo" em vez de abrir uma página de autorização que ninguém pediu.
+    /// Somente Conectar pode abrir o navegador. Chamadas em segundo plano sem credencial renovável recebem
+    /// semRefreshToken para pedir reconexão na interface.
     func tokenDeAcesso(
         forcandoRenovacao forcar: Bool,
         interativo: Bool = false
@@ -211,8 +211,7 @@ final class SessaoOAuthGoogle: Sendable {
             URLQueryItem(name: "state", value: estado),
             URLQueryItem(name: "scope", value: escopos),
             URLQueryItem(name: "access_type", value: "offline"),
-            // `prompt=none` proíbe as telas de login e de consentimento: a primeira conexão de qualquer conta voltava com
-            // `interaction_required`. `consent` mostra a tela e garante o `refresh_token` na resposta.
+            // `consent` mostra a tela e garante o `refresh_token` na resposta.
             URLQueryItem(name: "prompt", value: "consent"),
         ]
         componentes.queryItems = itens
@@ -253,8 +252,8 @@ final class SessaoOAuthGoogle: Sendable {
         return try await responderComToken(pedido)
     }
 
-    /// Pedido ao endpoint de token no formato da RFC 6749 (`x-www-form-urlencoded`), com a identificação do cliente. O app é um
-    /// cliente público: nenhum segredo é enviado (ver `Config/SETUP-GOOGLE.md`).
+    /// Pedido ao endpoint de token no formato da RFC 6749 (`x-www-form-urlencoded`), com a identificação do
+    /// cliente. O app é um cliente público: nenhum segredo é enviado.
     static func pedidoDeToken(
         para endpoint: URL,
         campos: [String: String],
@@ -548,8 +547,8 @@ actor ServidorOAuthLocal {
         }
     }
 
-    /// `accept()` bloqueante não é interrompido consistentemente pelo `shutdown()` do listener em todas as versões do macOS. O
-    /// poll curto verifica o cancelamento e mantém o descritor vivo até o worker sair.
+    /// `accept()` bloqueante não é interrompido consistentemente pelo `shutdown()` do listener em todas as
+    /// versões do macOS. O poll curto verifica o cancelamento e mantém o descritor vivo até o worker sair.
     nonisolated private static func aguardarCliente(
         no socket: Int32,
         conexao: ConexaoOAuthLocal
@@ -616,8 +615,8 @@ actor ServidorOAuthLocal {
     }
 }
 
-/// A posse do socket aceito cruza a fila bloqueante e o cancelamento Swift. Shutdown desbloqueia read; só o worker fecha, sob a
-/// mesma trava, evitando fechar um descritor que o sistema já tenha reutilizado.
+/// A posse do socket aceito cruza a fila bloqueante e o cancelamento Swift. Shutdown desbloqueia read; só o
+/// worker fecha, sob a mesma trava, evitando fechar um descritor que o sistema já tenha reutilizado.
 private final class ConexaoOAuthLocal: @unchecked Sendable {
     private let trava = NSLock()
     private var cliente: Int32?

@@ -1,6 +1,7 @@
 import Foundation
 
-/// A migração única corrige “Em andamento”, que era o padrão até existir “Não iniciado”. Preserva concluídas e movimentações feitas depois da migração.
+/// A migração única corrige “Em andamento”, que era o padrão até existir “Não iniciado”.
+/// Preserva concluídas e movimentações feitas depois da migração.
 enum MigracaoDeStatusDeTarefas {
     private static let chaveDeControle = "migracaoStatusTarefaNaoIniciado.v1"
     private static let prefixoDeChave = "tarefasDaConversa."

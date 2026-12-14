@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes do alinhamento palavra × segmento de diarização. Puro e sem IO: só as regras de overlap e empate delas.
+// Testes do alinhamento palavra × segmento de diarização. Puro e sem IO: só as regras de overlap e empate
+// delas.
 
 private func palavra(
     _ texto: String, _ inicio: TimeInterval, _ fim: TimeInterval
@@ -69,7 +70,8 @@ func alinhamentoEmpateTecnicoDoMesmoFalanteCostura() {
 
 @Test("Palavra num buraco grande demais fica desconhecida")
 func alinhamentoSemOverlapEUnknown() {
-    // Buraco de 3s (palavra a partir de 5, segmento termina em 2): acima da ponte máxima de 2s — é pausa real, sem costura.
+    // Buraco de 3s (palavra a partir de 5, segmento termina em 2): acima da ponte máxima de 2s — é pausa
+    // real, sem costura.
     let palavras = [palavra("oi", 5, 5.5)]
     let segmentos = [
         SegmentoDeFalante(falanteId: "S1", inicio: 0, fim: 2)
@@ -81,7 +83,8 @@ func alinhamentoSemOverlapEUnknown() {
 
 @Test("Palavra de duração zero dentro de um segmento ganha o falante dele")
 func alinhamentoDuracaoZeroPontoDentroDeSegmento() {
-    // O Whisper emite palavras pontuais (start == end). O overlap é sempre 0 — quem decide é o instante da palavra.
+    // O Whisper emite palavras pontuais (start == end). O overlap é sempre 0 — quem decide é o instante
+    // da palavra.
     let palavras = [palavra("e", 1.5, 1.5)]
     let segmentos = [
         SegmentoDeFalante(falanteId: "S1", inicio: 0, fim: 2)
@@ -131,8 +134,8 @@ func alinhamentoPonteSegueOMaisProximo() {
 
 @Test("Buraco com segmentos a distâncias parecidas é empate e fica desconhecido")
 func alinhamentoPonteEquidistanteEAmbiguo() {
-    // 1.35–1.45 fica no meio do buraco: a 0.15s de S1 (que termina em 1.2) e a 0.15s de S2 (que começa em 1.6): distância
-    // parecida demais — sem evidência, sem chute.
+    // 1.35–1.45 fica no meio do buraco: a 0.15s de S1 (que termina em 1.2) e a 0.15s de S2 (que começa em
+    // 1.6): distância parecida demais — sem evidência, sem chute.
     let palavras = [palavra("isso", 1.35, 1.45)]
     let segmentos = [
         SegmentoDeFalante(falanteId: "S1", inicio: 0, fim: 1.2),
@@ -165,16 +168,15 @@ func alinhamentoPonteComDuracaoZero() {
         SegmentoDeFalante(falanteId: "S1", inicio: 1.3, fim: 2),
     ]
 
-    // Instante 0.9 fora de qualquer segmento (0.9 > 0.6 e 0.9 < 1.3); buraco de 0.3s para S2 e 0.4s para S1 → segue S2, o mais
-    // próximo (distância 0.3 contra 0.4 — não é empate: 0.4 > 0.3 × 1.25).
+    // Instante 0.9 fora de qualquer segmento (0.9 > 0.6 e 0.9 < 1.3); buraco de 0.3s para S2 e 0.4s para S1
+    // → segue S2, o mais próximo (distância 0.3 contra 0.4 — não é empate: 0.4 > 0.3 × 1.25).
     let atribuidas = AlinhamentoDeFalantes.atribuir(palavras: palavras, a: segmentos)
     #expect(atribuidas[0].falanteAcustico == "S2")
 }
 
 @Test("Buraco entre falantes diferentes longe demais é fronteira de turno, sem costura")
 func alinhamentoPonteEntreFalantesLongaFicaDesconhecida() {
-    // A resposta começa ~1s depois da pergunta, mas o diarizador só abre o segmento de S2 em 14s. A palavra 11.5–12.0 está a 1,5s do
-    // fim de S1 e a 2s do início de S2: costurar com a ponte de 2s colaria o começo da resposta na cauda da pergunta — o bug reportado.
+    // A resposta começa ~1s depois da pergunta, mas o diarizador só abre o segmento de S2 em 14s.
     let palavras = [palavra("sim", 11.5, 12.0)]
     let segmentos = [
         SegmentoDeFalante(falanteId: "S1", inicio: 0, fim: 10),
@@ -201,8 +203,8 @@ func alinhamentoPonteEntreFalantesCurtaCostura() {
 
 @Test("Overlap germinal (menos da metade da palavra) fica desconhecido")
 func alinhamentoOverlapGerminalFicaDesconhecido() {
-    // Palavra de 0,1s; S1 cobre só 0,04s (40%): a franja é imprecisão de timestamp ou de fronteira, não evidência. Fica sem
-    // falante para a resolução contextual decidir.
+    // Palavra de 0,1s; S1 cobre só 0,04s (40%): a franja é imprecisão de timestamp ou de fronteira, não
+    // evidência. Fica sem falante para a resolução contextual decidir.
     let palavras = [palavra("é", 1.96, 2.06)]
     let segmentos = [
         SegmentoDeFalante(falanteId: "S1", inicio: 0, fim: 2),
@@ -342,7 +344,8 @@ func alinhamentoCasosLimitrofesEParidadeComOrdenacao() {
         SegmentoDeFalante(falanteId: "S1", inicio: 0.0, fim: 1.0),
         SegmentoDeFalante(falanteId: "S2", inicio: 2.0, fim: 3.0),
     ]
-    // Palavra [1.25, 1.6875]: dist(S1) = 0.25, dist(S2) = 0.3125 == 0.25 * 1.25 (exato em IEEE-754) → empate.
+    // Palavra [1.25, 1.6875]: dist(S1) = 0.25, dist(S2) = 0.3125 == 0.25 * 1.25 (exato em IEEE-754) →
+    // empate.
     let empate125 = AlinhamentoDeFalantes.atribuir(
         palavras: [palavra("d", 1.25, 1.6875)], a: segsBuraco
     )[0]

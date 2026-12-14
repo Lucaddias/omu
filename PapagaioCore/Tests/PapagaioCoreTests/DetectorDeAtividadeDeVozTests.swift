@@ -20,7 +20,8 @@ private actor GuardaDeSobreposicao {
 }
 
 /// A fixture versionada dispensa say em execução. DC, tom e ruídos devem falhar mesmo acima do limiar RMS.
-/// A suíte é serial porque o VAD residente compartilha contexto entre chamadas, e inferências paralelas interferem no estado.
+/// A suíte é serial porque o VAD residente compartilha contexto entre chamadas, e inferências paralelas
+/// interferem no estado.
 @Suite("Detector de atividade de voz com Silero", .serialized)
 struct DetectorDeAtividadeDeVozTests {
     private func carregarFixture(_ nome: String) async throws -> [Float] {
@@ -148,8 +149,9 @@ struct DetectorDeAtividadeDeVozTests {
 
 }
 
-/// Isolamento de sessões concorrentes do VAD. **Fora** da suíte `.serialized` acima de propósito: os testes daqui só provam alguma coisa se o
-/// swift-testing rodá-los em paralelo com os outros testes do Silero — é a concorrência real que o entrelaçamento de quadros precisa para acontecer.
+/// Isolamento de sessões concorrentes do VAD. Fora da suíte `.serialized` acima : os testes daqui só
+/// provam alguma coisa se o swift-testing rodá-los em paralelo com os outros testes do Silero — é a
+/// concorrência real que o entrelaçamento de quadros precisa para acontecer.
 @Suite("Isolamento de sessões do VAD")
 struct IsolamentoDeSessoesDoVADTests {
     private func carregarFixture(_ nome: String) async throws -> [Float] {
@@ -163,8 +165,8 @@ struct IsolamentoDeSessoesDoVADTests {
 
     @Test("Fila do VAD nunca deixa duas sessões ao mesmo tempo")
     func filaDoVADSerializaSessoes() async {
-        // Regressão: o Silero é um ator só com estado de sequência (`contexto`, `estado`); duas sessões concorrentes se
-        // entrelaçam nas esperas e corrompem o estado uma da outra. A fila tem que garantir exclusão mútua da sessão inteira.
+        // Regressão: o Silero é um ator só com estado de sequência (`contexto`, `estado`); duas sessões
+        // concorrentes se entrelaçam nas esperas e corrompem o estado uma da outra.
         let fila = FilaEstrita()
         let guarda = GuardaDeSobreposicao()
 
@@ -187,8 +189,8 @@ struct IsolamentoDeSessoesDoVADTests {
     @Test("Sessões de VAD concorrentes dão o mesmo resultado que sequenciais")
     func sessoesConcorrentesNaoSeCorrompem() async throws {
         let fala = try await carregarFixture("fala_ola_mundo.wav")
-        // Segunda entrada: repetições da fala emendadas — passa no portão de energia e rende dezenas de consultas ao Silero,
-        // para as duas sessões disputarem o estado do modelo de verdade.
+        // Segunda entrada: repetições da fala emendadas — passa no portão de energia e rende dezenas de
+        // consultas ao Silero, para as duas sessões disputarem o estado do modelo .
         var sobrecarga: [Float] = []
         for _ in 0..<6 { sobrecarga.append(contentsOf: fala) }
 
@@ -196,8 +198,8 @@ struct IsolamentoDeSessoesDoVADTests {
         let baseSobrecarga = try await DetectorDeAtividadeDeVoz.janelasDeFala(nas: sobrecarga)
         #expect(!base.isEmpty)
 
-        // Várias rodadas com as duas entradas ao mesmo tempo: o resultado de cada uma precisa ser o do processamento isolado.
-        // Sem a fila, o `novaSequencia` e os quadros de uma sessão zeram/alteram o estado da outra no meio.
+        // Várias rodadas com as duas entradas ao mesmo tempo: o resultado de cada uma precisa ser o do
+        // processamento isolado.
         for _ in 0..<4 {
             async let concorrenteA = DetectorDeAtividadeDeVoz.janelasDeFala(nas: fala)
             async let concorrenteB = DetectorDeAtividadeDeVoz.janelasDeFala(nas: sobrecarga)
@@ -246,8 +248,8 @@ struct VADEmFluxoTests {
         )
         await sessao.iniciar()
 
-        // 0,85 s com energia e 1 s de silêncio. O limite de 1 s corta antes dos 0,6 s necessários para o corte natural; a
-        // janela seguinte fica apenas com o overlap já entregue e precisa desaparecer.
+        // 0,85 s com energia e 1 s de silêncio. O limite de 1 s corta antes dos 0,6 s necessários para o
+        // corte natural; a janela seguinte fica apenas com o overlap já entregue e precisa desaparecer.
         let fala = [Float](repeating: 0.02, count: 13_600)
         let silencio = [Float](repeating: 0, count: 16_000)
         let prontas = try await sessao.receber(.init(
@@ -279,8 +281,8 @@ struct VADEmFluxoTests {
     }
 }
 
-/// Fontes de ruído **determinísticas** (LCG de 64 bits): os testes não podem depender do `random()` do sistema — CI e máquina
-/// local têm que ver a mesma sequência.
+/// Fontes de ruído determinísticas (LCG de 64 bits): os testes não podem depender do `random()` do sistema
+/// — CI e máquina local têm que ver a mesma sequência.
 private struct RuidoDeterministico {
     private var rng: UInt64
 
@@ -288,15 +290,15 @@ private struct RuidoDeterministico {
         self.rng = seed
     }
 
-    /// Próximo valor pseudo-aleatório em [−0,5, 0,5). Divisor por potência de dois, sem reinterpretação de sinal — o gerador é
-    /// simétrico em zero, sem viés de DC.
+    /// Próximo valor pseudo-aleatório em [−0,5, 0,5). Divisor por potência de dois, sem
+    /// reinterpretação de sinal — o gerador é simétrico em zero, sem viés de DC.
     mutating func proximo() -> Float {
         rng = rng &* 6364136223846793005 &+ 1442695040888963407
         return Float(rng >> 33) / 2_147_483_648 - 0.5
     }
 
-    /// Ruído branco escalado para um RMS alvo (acima do limiar de energia do detector, para provar que a rejeição vem do Silero
-    /// e não da porta de energia).
+    /// Ruído branco escalado para um RMS alvo (acima do limiar de energia do detector, para provar que a
+    /// rejeição vem do Silero e não da porta de energia).
     mutating func branco(_ quantidade: Int, alvoRms: Float) -> [Float] {
         let cru = (0..<quantidade).map { _ in proximo() }
         let escala = alvoRms / rms(cru)

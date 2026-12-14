@@ -8,7 +8,8 @@ struct LinhaDeTarefaDaConversa: View {
     let oculta: Bool
     let aoOcultar: () -> Void
 
-    /// Meça a linha disponível. ViewThatFits mede o título sem quebra, acima do mínimo de 160 pt, e pode empilhar uma linha que cabe na horizontal.
+    /// Meça a linha disponível. ViewThatFits mede o título sem quebra, acima do mínimo de 160 pt, e pode
+    /// empilhar uma linha que cabe na horizontal.
     @State private var larguraDaLinha: CGFloat?
 
     private var concluida: Bool { tarefa.status == .concluida }
@@ -16,15 +17,13 @@ struct LinhaDeTarefaDaConversa: View {
         tarefa.prazo?.formatted(.dateTime.day().month().year()) ?? "Sem deadline".localized
     }
 
-    /// Comparando dia com dia, não hora com hora — mesmo critério de `CartaoDeTarefaGeral.atrasada`. Sem seção própria (ver o
-    /// motivo em `TarefasDaConversaView`), mas continua marcada aqui na própria linha, na coluna que normalmente mostra o status.
+    /// Comparando dia com dia, não hora com hora — mesmo critério de `CartaoDeTarefaGeral.atrasada`.
     private var atrasada: Bool {
         guard let prazo = tarefa.prazo, !concluida, !tarefa.atrasoFoiReconhecido else { return false }
         return Calendar.current.startOfDay(for: prazo) < Calendar.current.startOfDay(for: Date())
     }
 
-    /// Soma dos mínimos de `conteudoHorizontal`: botão (22) + título (160) + 4 separadores (1pt cada) + 4 colunas de metadado (96+130+96+104) + botão de ocultar (34) + botão de editar
-    /// (34) + os espaços `Espaco.medio`/`Espaco.minimo` entre os itens vizinhos. Abaixo disso, `conteudoHorizontal` de verdade não cabe — não é só o título encolhendo, é tudo espremido.
+    /// Abaixo disso, `conteudoHorizontal` não cabe — não é só o título encolhendo, é tudo espremido.
     private static let larguraMinimaHorizontal: CGFloat = 830
 
     var body: some View {
@@ -125,8 +124,7 @@ struct LinhaDeTarefaDaConversa: View {
         }
     }
 
-    /// "Atrasada" no lugar do status literal quando o prazo já passou — a pessoa continua sabendo que a tarefa está "Não iniciado" ou "Em
-    /// andamento" por baixo (é isso que muda ao arrastar entre seções), mas o que precisa saltar aos olhos aqui é que ela está vencida.
+    /// O selo destaca o atraso, preservando o status original usado ao arrastar entre seções.
     private var seloDeStatus: some View {
         Group {
             if atrasada {

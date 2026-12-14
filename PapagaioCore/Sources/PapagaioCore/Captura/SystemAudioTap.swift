@@ -4,8 +4,9 @@ import CoreAudio
 import Foundation
 import os
 
-/// Core Audio Process Taps (macOS 14.4+) grava CAF PCM na taxa nativa para preservar clareza e manter o callback seguro em tempo real.
-/// Use IOProc direto porque AVAudioEngine não funciona no aggregate. Inclua só o sub-tap para evitar silêncio e leia o formato após criá-lo.
+/// Core Audio Process Taps (macOS 14.4+) grava CAF PCM na taxa nativa para preservar clareza e manter o
+/// callback seguro em tempo real. Use IOProc direto porque AVAudioEngine não funciona no aggregate. Inclua
+/// só o sub-tap para evitar silêncio e leia o formato após criá-lo.
 enum SystemAudioTapError: LocalizedError {
     case apiUnavailable
     case permissionDenied
@@ -23,16 +24,18 @@ enum SystemAudioTapError: LocalizedError {
     }
 }
 
-/// Grava o áudio de saída do sistema (o "interlocutor" de uma reunião online) num arquivo AAC próprio, separado do canal de
-/// microfone. Se qualquer etapa falhar, a gravação de microfone segue normalmente — sem crash, com aviso.
+/// Grava o áudio de saída do sistema (o "interlocutor" de uma reunião online) num arquivo AAC próprio,
+/// separado do canal de microfone. Se qualquer etapa falhar, a gravação de microfone segue normalmente —
+/// sem crash, com aviso.
 final class SystemAudioTap {
     struct Statistics: Sendable {
         let callbacks: UInt64
         let frames: UInt64
-        /// `nil` quando o formato não é Float32 PCM e, portanto, não foi possível medir pico sem converter no callback.
+        /// `nil` quando o formato não é Float32 PCM e, portanto, não foi possível medir pico sem
+        /// converter no callback.
         let peak: Float?
-        /// A saída padrão do macOS mudou durante a captura (fones conectados ou desconectados). O tap fica preso ao dispositivo
-        /// do início: daí em diante o canal pode ter gravado silêncio.
+        /// A saída padrão do macOS mudou durante a captura (fones conectados ou desconectados). O tap fica
+        /// preso ao dispositivo do início: daí em diante o canal pode ter gravado silêncio.
         var saidaMudou = false
 
         static let empty = Statistics(callbacks: 0, frames: 0, peak: nil)
@@ -62,13 +65,13 @@ final class SystemAudioTap {
         self.nivel = nivel
     }
 
-    /// Inicia a captura, escrevendo PCM no formato nativo do tap. A conversão para o formato do Whisper acontece depois, de
-    /// forma offline, em `DecodificadorDeAudio`.
+    /// Inicia a captura, escrevendo PCM no formato nativo do tap. A conversão para o formato do Whisper
+    /// acontece depois, de forma offline, em `DecodificadorDeAudio`.
     func start(destinationURL: URL) throws {
         guard #available(macOS 14.4, *) else { throw SystemAudioTapError.apiUnavailable }
 
-        // Um tap global já produziu buffers de zeros neste app. O AudioRecorder validado captura o stream de saída concreto do dispositivo padrão, com uma descrição
-        // exclusiva sem processos incluídos. `isExclusive` aqui significa que a lista contém processos a excluir; vazia, ela deixa o mix de saída do stream disponível.
+        // Capture o stream de saída concreto, pois o tap global já entregou zeros. Com isExclusive e lista
+        // vazia, nenhum processo é excluído do mix.
         let (outputDeviceUID, outputStream) = try defaultOutputRoute()
         let description = CATapDescription()
         description.processes = []
@@ -116,8 +119,8 @@ final class SystemAudioTap {
         }
         aggregateDeviceID = newAggregateID
 
-        // Formato real do tap — lido depois de criado, não assumido. Falhar aqui precisa do `cleanupAll`: neste ponto o process tap
-        // e o aggregate device já existem, e propagar o erro sem destruí-los os vazava no Core Audio (a classe não tem `deinit`).
+        // Leia o formato do tap criado. Se falhar, destrua o process tap e o dispositivo agregado já
+        // alocados.
         let format: AudioStreamBasicDescription
         do {
             format = try tapFormat()
@@ -138,8 +141,8 @@ final class SystemAudioTap {
         callbackState = state
 
         var newIOProcID: AudioDeviceIOProcID?
-        // O writer é imutável durante toda a vida deste IOProc. Não use AVAudioFile aqui: criar buffers e codificar AAC no
-        // callback causa dropout e diverge do caminho comprovado do AudioRecorder.
+        // O writer é imutável durante toda a vida deste IOProc. Não use AVAudioFile aqui: criar buffers e
+        // codificar AAC no callback causa dropout e diverge do caminho comprovado do AudioRecorder.
         status = AudioDeviceCreateIOProcIDWithBlock(&newIOProcID, aggregateDeviceID, nil) { _, inputData, _, _, _ in
             let buffers = UnsafeMutableAudioBufferListPointer(
                 UnsafeMutablePointer(mutating: inputData)
@@ -165,8 +168,8 @@ final class SystemAudioTap {
         observarSaidaPadrao()
     }
 
-    /// Só registra a troca: recriar o tap no dispositivo novo no meio da gravação fica para depois; por ora quem gravou precisa
-    /// ao menos saber por que o interlocutor sumiu a partir de um ponto.
+    /// Só registra a troca: recriar o tap no dispositivo novo no meio da gravação fica para depois; por
+    /// ora quem gravou precisa ao menos saber por que o interlocutor sumiu a partir de um ponto.
     private func observarSaidaPadrao() {
         saidaMudou.withLock { $0 = false }
         let marca = saidaMudou
@@ -189,8 +192,8 @@ final class SystemAudioTap {
         ouvinteDaSaida = nil
     }
 
-    /// Pausa a escrita do canal do sistema. O `AVAudioRecorder` do microfone pausa de verdade; o tap não tem como parar o stream sem derrubar o aggregate device. Sem este
-    /// corte, o arquivo do sistema acumula o tempo de pausa e os dois canais se desalinham para sempre — a duração vem do `currentTime` do recorder, que exclui a pausa.
+    /// O tap continua ativo durante a pausa. Suspenda a escrita para manter o áudio do sistema alinhado ao
+    /// microfone, cujo relógio exclui a pausa.
     func pausar() {
         callbackState?.pausar()
     }
@@ -217,8 +220,8 @@ final class SystemAudioTap {
         tapID = AudioObjectID(kAudioObjectUnknown)
         var statistics = callbackState?.statistics ?? .empty
         statistics.saidaMudou = saidaMudou.withLock { $0 }
-        // O IOProc já foi destruído: nenhum callback toca mais no writer. Fechar aqui, e não no `deinit`, garante que a fila do `ExtAudioFileWriteAsync` foi
-        // despejada antes de quem chamou medir o tamanho do arquivo ou abri-lo — o `deinit` depende de o bloco do IOProc já ter soltado a última referência.
+        // Após destruir o IOProc, feche o writer para despejar a fila assíncrona antes de o chamador medir
+        // ou abrir o arquivo.
         writer?.finalizar()
         callbackState = nil
         writer = nil
@@ -277,8 +280,8 @@ final class SystemAudioTap {
         return uid as String
     }
 
-    /// Escolhe um stream de saída que realmente anuncie canais PCM. Há dispositivos com mais de um stream (interfaces multicanal), e assumir que o índice zero
-    /// sempre é utilizável pode criar um tap válido, mas sem sinal. Para a saída estéreo usual — incluindo os AirPods — isto devolve o único stream de dois canais.
+    /// Escolhe um stream de saída com canais PCM. Assumir o índice zero pode produzir um tap válido sem
+    /// sinal.
     private func defaultOutputRoute() throws -> (deviceUID: String, stream: UInt) {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultOutputDevice,
@@ -351,8 +354,8 @@ final class SystemAudioTap {
     }
 
     private func mapPermissionOrFailure(_ status: OSStatus, step: String) -> Error {
-        // TCC nega a criação do tap silenciosamente com um erro de hardware genérico em vez de um código dedicado — trate o
-        // caso mais comum (permissão não concedida) com uma mensagem acionável.
+        // TCC nega a criação do tap silenciosamente com um erro de hardware genérico em vez de um código
+        // dedicado — trate o caso mais comum (permissão não concedida) com uma mensagem acionável.
         if status == kAudioHardwareNotRunningError || status == kAudioHardwareIllegalOperationError {
             return SystemAudioTapError.permissionDenied
         }
@@ -360,8 +363,9 @@ final class SystemAudioTap {
     }
 }
 
-/// Passe o buffer emprestado a ExtAudioFileWriteAsync. CAF PCM evita compressão e alocação AVAudioPCMBuffer no callback.
-/// A visibilidade interna permite testar quantos frames chegam ao arquivo após pausar.
+/// Passe o buffer emprestado a ExtAudioFileWriteAsync. CAF PCM evita compressão e alocação
+/// AVAudioPCMBuffer no callback. A visibilidade interna permite testar quantos frames chegam ao arquivo após
+/// pausar.
 final class SystemTrackWriter {
     private var file: ExtAudioFileRef?
 
@@ -410,8 +414,8 @@ final class SystemTrackWriter {
         _ = ExtAudioFileWriteAsync(file, frames, &list)
     }
 
-    /// Fecha o arquivo garantindo que a fila assíncrona do `ExtAudioFileWriteAsync` foi despejada — o `dispose` é a única chamada com
-    /// essa garantia. Em produção isto acontece no `deinit` (via `stop`); os testes precisam do arquivo completo antes de lê-lo.
+    /// Só o dispose garante que a fila de ExtAudioFileWriteAsync foi despejada antes de o teste ler o
+    /// arquivo.
     func finalizar() {
         guard let file else { return }
         ExtAudioFileDispose(file)
@@ -419,8 +423,9 @@ final class SystemTrackWriter {
     }
 }
 
-/// IOProc é a única thread que altera o estado, lido após AudioDeviceStop. A flag de pausa atravessa a main e usa OSAllocatedUnfairLock.
-/// A visibilidade interna permite testar descarte de buffers sem TCC ou dispositivo.
+/// IOProc é a única thread que altera o estado, lido após AudioDeviceStop. A flag de pausa atravessa a
+/// main e usa OSAllocatedUnfairLock. A visibilidade interna permite testar descarte de buffers sem TCC ou
+/// dispositivo.
 final class SystemTapCallbackState {
     private let writer: SystemTrackWriter
     private let format: AudioStreamBasicDescription
@@ -446,8 +451,8 @@ final class SystemTapCallbackState {
     }
 
     func consume(buffer: AudioBuffer, frames: UInt32) {
-        // Pausado: o buffer é descartado por inteiro — não escreve, não conta, não alimenta o medidor de nível. É o que mantém
-        // o canal do sistema alinhado com o microfone, que pausa de verdade.
+        // Pausado: o buffer é descartado por inteiro — não escreve, não conta, não alimenta o medidor
+        // de nível. É o que mantém o canal do sistema alinhado com o microfone, que pausa .
         guard !pausado.withLock({ $0 }) else { return }
 
         callbackCount &+= 1

@@ -3,29 +3,29 @@ import Foundation
 import Observation
 import PapagaioCore
 
-/// Os anexos de uma conversa: a lista, os áudios da gravação, a escolha no painel do sistema, a cópia para dentro da pasta e a lixeira de mídia. Tudo isto vivia na `ArquivoDetalheView`, onde `NSOpenPanel`,
-/// cópia de arquivo, lixeira e tradução de erro do Cocoa dividiam espaço com a composição da tela. A view ficou só com o que é dela: pausar o player antes de o áudio sair do lugar (ver `aoPausarReproducao`).
+/// Os anexos de uma conversa: a lista, os áudios da gravação, a escolha no painel do sistema, a cópia
+/// para dentro da pasta e a lixeira de mídia. A view ficou só com o que é dela: pausar o player antes de o
+/// áudio sair do lugar.
 @MainActor
 @Observable
 final class MidiasDaConversaViewModel {
     /// Anexos escolhidos pela pessoa.
     private(set) var anexos: [AnexoDeMidiaDaConversa] = []
-    /// O áudio da própria gravação entra fixo na lista: depois que a transcrição e o resumo estão prontos o arquivo costuma
-    /// virar só peso em disco, e daqui a pessoa consegue apagá-lo sem sair do app.
+    /// Inclui o áudio gravado na lista para permitir sua exclusão pelo app.
     private(set) var anexosDaGravacao: [AnexoDeMidiaDaConversa] = []
     /// Mídia removida desta conversa, ainda recuperável.
     private(set) var naLixeira: [MidiaNaLixeira] = []
     var erro: String?
 
-    /// A transcrição já existe? Remover o áudio da gravação só é liberado depois dela — sem transcrição o áudio ainda é
-    /// necessário. Quem sabe se ela chegou é a tela; ela mantém isto atualizado.
+    /// A transcrição já existe? Remover o áudio da gravação só é liberado depois dela — sem
+    /// transcrição o áudio ainda é necessário.
     var transcricaoDisponivel = false
     /// Quem reproduz o áudio pausa aqui antes de o arquivo ir para a lixeira.
     var aoPausarReproducao: (() -> Void)?
 
     private let arquivoID: ArquivoID
-    /// Os anexos são copiados para cá, ao lado do áudio. Guardar só o caminho de origem deixaria o anexo quebrado assim que a
-    /// pessoa movesse o arquivo original.
+    /// Os anexos são copiados para cá, ao lado do áudio. Guardar só o caminho de origem deixaria o anexo
+    /// quebrado assim que a pessoa movesse o arquivo original.
     private let pastaDaConversa: URL
     private let tituloDaConversa: String
     private let audiosDaGravacao: [URL]
@@ -64,7 +64,8 @@ final class MidiasDaConversaViewModel {
         painel.allowsMultipleSelection = true
         painel.resolvesAliases = true
 
-        // `begin` no lugar de `runModal`: o painel deixa de travar a main enquanto a pessoa navega pelos arquivos.
+        // `begin` no lugar de `runModal`: o painel deixa de travar a main enquanto a pessoa navega pelos
+        // arquivos.
         painel.begin { [weak self] resposta in
             guard resposta == .OK else { return }
             let urls = painel.urls
@@ -116,8 +117,8 @@ final class MidiasDaConversaViewModel {
 
         let atualizados = anexos.filter { $0.id != anexo.id }
         do {
-            // Vai para a lixeira em vez de sumir: o anexo pode ser a única cópia que a pessoa tem, e ela pode ter clicado sem querer. A
-            // lista de bookmarks é gravada dentro da própria operação: se ela falhar, o arquivo volta ao caminho que a lista ainda usa.
+            // Vai para a lixeira em vez de sumir: o anexo pode ser a única cópia que a pessoa tem, e ela
+            // pode ter clicado sem querer.
             try moverParaLixeira(anexo, daGravacao: false) {
                 try MidiasDaConversa.salvar(atualizados, para: arquivoID)
             }
@@ -147,8 +148,8 @@ final class MidiasDaConversaViewModel {
         recarregarLixeira()
     }
 
-    /// Remover o áudio cega a reprodução, então só liberamos depois que a transcrição existe — que é justamente quando o
-    /// arquivo deixa de ser necessário. O arquivo vai para a lixeira, de onde volta se for o caso.
+    /// Remover o áudio cega a reprodução, então só liberamos depois que a transcrição existe — que
+    /// é justamente quando o arquivo deixa de ser necessário.
     private func removerAudioDaGravacao(_ anexo: AnexoDeMidiaDaConversa) {
         guard transcricaoDisponivel else {
             erro = "O áudio da gravação só pode ser removido depois que a transcrição terminar.".localized
@@ -198,8 +199,8 @@ final class MidiasDaConversaViewModel {
         )
     }
 
-    /// O erro do Cocoa para "iPhone bloqueado" chega como um código genérico de arquivo ilegível, que não diz à pessoa o que
-    /// fazer. Estes três casos cobrem o que aparece na prática ao arrastar mídia do celular.
+    /// O erro do Cocoa para "iPhone bloqueado" chega como um código genérico de arquivo ilegível, que não
+    /// diz à pessoa o que fazer. Estes três casos cobrem o que aparece ao arrastar mídia do celular.
     static func mensagemAmigavel(_ error: Error) -> String {
         let nsError = error as NSError
         let texto = "\(nsError.localizedDescription) \(nsError.localizedFailureReason ?? "")"

@@ -1,7 +1,8 @@
 import SwiftUI
 
 extension View {
-    /// `altura: nil` para campos que crescem com o texto — a moldura acompanha em vez de cortar as linhas na altura fixa.
+    /// `altura: nil` para campos que crescem com o texto — a moldura acompanha em vez de cortar as linhas
+    /// na altura fixa.
     func campoPapagaio(altura: CGFloat? = PapagaioTema.Altura.padrao) -> some View {
         self
             .font(.body)

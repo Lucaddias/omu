@@ -12,8 +12,7 @@ struct LegendaGlobalDaBarra: View {
 
     var body: some View {
         GeometryReader { geometria in
-            // O botão informa sua posição em coordenadas globais; este overlay desenha nas suas próprias. Sem converter, a
-            // legenda ficava presa ao topo do overlay (que começa no topo da barra) e caía em cima do ícone.
+            // O botão informa sua posição em coordenadas globais; este overlay desenha nas suas próprias.
             let area = geometria.frame(in: .global)
 
             Group {

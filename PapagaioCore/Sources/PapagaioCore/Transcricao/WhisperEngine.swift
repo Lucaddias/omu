@@ -1,8 +1,9 @@
 import Foundation
 import WhisperRuntime
 
-/// Fila FIFO limitada entre o produtor (decodificação + VAD) e o consumidor (inferência Whisper na GPU). O limite de capacidade
-/// impõe backpressure para sobrepor CPU/I/O e GPU sem acumular janelas de áudio sem limite em RAM.
+/// Fila FIFO limitada entre o produtor (decodificação + VAD) e o consumidor (inferência Whisper na GPU). O
+/// limite de capacidade impõe backpressure para sobrepor CPU/I/O e GPU sem acumular janelas de áudio sem
+/// limite em RAM.
 private actor CanalDeJanelas {
     private let capacidade: Int
     private var buffer: [DetectorDeAtividadeDeVoz.JanelaEmFluxo] = []
@@ -166,8 +167,9 @@ private actor AcumuladorDeTrechos {
     }
 }
 
-/// O áudio é fatiado em janelas e, com detecção automática, o Whisper redetectava o idioma em **cada uma**: uma janela curta ou ruidosa saía em espanhol ou
-/// galego no meio de uma reunião em português. O idioma é detectado uma vez — na primeira janela com fala suficiente — e vale para o resto do arquivo.
+/// O áudio é fatiado em janelas e, com detecção automática, o Whisper redetectava o idioma em cada uma:
+/// uma janela curta ou ruidosa saía em espanhol ou galego no meio de uma reunião em português. O idioma é
+/// detectado uma vez — na primeira janela com fala suficiente — e vale para o resto do arquivo.
 enum IdiomaDaTranscricao {
     static let duracaoMinimaParaFixar: TimeInterval = 5
     static let palavrasMinimasParaFixar = 5
@@ -187,11 +189,11 @@ enum IdiomaDaTranscricao {
     }
 }
 
-/// Motor opcional de transcrição local com modelos Whisper. Chama o `whisper.cpp` no próprio processo para respeitar o sandbox
-/// da Mac App Store.
+/// Motor opcional de transcrição local com modelos Whisper. Chama o `whisper.cpp` no próprio processo para
+/// respeitar o sandbox da Mac App Store.
 public struct WhisperEngine: TranscriptionEngine {
-    /// Um só lugar para o identificador: ele vai para `Arquivo.engineTranscricao` e para o registro no `CicloDeVidaDeModelos`,
-    /// e os três divergirem seria um bug silencioso nos metadados.
+    /// Um só lugar para o identificador: ele vai para `Arquivo.engineTranscricao` e para o registro no
+    /// `CicloDeVidaDeModelos`, e os três divergirem seria um bug silencioso nos metadados.
     public static var identificador: String { identificador(de: Pesos.whisper.nomeArquivo) }
 
     fileprivate static func identificador(de arquivo: String) -> String {
@@ -219,9 +221,8 @@ public struct WhisperEngine: TranscriptionEngine {
         try await transcribe(url, speaker: nil)
     }
 
-    /// Transcreve atribuindo o falante pelo **canal de origem**. Não há modelo de diarização: microfone é `"eu"`, tap do sistema é
-    /// `"interlocutor"`, e arquivo importado é `nil` — ver skill `papagaio-speaker-attribution`. Decodifica, detecta fala e chama o
-    /// Whisper em fluxo: o arquivo inteiro nunca vira um único vetor em RAM e silêncio longo não chega ao decoder.
+    /// Transcreve atribuindo o falante pelo canal de origem. Decodifica, detecta fala e chama o Whisper em
+    /// fluxo: o arquivo inteiro nunca vira um único vetor em RAM e silêncio longo não chega ao decoder.
     public func transcribe(
         _ url: URL,
         speaker: String?,
@@ -242,8 +243,8 @@ public struct WhisperEngine: TranscriptionEngine {
         }
     }
 
-    /// Executa decodificação + VAD em paralelo com a inferência do Whisper, conectados por uma fila limitada
-    /// (`capacidadeDaFila` janelas) que impõe backpressure e preserva ordem cronológica e travamento de idioma.
+    /// A fila limitada aplica backpressure à decodificação e ao VAD enquanto o Whisper processa janelas em
+    /// ordem e mantém o idioma.
     static func transcreverEmFluxo(
         _ url: URL,
         speaker: String?,
@@ -262,8 +263,8 @@ public struct WhisperEngine: TranscriptionEngine {
         let canal = CanalDeJanelas(capacidade: capacidadeDaFila)
 
         try await withThrowingTaskGroup(of: Void.self) { grupo in
-            // Produtor: decodifica blocos e roda o Silero VAD, enviando janelas de fala para a fila limitada. `SessaoEmFluxo`
-            // vive inteiramente nesta task e sempre chama `cancelar()` em erro/cancelamento para nunca vazar `filaDoSilero`.
+            // `SessaoEmFluxo` vive inteiramente nesta task e sempre chama `cancelar()` em erro/cancelamento
+            // para nunca vazar `filaDoSilero`.
             grupo.addTask {
                 let sessao = DetectorDeAtividadeDeVoz.SessaoEmFluxo(
                     limiteDaJanela: limiteDaJanela
@@ -297,8 +298,8 @@ public struct WhisperEngine: TranscriptionEngine {
                 }
             }
 
-            // Consumidor: consome janelas em ordem cronológica estrita e roda a inferência GPU, preservando o travamento de
-            // idioma na primeira janela com fala suficiente.
+            // Consumidor: consome janelas em ordem cronológica estrita e roda a inferência GPU, preservando
+            // o travamento de idioma na primeira janela com fala suficiente.
             grupo.addTask {
                 do {
                     while let janela = try await canal.receber() {

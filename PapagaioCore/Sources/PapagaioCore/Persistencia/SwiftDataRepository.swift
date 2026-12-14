@@ -2,8 +2,9 @@ import Foundation
 import os
 import SwiftData
 
-/// Repositório local da biblioteca. A configuração explícita `.none` mantém os dados somente neste dispositivo. `@ModelActor`
-/// porque `ModelContext` não é `Sendable`: o ator garante que todo acesso ao contexto acontece numa mesma fila.
+/// Repositório local da biblioteca. A configuração explícita `.none` mantém os dados somente neste
+/// dispositivo. `@ModelActor` porque `ModelContext` não é `Sendable`: o ator garante que todo acesso ao
+/// contexto acontece numa mesma fila.
 @ModelActor
 public actor SwiftDataRepository: ArquivoRepository {
     /// Falhas de persistência que não derrubam a operação, mas não podem ser
@@ -18,8 +19,9 @@ public actor SwiftDataRepository: ArquivoRepository {
         }
     }
 
-    /// O banco privado do iCloud espelha SwiftData entre aparelhos. O áudio fica no disco e sincroniza sob demanda por um caminho próprio.
-    /// Sem conta, o espelho para; se o container falhar, como em builds sem entitlement, abra o banco local.
+    /// O banco privado do iCloud espelha SwiftData entre aparelhos. O áudio fica no disco e sincroniza sob
+    /// demanda por um caminho próprio. Sem conta, o espelho para; se o container falhar, como em builds sem
+    /// entitlement, abra o banco local.
     public static func containerLocal(
         nome: String = "Papagaio",
         emMemoria: Bool = false,
@@ -77,9 +79,8 @@ public actor SwiftDataRepository: ArquivoRepository {
 
     // MARK: - ArquivoRepository
 
-    /// Aplica uma versão que veio de outro Mac pela sincronização, **com o estado de lixeira que ela traz**. `salvar` nunca tira nada da
-    /// lixeira — é a proteção contra um resultado tardio do pipeline ressuscitar o que a pessoa apagou. Mas na sincronização o `apagadoEm`
-    /// recebido é a decisão de alguém: sem aplicá-lo, uma conversa restaurada por um colega continuava na lixeira de todos os outros.
+    /// A sincronização aplica o apagadoEm recebido para propagar restaurações. A gravação normal
+    /// preserva a lixeira para que resultados tardios do pipeline não ressuscitem conversas.
     public func salvarRecebido(_ a: Arquivo) async throws {
         try await salvar(a)
         guard let persistido = try buscarPersistido(id: a.id),
@@ -90,16 +91,16 @@ public actor SwiftDataRepository: ArquivoRepository {
     }
 
     public func salvar(_ a: Arquivo) async throws {
-        // Um preview pode ter `palavras=[]` apenas porque a lista adiou o decode. Recusá-lo protege os timestamps caso algum
-        // chamador esqueça de reidratar o arquivo antes de uma edição.
+        // Um preview pode ter `palavras=[]` apenas porque a lista adiou o decode. Recusá-lo protege os
+        // timestamps caso algum chamador esqueça de reidratar o arquivo antes de uma edição.
         guard a.possuiPalavrasComTimestamp != true else {
             throw ErroDeSalvamento.previewIncompleto
         }
 
         let existente = try buscarPersistido(id: a.id)
         let persistido = existente ?? ArquivoPersistido(id: a.id.rawValue)
-        // Com o banco espelhado no iCloud, cada filho regravado vira registros apagados e criados de novo em todos os aparelhos. Renomear uma conversa não pode reenviar a
-        // transcrição inteira, e duas edições concorrentes não podem somar dois conjuntos de trechos. Só o que mudou é regravado; na dúvida (comparação diferente), regrava.
+        // Regrava apenas filhos alterados para reduzir exclusões e recriações no espelho iCloud e evitar
+        // duplicar trechos em edições concorrentes.
         let atual = existente.map { Self.paraDominio($0) }
 
         persistido.titulo = a.titulo
@@ -112,8 +113,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         persistido.tituloManual = a.tituloManual
         persistido.engineTranscricao = a.engineTranscricao
         persistido.engineResumo = a.engineResumo
-        // Uma atualização tardia do pipeline não pode ressuscitar um item que já foi movido para a lixeira. Restauração é uma
-        // operação explícita (`restaurar`), não um efeito colateral de `salvar`.
+        // Uma atualização tardia do pipeline não pode ressuscitar um item que já foi movido para a
+        // lixeira.
         if existente == nil || a.apagadoEm != nil {
             persistido.apagadoEm = a.apagadoEm
         }
@@ -123,8 +124,8 @@ public actor SwiftDataRepository: ArquivoRepository {
 
         if existente == nil { modelContext.insert(persistido) }
 
-        // Trechos, insights e notas que mudaram são reescritos por inteiro. Eles chegam como valores no `Arquivo` de domínio, e reconciliar
-        // item a item custaria mais que regravar. `ordem` preserva a sequência de notas quando duas compartilham o mesmo timestamp.
+        // Trechos, insights e notas que mudaram são reescritos por inteiro. `ordem` preserva a sequência de
+        // notas quando duas compartilham o mesmo timestamp.
         if atual?.trechos != a.trechos {
             regravarTrechos(a.trechos, em: persistido)
         }
@@ -154,8 +155,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         }
     }
 
-    /// Ver `ArquivoRepository.salvarResultadoDoProcessamento`. Registro que ainda não existe (CLI, que processa sem ter salvo
-    /// antes) é gravado por inteiro. O que já existe só recebe as partes pedidas.
+    /// Ver `ArquivoRepository.salvarResultadoDoProcessamento`. Registro que ainda não existe (CLI, que
+    /// processa sem ter salvo antes) é gravado por inteiro. O que já existe só recebe as partes pedidas.
     public func salvarResultadoDoProcessamento(
         _ a: Arquivo,
         partes: PartesDoProcessamento
@@ -193,8 +194,9 @@ public actor SwiftDataRepository: ArquivoRepository {
         try salvarContexto()
     }
 
-    /// Caminhos de mídia de **todos** os registros — qualquer espaço, ativos e na lixeira. Serve para reconhecer, na abertura,
-    /// pastas de gravação que ficaram no disco sem registro (app encerrado no meio da gravação).
+    /// Caminhos de mídia de todos os registros — qualquer espaço, ativos e na lixeira. Serve para
+    /// reconhecer, na abertura, pastas de gravação que ficaram no disco sem registro (app encerrado no meio
+    /// da gravação).
     public func pastasRelativasConhecidas() throws -> Set<String> {
         let todos = try modelContext.fetch(FetchDescriptor<ArquivoPersistido>())
         return Set(todos.map(\.pastaRelativa).filter { !$0.isEmpty })
@@ -222,8 +224,8 @@ public actor SwiftDataRepository: ArquivoRepository {
             t.fim = trecho.end
             t.texto = trecho.texto
             t.speaker = trecho.speaker
-            // Vazio é o mesmo que ausente: transcrições sem palavras guardam `nil`, e a leitura cai no fallback do `Text` inteiro. Falha de codificação **não** pode
-            // virar `try?` silencioso: o trecho era persistido sem timestamps de palavra sem nenhum sinal, e a navegação palavra a palavra morria sem diagnóstico.
+            // Sem palavras, persiste nil e a leitura usa o Text inteiro. Propague erros de codificação para
+            // que a perda de timestamps por palavra seja diagnosticável.
             if trecho.palavras.isEmpty {
                 t.palavrasJSON = nil
             } else {
@@ -241,7 +243,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         }
     }
 
-    /// Consulte título primeiro. localizedStandardContains ignora caixa e diacríticos; [Arquivo] permite trocar o backend por FTS5 sem expor pontuação.
+    /// Consulte título primeiro. localizedStandardContains ignora caixa e diacríticos; [Arquivo] permite
+    /// trocar o backend por FTS5 sem expor pontuação.
     public func buscar(termo: String, espaco: EspacoID) async throws -> [Arquivo] {
         let limpo = termo.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !limpo.isEmpty else { return [] }
@@ -257,12 +260,13 @@ public actor SwiftDataRepository: ArquivoRepository {
         porTitulo.relationshipKeyPathsForPrefetching = [\.trechos, \.insights, \.notas]
         let bucketA = try modelContext.fetch(porTitulo)
             .filter { $0.apagadoEm == nil && $0.espaco?.id == alvo }
-            // O descritor usa `criadoEm` porque SwiftData não traduz a coalescência de `importadoEm ?? criadoEm` para SQL de forma portátil. A ordenação
-            // final mantém o mesmo critério usado no bucket de corpo: quando entrou na biblioteca, e não quando o áudio foi originalmente gravado.
+            // O descritor usa `criadoEm` porque SwiftData não traduz a coalescência de `importadoEm ??
+            // criadoEm` para SQL de forma portátil.
             .sorted { ($0.importadoEm ?? $0.criadoEm) > ($1.importadoEm ?? $1.criadoEm) }
         let idsDoTitulo = Set(bucketA.map(\.id))
 
-        // Una quatro consultas de corpo. O compilador não consegue checar um #Predicate único com as alternativas atravessando relações.
+        // Una quatro consultas de corpo. O compilador não consegue checar um #Predicate único com as
+        // alternativas atravessando relações.
         var porCorpo: [ArquivoPersistido] = []
         var jaVistos = idsDoTitulo
 
@@ -309,8 +313,8 @@ public actor SwiftDataRepository: ArquivoRepository {
                 .filter { $0.apagadoEm == nil && $0.espaco?.id == alvo }
         )
 
-        // `importadoEm ?? criadoEm`, e não só `criadoEm`: numa importação `criadoEm` vale a data real da gravação, que pode estar
-        // longe no passado — resultado de busca deve vir ordenado por quando entrou na biblioteca, não por quando foi gravado.
+        // Ordena a busca pela entrada na biblioteca. Em importações, criadoEm é a data original da
+        // gravação.
         porCorpo.sort { ($0.importadoEm ?? $0.criadoEm) > ($1.importadoEm ?? $1.criadoEm) }
         return (bucketA + porCorpo).map { Self.paraDominio($0) }
     }
@@ -376,8 +380,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         return Self.paraDominio(persistido)
     }
 
-    /// Move o registro para a lixeira sem alterar `pastaRelativa`. Mover a pasta de mídia aqui tornaria a restauração mais
-    /// frágil e não traz ganho: ela já está isolada no container do app.
+    /// Move o registro para a lixeira sem alterar `pastaRelativa`. Mover a pasta de mídia aqui tornaria a
+    /// restauração mais frágil e não traz ganho: ela já está isolada no container do app.
     public func moverParaLixeira(_ id: ArquivoID) async throws {
         guard let persistido = try buscarPersistido(id: id) else { return }
         guard persistido.apagadoEm == nil else { return }
@@ -393,23 +397,26 @@ public actor SwiftDataRepository: ArquivoRepository {
         try salvarContexto()
     }
 
-    /// Apaga o registro **e os arquivos em disco** de maneira definitiva. Critério de aceite da lixeira: apenas esta ação apaga
-    /// também a pasta de mídia. Deixar o áudio órfão no container é vazamento de disco que a pessoa não tem como limpar.
+    /// Apaga o registro e os arquivos em disco de maneira definitiva. Critério de aceite da lixeira: apenas
+    /// esta ação apaga também a pasta de mídia. Deixar o áudio órfão no container é vazamento de
+    /// disco que a pessoa não tem como limpar.
     public func apagar(_ id: ArquivoID) async throws {
         try await apagar(id) { relativo in
             try Armazenamento.padrao().removerGravacao(relativa: relativo)
         }
     }
 
-    /// Mesmo fluxo, removendo a mídia do armazenamento **de quem chama**. A variante sem argumento usa sempre o container
-    /// padrão: uma biblioteca aberta sobre outra raiz apagava o registro e deixava o áudio no disco.
+    /// Mesmo fluxo, removendo a mídia do armazenamento de quem chama. A variante sem argumento usa sempre o
+    /// container padrão: uma biblioteca aberta sobre outra raiz apagava o registro e deixava o áudio no
+    /// disco.
     public func apagar(_ id: ArquivoID, em armazenamento: Armazenamento) async throws {
         try await apagar(id) { relativo in
             try armazenamento.removerGravacao(relativa: relativo)
         }
     }
 
-    /// Mesmo fluxo com a remoção da mídia injetável — os testes simulam a falha dela sem tocar o disco real do usuário.
+    /// Mesmo fluxo com a remoção da mídia injetável — os testes simulam a falha dela sem tocar o disco
+    /// real do usuário.
     func apagar(_ id: ArquivoID, removerMidia: (String) throws -> Void) async throws {
         guard let persistido = try buscarPersistido(id: id) else { return }
         guard persistido.apagadoEm != nil else {
@@ -418,14 +425,14 @@ public actor SwiftDataRepository: ArquivoRepository {
 
         let relativo = persistido.pastaRelativa
 
-        // A mídia sai primeiro para que uma falha no filesystem deixe o registro intacto na lixeira e a operação possa ser repetida. Se o
-        // `save` falhar depois, a pasta já ausente é aceita pelo armazenamento e uma nova tentativa consegue concluir a remoção do registro.
+        // Apague a mídia antes do registro para preservar o caminho se a remoção falhar. Se save falhar, a
+        // próxima tentativa aceita a pasta já ausente e remove o registro.
         if !relativo.isEmpty {
             do {
                 try removerMidia(relativo)
             } catch ErroArmazenamento.caminhoDeGravacaoInvalido {
-                // Um caminho fora do formato `Gravacoes/<nome>` nunca é apagado do disco — mas também não pode prender o
-                // registro na lixeira para sempre. Sai o registro; o caso fica no log.
+                // Um caminho fora do formato `Gravacoes/<nome>` nunca é apagado do disco — mas também
+                // não pode prender o registro na lixeira para sempre. Sai o registro; o caso fica no log.
                 Self.logger.error(
                     "Registro apagado sem remover mídia: caminho fora do padrão (\(relativo, privacy: .private))"
                 )
@@ -436,8 +443,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         try salvarContexto()
     }
 
-    /// Exclui todos os registros de um espaço, ativos e na lixeira. É usado somente pela remoção da conta; por isso não aplica
-    /// a regra de que o arquivo precisa passar antes pela lixeira.
+    /// Exclui todos os registros de um espaço, ativos e na lixeira. É usado somente pela remoção da
+    /// conta; por isso não aplica a regra de que o arquivo precisa passar antes pela lixeira.
     public func apagarTodosOsDados(espaco: EspacoID) throws {
         let alvo = espaco.rawValue
         let descritor = FetchDescriptor<ArquivoPersistido>(
@@ -456,8 +463,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         try salvarContexto()
     }
 
-    /// Remove somente um registro que acabou de ser salvo por uma operação invalidada. É a compensação de uma corrida entre
-    /// save e exclusão de perfil; a mídia correspondente é tratada pelo chamador.
+    /// Remove somente um registro que acabou de ser salvo por uma operação invalidada. É a compensação
+    /// de uma corrida entre save e exclusão de perfil; a mídia correspondente é tratada pelo chamador.
     public func descartarRegistro(_ id: ArquivoID) throws {
         guard let persistido = try buscarPersistido(id: id) else { return }
         modelContext.delete(persistido)
@@ -465,7 +472,8 @@ public actor SwiftDataRepository: ArquivoRepository {
     }
 
     /// A migração idempotente reúne conversas ativas, excluídas e sem espaço no pessoal antes de listar.
-    /// Ao reconciliar espaços entre aparelhos iCloud, mova todos os registros e deixe a origem vazia para evitar exclusão em cascata.
+    /// Ao reconciliar espaços entre aparelhos iCloud, mova todos os registros e deixe a origem vazia para
+    /// evitar exclusão em cascata.
     @discardableResult
     public func moverArquivos(doEspaco origem: EspacoID, para destino: EspacoID) throws -> Int {
         guard origem != destino else { return 0 }
@@ -485,8 +493,8 @@ public actor SwiftDataRepository: ArquivoRepository {
 
     // MARK: - Apoio
 
-    /// Todo caminho que muta o SwiftData passa por aqui. Sem rollback, uma falha de disco deixa os objetos em memória marcados
-    /// para inserção, edição ou exclusão e uma operação posterior pode persistir esse estado parcial por acidente.
+    /// Sem rollback, uma falha de disco deixa os objetos em memória marcados para inserção, edição ou
+    /// exclusão e uma operação posterior pode persistir esse estado parcial por acidente.
     private func salvarContexto() throws {
         do {
             try modelContext.save()
@@ -547,8 +555,8 @@ public actor SwiftDataRepository: ArquivoRepository {
 
     // MARK: - Mapeamento para o domínio
 
-    /// Arranca o código de token especial (`[_BEG_]`, `[_TT_88]`) que a primeira versão da extração mesclou a palavras reais (`"Alô?[_TT_200]"`
-    /// → `"Alô?"`). Palavra que vira só o código (caso do `[_BEG_]` isolado) fica vazia e é descartada pelo `filter` do chamador.
+    /// Palavra que vira só o código (caso do `[_BEG_]` isolado) fica vazia e é descartada pelo `filter` do
+    /// chamador.
     static func curarTextoDePalavraLegada(_ texto: String) -> String {
         texto.replacingOccurrences(of: #"\[_[^]]*\]"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
@@ -574,8 +582,8 @@ public actor SwiftDataRepository: ArquivoRepository {
                             texto: curarTextoDePalavraLegada($0.texto),
                             confianca: $0.confianca,
                             noSpeechProb: $0.noSpeechProb,
-                            // A diarização sobrevive ao round-trip: sem isto os falantes somiam ao reabrir o app (o init com
-                            // default apagava o campo).
+                            // A diarização sobrevive ao round-trip: sem isto os falantes somiam ao reabrir
+                            // o app (o init com default apagava o campo).
                             falanteAcustico: $0.falanteAcustico
                         )
                     }
@@ -648,8 +656,8 @@ public actor SwiftDataRepository: ArquivoRepository {
         )
     }
 
-    /// Sem palavras guardadas devolve `nil` em silêncio — é o estado normal de um trecho sem timestamps. JSON que existe e não
-    /// decodifica é registrado: antes o trecho perdia a navegação por palavra sem deixar pista.
+    /// A ausência de palavras é esperada. Registre JSON inválido para diagnosticar a perda de navegação
+    /// por palavra.
     private static func decodificarPalavras(_ json: Data?, trecho: UUID) -> [Palavra]? {
         guard let json, !json.isEmpty else { return nil }
         do {
@@ -679,8 +687,8 @@ public actor SwiftDataRepository: ArquivoRepository {
     }
 }
 
-/// Ações irreversíveis só podem partir da coleção Lixeira. A interface já aplica essa regra, mas o repositório a repete para
-/// proteger chamadas futuras e estados visuais desatualizados.
+/// Ações irreversíveis só podem partir da coleção Lixeira. A interface já aplica essa regra, mas o
+/// repositório a repete para proteger chamadas futuras e estados visuais desatualizados.
 public enum ErroLixeira: LocalizedError, Equatable {
     case arquivoNaoEstaNaLixeira
 

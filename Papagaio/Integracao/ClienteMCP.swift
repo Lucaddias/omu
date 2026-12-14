@@ -23,8 +23,8 @@ enum ErroMCP: LocalizedError {
     }
 }
 
-/// Cliente MCP mínimo sobre Streamable HTTP (JSON-RPC 2.0). Faz "apenas" o que o contrato do Granola pede: `initialize`, o sinal de `initialized` e `tools/call`. O token é pedido a cada
-/// chamada à closure fornecida (o `SessaoOAuth` renova quando expira); o servidor pode entregar um id de sessão no cabeçalho `Mcp-Session-Id`, que é devolvido nas chamadas seguintes.
+/// Cliente MCP mínimo sobre Streamable HTTP (JSON-RPC 2.0). Faz "apenas" o que o contrato do Granola pede:
+/// `initialize`, o sinal de `initialized` e `tools/call`.
 final class ClienteMCP: @unchecked Sendable {
     private var inicializado = false
     private var inicializacao: Task<Void, Error>?
@@ -32,7 +32,8 @@ final class ClienteMCP: @unchecked Sendable {
     private var proximoIDInterno = 1
     private let trava = NSLock()
 
-    /// Ids curtas e crescentes: alguns servidores rejeitam inteiros de 64 bits fora do alcance de int32 com "Parse error".
+    /// Ids curtas e crescentes: alguns servidores rejeitam inteiros de 64 bits fora do alcance de int32 com
+    /// "Parse error".
     private func proximoID() -> Int {
         trava.lock(); defer { trava.unlock() }
         let atual = proximoIDInterno
@@ -163,8 +164,8 @@ final class ClienteMCP: @unchecked Sendable {
             throw ErroMCP.rede(mensagem: error.localizedDescription)
         }
 
-        // O servidor pode responder como SSE (event-stream) ou JSON limpo. No SSE a primeira linha costuma ser `event: message` antes do
-        // `data:`; em vez de exigir que o corpo comece por `data:`, todas as linhas são coletadas e apenas os payloads `data:` são unidos.
+        // No SSE a primeira linha costuma ser `event: message` antes do `data:`; em vez de exigir que o corpo
+        // comece por `data:`, todas as linhas são coletadas e apenas os payloads `data:` são unidos.
         let bruto = String(data: dados, encoding: .utf8) ?? ""
         let linhas = bruto.components(separatedBy: "\n")
         let payloadsDeDados = linhas
@@ -210,8 +211,8 @@ final class ClienteMCP: @unchecked Sendable {
             return resultado
         }
 
-        // `structuredContent` é preferido quando existe; senão o texto da `content[].text`, que costuma ser JSON serializado
-        // como string — possivelmente precedido de um preâmbulo do servidor.
+        // `structuredContent` é preferido quando existe; senão o texto da `content[].text`, que costuma ser
+        // JSON serializado como string — possivelmente precedido de um preâmbulo do servidor.
         if let estruturado = resultadoJSON["structuredContent"] {
             return estruturado
         }
@@ -230,8 +231,8 @@ final class ClienteMCP: @unchecked Sendable {
         return resultadoJSON
     }
 
-    /// Tenta decodificar o texto inteiro como JSON e, se falhar, o trecho entre o primeiro `{` e o último `}` (o servidor
-    /// antepõe um preâmbulo de aviso aos JSONs reais).
+    /// Tenta decodificar o texto inteiro como JSON e, se falhar, o trecho entre o primeiro `{` e o último
+    /// `}` (o servidor antepõe um preâmbulo de aviso aos JSONs reais).
     private static func jsonNoTexto(_ texto: String) -> Any? {
         if let json = try? JSONSerialization.jsonObject(with: Data(texto.utf8)) {
             return json

@@ -26,8 +26,8 @@ struct ChaveDeRegistroCloudKit: Hashable, Sendable {
     let registro: String
 }
 
-/// Versões de registros que este cliente salvou ou leu por inteiro. O `recordChangeTag` é gerado pelo servidor a cada gravação. Quando a consulta de alterações devolve um registro com a mesma etiqueta que o salvamento (ou a leitura
-/// completa) deste cliente recebeu, o conteúdo no servidor é exatamente aquele, com a revisão exata do payload guardada aqui. Sem essa prova (outro dispositivo, cliente anterior, reinício do app) o conteúdo é baixado como antes.
+/// Uma recordChangeTag igual prova que o conteúdo do servidor corresponde à revisão salva ou lida por este
+/// cliente. Sem essa prova, baixe o conteúdo.
 struct VersoesComprovadasCloudKit: Sendable {
     private struct Versao: Sendable {
         let etiqueta: String
@@ -53,8 +53,7 @@ struct VersoesComprovadasCloudKit: Sendable {
         versoes.keys.contains { $0.banco == banco && $0.dono == dono && $0.zona == zona }
     }
 
-    /// Revisão exata da versão com `etiqueta`, se este cliente a salvou ou leu. `dataDoRegistro` é o campo `atualizadoEm` do
-    /// registro, guardado em milissegundos: uma divergência de mais de 1 ms invalida a prova.
+    /// Revisão exata da versão com `etiqueta`, se este cliente a salvou ou leu.
     func revisao(
         de chave: ChaveDeRegistroCloudKit,
         etiqueta: String?,
@@ -94,8 +93,9 @@ struct PayloadDeConversaCloudKit: Codable, Sendable, Equatable {
         self.midiaDisponivelNaOrigem = midiaDisponivelNaOrigem
     }
 
-    /// Formato do conteúdo gravado no `CKAsset`. Clientes anteriores ao ABR leem apenas o JSON. Não há negociação de capacidades entre os membros da
-    /// equipe, então a produção grava JSON. O formato compactado só é usado quando injetado explicitamente (simulações locais), e a leitura aceita os dois.
+    /// Formato do conteúdo gravado no `CKAsset`. Clientes anteriores ao ABR leem apenas o JSON. Não há
+    /// negociação de capacidades entre os membros da equipe, então a produção grava JSON. O formato
+    /// compactado só é usado quando injetado (simulações locais), e a leitura aceita os dois.
     enum Formato: Sendable, Equatable {
         case json
         /// Experimental: `OMZ1`, tamanho do JSON (UInt32 little-endian) e LZFSE.
@@ -211,8 +211,9 @@ enum PoliticaDeConflitoCloudKit {
     }
 }
 
-/// Traduz erros de infraestrutura do CloudKit para uma ação possível no app. Em especial, um participante não consegue criar tipos no esquema
-/// de produção nem recriar a zona privada do proprietário. Essas condições não melhoram ao repetir a mesma operação em segundo plano.
+/// Traduz erros de infraestrutura do CloudKit para uma ação possível no app. Em especial, um participante
+/// não consegue criar tipos no esquema de produção nem recriar a zona privada do proprietário. Essas
+/// condições não melhoram ao repetir a mesma operação em segundo plano.
 enum DiagnosticoDaSincronizacaoCloudKit {
     static func mensagem(para erro: any Error) -> String {
         mensagem(paraTexto: erro.localizedDescription)
@@ -261,8 +262,8 @@ protocol TransporteDeConversasCloudKit: Sendable {
         desde marcador: Data?
     ) async throws -> AlteracoesDeConversasCloudKit
     func remover(id: String, equipe: EquipeDisponivel) async throws
-    /// Como `alteracoes(da:desde:)`, mas sem baixar o conteúdo dos registros cuja versão o transporte comprova ter salvado ou lido por inteiro (mesma `recordChangeTag`
-    /// no mesmo banco, zona e registro) e cuja revisão exata do payload `pular` reconhece. Esses vão em `pulados`. Sem essa prova o conteúdo é baixado.
+    /// Pula o conteúdo só se banco, zona, registro e recordChangeTag corresponderem à versão conhecida e
+    /// pular reconhecer a revisão do payload.
     func alteracoes(
         da equipe: EquipeDisponivel,
         desde marcador: Data?,
@@ -367,14 +368,14 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
         let token = marcador.flatMap {
             try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0)
         }
-        // Só quando há versão comprovada nesta zona a primeira leitura traz apenas os campos de sistema (etiqueta) e a data, sem o CKAsset. O conteúdo é pedido
-        // depois, apenas para o que não é uma versão que este cliente salvou ou leu e já tem. Sem prova possível, a consulta é a de antes, numa requisição só.
+        // Com uma versão comprovada na zona, busque primeiro os campos de sistema e baixe CKAsset só para
+        // versões desconhecidas. Sem prova, use uma única requisição.
         let duasLeituras = pular != nil
             && versoes.temAlguma(banco: equipe.bancoCloudKit ?? "", dono: zona.ownerName, zona: zona.zoneName)
         let chaves = duasLeituras ? [Campo.atualizadoEm] : [Campo.conteudo, Campo.dados]
 
-        // A zona é lida pelas alterações, não por CKQuery: não depende de índice no esquema e relata o que foi apagado. E é a API assíncrona de propósito — uma `CKFetchRecordZoneChangesOperation` criada
-        // à mão roda com prioridade padrão, que o sistema adia por tempo indeterminado quando o Ōmu não é o app em primeiro plano. Durante uma reunião, a baixa simplesmente não saía para a rede.
+        // O feed de alterações relata exclusões sem precisar de índice. Use a API assíncrona para evitar
+        // que o CloudKit adie a baixa fora do primeiro plano.
         let resultado: (
             modificationResultsByID: [CKRecord.ID: Result<CKDatabase.RecordZoneChange.Modification, any Error>],
             deletions: [CKDatabase.RecordZoneChange.Deletion],
@@ -387,8 +388,8 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
             resultado = try await banco.recordZoneChanges(inZoneWith: zona, since: nil, desiredKeys: chaves)
         }
 
-        // A falha de um registro (ou de um anexo que não pôde ser lido) é problema daquela conversa, não da equipe inteira:
-        // antes, uma conversa problemática bloqueava o download de todas.
+        // A falha de um registro (ou de um anexo que não pôde ser lido) é problema daquela conversa, não
+        // da equipe inteira: antes, uma conversa problemática bloqueava o download de todas.
         var registros: [Data] = []
         var ignorados = 0
         var pulados: [String] = []
@@ -527,8 +528,7 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
             return CKRecordZone.ID(zoneName: nome)
         }
 
-        // Operações que ficaram na fila antes de guardarmos o ownerName ainda carregam a equipe antiga. Recuperamos a zona real
-        // uma vez no iCloud para que elas sejam enviadas, sem voltar a consultar __defaultOwner.
+        // Operações que ficaram na fila antes de guardarmos o ownerName ainda carregam a equipe antiga.
         let zonas = try await banco.allRecordZones()
         let correspondentes = zonas.filter { $0.zoneID.zoneName == nome }
         guard correspondentes.count == 1 else {
@@ -538,14 +538,16 @@ actor TransporteDeConversasCloudKitReal: TransporteDeConversasCloudKit {
     }
 }
 
-/// Espelha os dados textuais da conversa no workspace da equipe. O áudio e anexos não entram aqui. O payload compartilhado leva
-/// metadados, transcrição, notas e resumo; a mídia permanece local até existir uma política explícita de `CKAsset`.
+/// Espelha os dados textuais da conversa no workspace da equipe. O áudio e anexos não entram aqui. O
+/// payload compartilhado leva metadados, transcrição, notas e resumo; a mídia permanece local até existir
+/// uma política explícita de `CKAsset`.
 actor SincronizadorDaBibliotecaCloudKit {
     private let transporte: any TransporteDeConversasCloudKit
     /// JSON em produção; ver `PayloadDeConversaCloudKit.Formato`.
     private let formato: PayloadDeConversaCloudKit.Formato
     private static let logger = Logger(subsystem: "com.papagaio.Papagaio", category: "cloudkit")
-    /// Quantos registros o último download não conseguiu ler (payload de uma versão mais nova do app, conteúdo corrompido).
+    /// Quantos registros o último download não conseguiu ler (payload de uma versão mais nova do app,
+    /// conteúdo corrompido).
     private(set) var ignoradasNoUltimoDownload = 0
 
     init(
@@ -593,8 +595,8 @@ actor SincronizadorDaBibliotecaCloudKit {
         try await baixarAlteracoes(da: equipe, desde: nil).conversas
     }
 
-    /// Baixa o que mudou na zona desde `marcador`. Com `nil` devolve todas as conversas atuais e nenhuma remoção. O conteúdo de uma
-    /// versão que o transporte comprova ter salvado ou lido, com revisão exata em `revisoesConhecidas`, não é baixado nem devolvido.
+    /// Baixa o que mudou na zona desde `marcador`. O conteúdo de uma versão que o transporte comprova ter
+    /// salvado ou lido, com revisão exata em `revisoesConhecidas`, não é baixado nem devolvido.
     func baixarAlteracoes(
         da equipe: EquipeDisponivel,
         desde marcador: Data?,
@@ -622,8 +624,8 @@ actor SincronizadorDaBibliotecaCloudKit {
             ignoradas += lote.ignorados
             puladas.formUnion(lote.pulados.compactMap { UUID(uuidString: $0).map(ArquivoID.init(rawValue:)) })
             for dados in lote.registros {
-                // Um payload que não decodifica (versão mais nova do app, campo novo obrigatório) é pulado e registrado; as
-                // outras conversas da equipe continuam chegando.
+                // Um payload que não decodifica (versão mais nova do app, campo novo obrigatório) é
+                // pulado e registrado; as outras conversas da equipe continuam chegando.
                 let conversa: ConversaRecebidaCloudKit
                 do {
                     conversa = try Self.decodificar(dados)
@@ -646,8 +648,8 @@ actor SincronizadorDaBibliotecaCloudKit {
         return ConversasBaixadasCloudKit(
             conversas: conversas,
             removidas: removidas.filter { !presentes.contains($0) },
-            // O marcador só avança quando tudo foi lido. Uma conversa pulada não volta a aparecer numa baixa incremental;
-            // mantendo o ponto anterior, a próxima baixa a recebe de novo.
+            // O marcador só avança quando tudo foi lido. Uma conversa pulada não volta a aparecer numa
+            // baixa incremental; mantendo o ponto anterior, a próxima baixa a recebe de novo.
             marcador: ignoradas == 0 ? marcadorAtual : marcador
         )
     }

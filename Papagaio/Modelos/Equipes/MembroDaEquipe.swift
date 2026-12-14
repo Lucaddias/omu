@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Representa a identidade que o CloudKit expõe para uma pessoa no `CKShare`. Não usamos e-mail aqui: o CloudKit deliberadamente não o revela para
-/// todos os participantes de um compartilhamento. O identificador serve somente para que o proprietário execute uma ação sobre o participante certo.
+/// Representa a identidade que o CloudKit expõe para uma pessoa no `CKShare`. Não usamos e-mail aqui: o
+/// CloudKit deliberadamente não o revela para todos os participantes de um compartilhamento. O identificador
+/// serve somente para que o proprietário execute uma ação sobre o participante certo.
 struct ParticipanteDaEquipe: Identifiable, Hashable, Sendable {
     enum Permissao: String, CaseIterable, Identifiable, Sendable {
         case leitura = "Somente leitura"

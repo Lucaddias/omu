@@ -2,8 +2,9 @@ import AVFoundation
 import CoreAudio
 import Foundation
 
-/// Diagnóstico do tap de áudio do sistema, rodando **dentro do bundle do Papagaio** — que é quem tem a permissão de TCC concedida. Existe porque um bundle novo não herda a permissão: um app de diagnóstico separado recebe
-/// zero callbacks e não consegue distinguir "sem permissão" de "configuração errada do aggregate". Ativa com `--diagnostico-tap`. Roda a matriz, escreve o resultado no container e encerra. Some quando o R-11 fechar.
+/// Existe porque um bundle novo não herda a permissão: um app de diagnóstico separado recebe zero
+/// callbacks e não consegue distinguir "sem permissão" de "configuração errada do aggregate". Ativa com
+/// `--diagnostico-tap`. Roda a matriz, escreve o resultado no container e encerra. Some quando o R-11 fechar.
 enum DiagnosticoTap {
     static var pedido: Bool {
         ProcessInfo.processInfo.arguments.contains("--diagnostico-tap")

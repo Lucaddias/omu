@@ -3,8 +3,8 @@ import PapagaioCore
 import Testing
 @testable import Papagaio
 
-// Regras do gravador que não dependem de microfone: o que é aceito em cada estado e o que nunca pode derrubar uma gravação em
-// curso. O estado inicial é injetado; nenhuma sessão de áudio real é aberta.
+// Regras do gravador que não dependem de microfone: o que é aceito em cada estado e o que nunca pode
+// derrubar uma gravação em curso. O estado inicial é injetado; nenhuma sessão de áudio real é aberta.
 
 @MainActor
 private func gravadorDeTeste(_ estado: GravadorViewModel.Estado) throws -> (GravadorViewModel, URL) {

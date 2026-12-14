@@ -1,7 +1,8 @@
 import Foundation
 
-/// Estado local mínimo de cada evento do Google Calendar. O identificador externo é a chave estável. A cópia da reunião só é
-/// necessária para que a lixeira continue utilizável quando o evento já não vier na janela atual da API.
+/// Estado local mínimo de cada evento do Google Calendar. O identificador externo é a chave estável. A
+/// cópia da reunião só é necessária para que a lixeira continue utilizável quando o evento já não
+/// vier na janela atual da API.
 struct RegistroDeReuniaoCalendar: Codable, Equatable {
     enum Estado: String, Codable {
         case ativa
@@ -13,8 +14,8 @@ struct RegistroDeReuniaoCalendar: Codable, Equatable {
     var reuniao: ReuniaoPendenteCalendar
 }
 
-/// Fonte única de verdade para ignorar, restaurar e converter reuniões. `UserDefaults` é suficiente porque são somente
-/// metadados pequenos, sem áudio, transcrição ou credencial.
+/// Fonte única para ignorar, restaurar e converter reuniões. `UserDefaults` é suficiente porque são
+/// somente metadados pequenos, sem áudio, transcrição ou credencial.
 struct EstadoDasReunioesCalendar {
     static let chave = "estadoDasReunioesGoogleCalendar.v1"
 

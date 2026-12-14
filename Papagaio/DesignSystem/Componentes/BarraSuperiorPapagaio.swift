@@ -37,16 +37,15 @@ struct BarraSuperiorPapagaioView: View {
     let aoGerenciarPerfil: () -> Void
     let aoGerenciarEquipe: () -> Void
 
-    /// Colapse a barra em três estágios para manter o menu da conta e as ações acessíveis em qualquer largura.
-    /// Mostre a busca nas listas, inclusive Tarefas, e omita na gravação e nas preferências.
+    /// Colapse a barra em três estágios para manter o menu da conta e as ações acessíveis em qualquer
+    /// largura. Mostre a busca nas listas, inclusive Tarefas, e omita na gravação e nas preferências.
     private var exibindoBusca: Bool { !gravando && !configuracoesSelecionada }
 
-    /// Os atalhos não seguem a busca: em Configurações eles eram escondidos junto com o campo, e a tela ficava sem nenhum
-    /// caminho de volta para a Biblioteca. Só a gravação os esconde.
+    /// Os atalhos não seguem a busca: em Configurações eles eram escondidos junto com o campo, e a tela
+    /// ficava sem nenhum caminho de volta para a Biblioteca. Só a gravação os esconde.
     private var exibindoAtalhos: Bool { !gravando }
 
-    /// "Buscar conversas…" não servia em nenhuma das outras duas telas com busca: no painel de tarefas o termo casa o nome da tarefa, e
-    /// na lixeira ele também alcança mídia e tarefas apagadas — dizer só "conversas" ali prometia menos do que a busca de fato cobre.
+    /// O texto da busca acompanha o escopo de cada tela.
     private var placeholderDeBusca: String {
         if tarefasSelecionada { return "Buscar tarefas…".localized }
         if midiasSelecionada { return "Buscar mídias…".localized }
@@ -61,8 +60,8 @@ struct BarraSuperiorPapagaioView: View {
     }
 
     var body: some View {
-        // A busca fica no centro da **janela**, não no meio do que sobra entre os dois grupos. Num `HStack` com espaçadores ela pousaria à
-        // esquerda do centro, porque o grupo da conta é bem mais largo que o do voltar. Daí a sobreposição centralizada por cima da linha.
+        // Num `HStack` com espaçadores ela pousaria à esquerda do centro, porque o grupo da conta é bem
+        // mais largo que o do voltar. Daí a sobreposição centralizada por cima da linha.
         HStack(spacing: PapagaioTema.Espaco.medio) {
             if exibindoBotaoVoltar || gravando {
                 BotaoCircularPapagaio(
@@ -82,8 +81,7 @@ struct BarraSuperiorPapagaioView: View {
 
             Spacer(minLength: PapagaioTema.Espaco.curto)
 
-            // Degradação em três estágios. Depender do tamanho mínimo da janela não funcionou — `windowResizability(.contentMinSize)` não segurou o `minWidth` através
-            // do `NavigationStack`, e a janela continuava encolhendo até a barra transbordar pelos dois lados. Aqui a barra se resolve sozinha em qualquer largura.
+            // Degradação em três estágios. Aqui a barra se resolve sozinha em qualquer largura.
             if !gravando {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: PapagaioTema.Espaco.medio) {
@@ -103,8 +101,8 @@ struct BarraSuperiorPapagaioView: View {
                 }
             }
         }
-        // Gravando, a barra some inteira e sobra só o botão de voltar: buscar ou trocar de seção no meio de uma captura só tira a pessoa da tela em que ela está trabalhando. A busca centralizada é uma sobreposição,
-        // e sobreposição não empurra ninguém: em janela estreita ela passava por cima dos botões da direita. Por isso a largura decide o layout — centralizada quando há espaço, dentro da linha quando não há.
+        // Gravando, a barra some inteira e sobra só o botão de voltar: buscar ou trocar de seção no meio
+        // de uma captura só tira a pessoa da tela em que ela está trabalhando.
         .overlay {
             if exibindoBuscaCentralizada {
                 HStack(spacing: PapagaioTema.Espaco.medio) {
@@ -115,13 +113,13 @@ struct BarraSuperiorPapagaioView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { larguraDaBarra = $0 }
-        // A barra segue a mesma coluna das páginas: margem igual **e** o mesmo teto de largura. Só igualar o padding não bastava — as páginas usam `larguraDeConteudoPapagaio`, que centraliza o conteúdo numa coluna limitada, então em tela larga o título começava bem depois da
-        // busca. A ordem importa: primeiro a coluna, depois a margem — igual às páginas, que fazem `larguraDeConteudoPapagaio()` e só então o `padding`. Invertido, a margem entra **dentro** da coluna e soma 24pt, jogando a busca para a direita do título em tela larga.
+        // A barra segue a mesma coluna das páginas: margem igual e o mesmo teto de largura. Invertido, a
+        // margem entra dentro da coluna e soma 24pt, jogando a busca para a direita do título em tela larga.
         .padding(.vertical, PapagaioTema.Espaco.curto)
         .larguraDeConteudoPapagaio()
         .padding(.horizontal, PapagaioTema.espacamentoDePagina)
-        // Sem linha divisória: a régua horizontal separava a barra da página como se fossem duas superfícies, e são a mesma. Os
-        // próprios botões já têm contorno, então a hierarquia não depende dela.
+        // Sem linha divisória: a régua horizontal separava a barra da página como se fossem duas
+        // superfícies, e são a mesma.
         .background(PapagaioTema.fundo)
     }
 
@@ -172,8 +170,8 @@ struct BarraSuperiorPapagaioView: View {
             .buttonStyle(.plain)
             .help("Configurações".localized)
         }
-        // Sem cápsula em volta: eram dois contornos concêntricos para a mesma coisa. Cada ícone já se anuncia como botão pelo
-        // próprio círculo, e agrupá-los de novo só engrossava a moldura.
+        // Sem cápsula em volta: eram dois contornos concêntricos para a mesma coisa. Cada ícone já se
+        // anuncia como botão pelo próprio círculo, e agrupá-los de novo só engrossava a moldura.
         .frame(height: PapagaioTema.Altura.padrao)
         .fixedSize()
     }
@@ -338,18 +336,16 @@ struct BarraSuperiorPapagaioView: View {
         HStack(spacing: PapagaioTema.Espaco.curto) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(PapagaioTema.textoSecundario)
-            // O placeholder muda com a tela: "conversas" não dizia nada de útil no painel de tarefas, onde o termo casa é o nome da tarefa
-            // (ou da conversa que a gerou) — nem na lixeira, onde a busca também alcança mídia e tarefas apagadas, não só conversas.
+            // O placeholder acompanha o escopo da busca, que inclui tarefas e mídias conforme a tela.
             TextField(placeholderDeBusca, text: $consulta)
                 .textFieldStyle(.plain)
                 .foregroundStyle(PapagaioTema.texto)
                 .accessibilityLabel(placeholderDeBusca)
         }
-        // Único elemento elástico da barra: cresce até 620 e cede até 100. Sem `layoutPriority` — ele deve ser servido depois
-        // dos grupos de ícones, que são `fixedSize` e não têm como encolher em troca.
+        // Sem `layoutPriority` — ele deve ser servido depois dos grupos de ícones, que são `fixedSize` e
+        // não têm como encolher em troca.
         .frame(minWidth: 100, idealWidth: 520, maxWidth: 620)
-        // Cápsula, como os atalhos e o botão de perfil ao lado — `molduraDeControlePapagaio()` desenha um retângulo de cantos só discretamente
-        // arredondados (o raio padrão de qualquer controle do app), e aqui ela ficava a única peça quadrada no meio de tudo o mais redondo da barra.
+        // A cápsula mantém o controle com o mesmo contorno dos atalhos e do perfil.
         .padding(.horizontal, PapagaioTema.Espaco.medio)
         .frame(height: PapagaioTema.Altura.padrao)
         .background(PapagaioTema.superficie, in: Capsule())
@@ -398,8 +394,8 @@ struct BarraSuperiorPapagaioView: View {
         }
         .padding(.horizontal, PapagaioTema.Espaco.minimo)
         .frame(height: PapagaioTema.Altura.padrao)
-        // Cápsula, como o campo de busca e o botão de perfil ao lado — não um retângulo de cantos arredondados. Era o único
-        // componente quadrado no meio de tudo o mais redondo da barra.
+        // Cápsula, como o campo de busca e o botão de perfil ao lado — não um retângulo de cantos
+        // arredondados. Era o único componente quadrado no meio de tudo o mais redondo da barra.
         .background(PapagaioTema.superficie, in: Capsule())
         .overlay {
             Capsule().stroke(PapagaioTema.borda, lineWidth: 1)

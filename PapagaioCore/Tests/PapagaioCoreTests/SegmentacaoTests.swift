@@ -196,7 +196,8 @@ func respostaCurtaDoMicrofoneNaoSome() {
     )
     #expect(semEvidencia.contains { $0.speaker == Speaker.eu && $0.texto == "Não." })
 
-    // As três evidências juntas — curto, sobreposto e suspeito — ainda cortam o ruído residual do alto-falante.
+    // As três evidências juntas — curto, sobreposto e suspeito — ainda cortam o ruído residual do
+    // alto-falante.
     let ruido = Segmentacao.mesclarCanais(
         microfone: [Trecho(start: 3.6, end: 3.9, texto: "hm", noSpeechProb: 0.45)],
         sistema: sistema

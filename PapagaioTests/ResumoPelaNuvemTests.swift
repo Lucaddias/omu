@@ -3,8 +3,8 @@ import PapagaioCore
 import Testing
 @testable import Papagaio
 
-// O resumo pela nuvem privada da Apple muda três coisas no app: qual modo vale, o que acontece quando a nuvem não entrega, e o que fica em disco esperando. Nenhum teste aqui fala
-// com a Apple nem carrega modelo: a `Biblioteca` recebe a nuvem por injeção (`resumirNaNuvem`), e resumir uma transcrição que já existe pela nuvem não exige peso nenhum em disco.
+// O resumo pela nuvem privada da Apple muda três coisas no app: qual modo vale, o que acontece quando a
+// nuvem não entrega, e o que fica em disco esperando.
 
 // MARK: - Modo escolhido
 
@@ -13,8 +13,8 @@ private func preferenciasDeTeste() -> (UserDefaults, String) {
     return (UserDefaults(suiteName: nome)!, nome)
 }
 
-/// Cria um arquivo esparso do tamanho exato do peso, suficiente para o `Preflight(..., verificarChecksum: false)` reconhecê-lo
-/// como baixado sem ocupar gigabytes reais em disco.
+/// Cria um arquivo esparso do tamanho exato do peso, suficiente para o `Preflight(..., verificarChecksum:
+/// false)` reconhecê-lo como baixado sem ocupar gigabytes reais em disco.
 private func criarPesoValido(_ peso: PesoDeModelo, em pasta: URL) throws -> URL {
     let destino = pasta.appendingPathComponent(peso.nomeArquivo)
     FileManager.default.createFile(atPath: destino.path, contents: nil)
@@ -119,7 +119,8 @@ func modoDecideOsPesosExigidos() throws {
 
     #expect(avisados == [.nuvemPrivada])
     #expect(PreferenciaDeResumo.escolha(em: preferencias) == .nuvemPrivada)
-    // Na nuvem o Qwen deixa de ser exigido. (Abaixo do piso de memória o preflight para antes de olhar os pesos.)
+    // Na nuvem o Qwen deixa de ser exigido. (Abaixo do piso de memória o preflight para antes de olhar os
+    // pesos.)
     #expect(!modelos.faltando.contains(Pesos.qwen35_9B))
     if Preflight.ramInstalada >= Preflight.ramMinimaNaNuvem {
         #expect(modelos.faltando == [Pesos.whisper])
@@ -468,7 +469,8 @@ private struct CenarioDaNuvem {
     let arquivo: Arquivo
 }
 
-/// Biblioteca em modo nuvem com uma conversa já transcrita. A pasta de modelos fica vazia: sem Whisper e sem Qwen em disco.
+/// Biblioteca em modo nuvem com uma conversa já transcrita. A pasta de modelos fica vazia: sem Whisper e sem
+/// Qwen em disco.
 @MainActor
 private func cenarioDaNuvem(_ respostas: [Result<Resumo, ErroDaNuvemPrivada>]) async throws -> CenarioDaNuvem {
     let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -571,7 +573,8 @@ func semInternetOResumoEspera() async throws {
     #expect(!biblioteca.processando)
     #expect(await cenario.nuvem.chamadas == 1)
 
-    // A rede voltou: a fila tenta de novo, mesmo com o processamento automático desligado — o pedido já tinha sido feito.
+    // A rede voltou: a fila tenta de novo, mesmo com o processamento automático desligado — o pedido já
+    // tinha sido feito.
     cenario.fila.liberarEsperaDeRede(do: cenario.arquivo.espaco)
     await biblioteca.carregar()
     #expect(await aguardarFimDoProcessamento(biblioteca))
@@ -679,8 +682,8 @@ func falhaDaNuvemCaiNoModeloLocal() async throws {
     defer { try? FileManager.default.removeItem(at: cenario.raiz) }
     let biblioteca = cenario.biblioteca
 
-    // Arquivo esparso do tamanho exato do peso: passa no preflight (que confere tamanho, não conteúdo) sem ocupar 6 GB. Não é
-    // um GGUF, então o Qwen recusa a carga — e é esse erro, não o da nuvem, que prova que o plano B foi acionado.
+    // Arquivo esparso do tamanho exato do peso: passa no preflight (que confere tamanho, não conteúdo) sem
+    // ocupar 6 GB.
     let pasta = cenario.raiz.appendingPathComponent("ModelosDeTeste")
     try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
     let peso = pasta.appendingPathComponent(Pesos.qwen35_9B.nomeArquivo)

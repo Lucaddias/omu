@@ -1,8 +1,9 @@
 import PapagaioCore
 import SwiftUI
 
-/// Editor de observações da conversa enquanto o áudio ainda está sendo capturado. O estado pertence ao `GravadorViewModel`, não
-/// a esta view: assim o rascunho não desaparece se a hierarquia SwiftUI for recomposta.
+/// Editor de observações da conversa enquanto o áudio ainda está sendo capturado. O estado pertence ao
+/// `GravadorViewModel`, não a esta view: assim o rascunho não desaparece se a hierarquia SwiftUI for
+/// recomposta.
 struct PainelDeNotasDuranteGravacao: View {
     @Bindable var gravador: GravadorViewModel
     @FocusState private var editorEstaFocado: Bool
@@ -19,8 +20,8 @@ struct PainelDeNotasDuranteGravacao: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-            // Mesma lógica da aba Notas: um bloco de escrita com o instante à vista, Enter fecha a nota, Enter vazio marca o ponto. Antes
-            // esta tela tinha três botões e um editor sem tempo visível, e a mesma ideia se aprendia duas vezes, de dois jeitos diferentes.
+            // Mesma lógica da aba Notas: um bloco de escrita com o instante à vista, Enter fecha a nota,
+            // Enter vazio marca o ponto.
             HStack(alignment: .top, spacing: PapagaioTema.Espaco.curto) {
                 Text(gravador.tempoDeGravacao.comoCronometro)
                     .font(.system(.callout, design: .monospaced).weight(.semibold))
@@ -62,7 +63,8 @@ struct PainelDeNotasDuranteGravacao: View {
 
             if !gravador.notasDaGravacao.isEmpty {
                 VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
-                    // Mais recentes em cima: durante a gravação o que importa é conferir o que acabou de ser anotado.
+                    // Mais recentes em cima: durante a gravação o que importa é conferir o que acabou de
+                    // ser anotado.
                     ForEach(gravador.notasDaGravacao.reversed()) { nota in
                         LinhaDaNotaEmGravacao(
                             nota: nota,
@@ -135,7 +137,8 @@ private struct LinhaDaNotaEmGravacao: View {
 
             Spacer(minLength: 8)
 
-            // Corrigir na hora: anotar ao vivo produz erro de digitação e frase pela metade, porque a atenção está na conversa.
+            // Corrigir na hora: anotar ao vivo produz erro de digitação e frase pela metade, porque a
+            // atenção está na conversa.
             Button {
                 if editando {
                     concluir()

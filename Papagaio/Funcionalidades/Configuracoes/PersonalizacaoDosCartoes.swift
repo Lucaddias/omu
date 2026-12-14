@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A seção de personalização dentro das Configurações. Aqui a lista ganha o que não cabia no menu do cartão: um exemplo que responde em tempo real.
-/// Ler "Modalidade — presencial ou online" e ver a linha aparecer no cartão são duas compreensões diferentes, e a segunda não exige imaginar nada.
+/// A seção de personalização dentro das Configurações. Aqui a lista ganha o que não cabia no menu do
+/// cartão: um exemplo que responde em tempo real. Ler "Modalidade — presencial ou online" e ver a linha
+/// aparecer no cartão são duas compreensões diferentes, e a segunda não exige imaginar nada.
 struct SecaoDePersonalizacaoDosCartoes: View {
     @AppStorage(CamposDoCartao.chave) private var camposBrutos = CamposDoCartao.padrao.rawValue
     @AppStorage(ModeloDeCartao.chave) private var modeloBruto = ModeloDeCartao.padrao.rawValue
@@ -25,8 +26,8 @@ struct SecaoDePersonalizacaoDosCartoes: View {
 
             SeparadorPapagaio()
 
-            // Escolha do modelo, e o que aparece nele. Os campos individuais (data, duração, participantes…) saíram desta tela: cada cartão já tem seu próprio menu para isso (`PersonalizacaoDoCartao.swift`), e repetir o controle aqui,
-            // atrás de um botão, só empilhava mais uma decisão sobre a decisão principal — qual modelo usar. O exemplo continua visível, sempre, logo abaixo de cada modelo — os dois ao mesmo tempo, não só o que está selecionado agora.
+            // Escolha do modelo, e o que aparece nele. O exemplo continua visível, sempre, logo abaixo de
+            // cada modelo — os dois ao mesmo tempo, não só o que está selecionado agora.
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.largo) {
                 Text("Modelo do cartão".localized)
                     .font(.callout.weight(.semibold))
@@ -63,13 +64,15 @@ struct SecaoDePersonalizacaoDosCartoes: View {
     }
 }
 
-/// Um cartão de mentira, com dados de exemplo, que obedece aos mesmos campos. Não reaproveita `CartaoDeConversa` porque aquele depende de um `Arquivo` real, de preferências
-/// gravadas e de navegação — fabricar tudo isso só para desenhar um exemplo traria efeitos colaterais reais (gravar capa, abrir conversa) numa tela de configuração.
+/// Não reaproveita `CartaoDeConversa` porque aquele depende de um `Arquivo` real, de preferências gravadas
+/// e de navegação — fabricar tudo isso só para desenhar um exemplo traria efeitos colaterais reais
+/// (gravar capa, abrir conversa) numa tela de configuração.
 struct PreviaDoCartaoDeConversa: View {
     let campos: CamposDoCartao
     var modelo: ModeloDeCartao = .comCapa
 
-    /// A cor do exemplo. Sem pasta e sem escolha manual, o cartão real cai no coral da marca — é exatamente esse o caso aqui.
+    /// A cor do exemplo. Sem pasta e sem escolha manual, o cartão real cai no coral da marca — é
+    /// exatamente esse o caso aqui.
     private var cor: Color { PapagaioTema.destaque }
 
     /// Mesma regra do cartão real: os acentos do rodapé são lidos sobre o
@@ -95,8 +98,8 @@ struct PreviaDoCartaoDeConversa: View {
             // último item da pilha, que dá no mesmo resultado visual.
             rodape
         }
-        // Altura fixa, igual ao cartão de verdade, para o exemplo não mentir sobre a proporção. 360 é o teto da coluna adaptativa da biblioteca — ou seja, a largura de um cartão
-        // real em janela cheia, que é onde a pessoa vai ver o resultado. Em 300 o exemplo era o cartão mais estreito possível e ainda deixava a coluna da direita meio vazia.
+        // Em 300 o exemplo era o cartão mais estreito possível e ainda deixava a coluna da direita meio
+        // vazia.
         .frame(width: 360, height: CartaoDeConversa.alturaDoCartao, alignment: .top)
         .overlay(alignment: .leading) {
             if modelo == .compacto {
@@ -164,8 +167,8 @@ struct PreviaDoCartaoDeConversa: View {
         }
     }
 
-    /// As mesmas linhas do cartão real, com os mesmos vãos elásticos: é o que faz o exemplo mostrar de verdade como os campos
-    /// se espalham quando a pessoa desliga alguns.
+    /// As mesmas linhas do cartão real, com os mesmos vãos elásticos: é o que faz o exemplo mostrar como
+    /// os campos se espalham quando a pessoa desliga alguns.
     private var corpo: some View {
         VStack(alignment: .leading, spacing: 0) {
             if campos.contains(.data) {
@@ -262,8 +265,8 @@ struct PreviaDoCartaoDeConversa: View {
     }
 }
 
-/// A mesma fileira de pasta da grade real (`CartaoDePasta`), só que com dados de mentira — para mostrar que o modelo escolhido também muda a identidade das pastas, não só das conversas. Não reaproveita `CartaoDePasta`
-/// pelo mesmo motivo que `PreviaDoCartaoDeConversa` não reaproveita `CartaoDeConversa`: aquele depende de uma pasta real, com efeitos colaterais (renomear, apagar) que não fazem sentido numa tela de configuração.
+/// A mesma fileira de pasta da grade real (`CartaoDePasta`), só que com dados de mentira — para mostrar
+/// que o modelo escolhido também muda a identidade das pastas, não só das conversas.
 struct PreviaDaPasta: View {
     var modelo: ModeloDeCartao = .comCapa
 
@@ -314,8 +317,9 @@ struct PreviaDaPasta: View {
     }
 }
 
-/// Botão de modelo de cartão, com uma miniatura esquemática — mesma família visual da `AmostraDeAparencia` do claro/escuro: uma
-/// prévia pequena, o nome embaixo, e uma moldura que acende quando é a escolha atual.
+/// Botão de modelo de cartão, com uma miniatura esquemática — mesma família visual da
+/// `AmostraDeAparencia` do claro/escuro: uma prévia pequena, o nome embaixo, e uma moldura que acende quando
+/// é a escolha atual.
 private struct AmostraDeModeloDeCartao: View {
     let opcao: ModeloDeCartao
     let selecionada: Bool
@@ -323,21 +327,21 @@ private struct AmostraDeModeloDeCartao: View {
     let acao: () -> Void
 
     var body: some View {
-        // Um único botão em volta de tudo — miniatura e exemplo — e não mais só a miniatura. O exemplo é a maior parte visual do card: exigir o clique
-        // justo na faixinha do topo enquanto o resto parecia clicável (mesma moldura, mesmo hover) era o tipo de alvo que some debaixo do cursor.
+        // Um único botão em volta de tudo — miniatura e exemplo — e não mais só a miniatura.
         Button(action: acao) {
             VStack(spacing: PapagaioTema.Espaco.medio) {
                 VStack(spacing: PapagaioTema.Espaco.curto) {
                     miniatura
 
-                    // Sem `.lineLimit` — mesma régua da tela inteira de Configurações: nada deve depender de truncar para
-                    // caber, nem um rótulo curto e fixo como este.
+                    // Sem `.lineLimit` — mesma régua da tela inteira de Configurações: nada deve
+                    // depender de truncar para caber, nem um rótulo curto e fixo como este.
                     Label(opcao.titulo.localized, systemImage: opcao.simbolo)
                         .font(PapagaioTema.Tipo.apoio.weight(selecionada ? .semibold : .regular))
                         .foregroundStyle(selecionada ? PapagaioTema.destaqueEscuro : PapagaioTema.textoSecundario)
                 }
 
-                // O exemplo deste modelo, sempre visível embaixo dele — não só do modelo selecionado no momento.
+                // O exemplo deste modelo, sempre visível embaixo dele — não só do modelo selecionado no
+                // momento.
                 exemplo
             }
             .padding(PapagaioTema.Espaco.medio)
@@ -362,8 +366,8 @@ private struct AmostraDeModeloDeCartao: View {
         }
     }
 
-    /// O exemplo deste modelo — sempre o `opcao` deste card, nunca o modelo selecionado globalmente, porque os dois cards mostram seu próprio exemplo ao mesmo tempo. Sem rótulo
-    /// "Exemplo": o próprio cartão já diz o que é. A pasta entra junto, porque o modelo compacto também muda a identidade dela — sem os dois lado a lado, não dava para ver isso aqui.
+    /// Sem rótulo "Exemplo": o próprio cartão já diz o que é. A pasta entra junto, porque o modelo
+    /// compacto também muda a identidade dela — sem os dois lado a lado, não dava para ver isso aqui.
     private var exemplo: some View {
         VStack(spacing: PapagaioTema.Espaco.medio) {
             PreviaDoCartaoDeConversa(campos: campos, modelo: opcao)
@@ -371,8 +375,8 @@ private struct AmostraDeModeloDeCartao: View {
         }
     }
 
-    /// Um desenho simplificado, não o cartão de verdade — a mesma escolha da miniatura de aparência: aqui o que importa é a
-    /// silhueta do layout, não os detalhes que já aparecem no exemplo grande ao lado.
+    /// Um desenho simplificado, não o cartão — a mesma escolha da miniatura de aparência: aqui o que
+    /// importa é a silhueta do layout, não os detalhes que já aparecem no exemplo grande ao lado.
     private var miniatura: some View {
         ZStack(alignment: .topLeading) {
             PapagaioTema.superficie

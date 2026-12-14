@@ -191,8 +191,8 @@ func persistenciaApagarEhRetomavelSeMidiaFalhar() async throws {
         try await repo.apagar(arquivo.id) { _ in throw FalhaDeMidia() }
     }
 
-    // Sem apagar o registro, a lixeira ainda guarda o caminho da mídia e a pessoa pode repetir a operação. Apagar o banco
-    // primeiro deixava uma pasta órfã que nenhuma tentativa posterior conseguia mais localizar.
+    // Apagar o banco primeiro deixava uma pasta órfã que nenhuma tentativa posterior conseguia mais
+    // localizar.
     #expect(try await repo.listarNaLixeira(espaco: espaco).map(\.id) == [arquivo.id])
 
     try await repo.apagar(arquivo.id) { _ in }
@@ -224,8 +224,8 @@ func persistenciaExcluiSomenteODominioDaContaAtual() async throws {
 
 @Test("Espaço ausente em registro legado devolve sempre o mesmo id")
 func espacoAusenteUsaIdEstavel() {
-    // Registro legado sem a relação de espaço: o fallback não pode inventar um UUID novo a cada leitura, senão o mesmo arquivo
-    // troca de espaço toda vez que é relido do banco.
+    // Registro legado sem a relação de espaço: o fallback não pode inventar um UUID novo a cada leitura,
+    // senão o mesmo arquivo troca de espaço toda vez que é relido do banco.
     let legado = ArquivoPersistido()
     legado.espaco = nil
 
@@ -237,8 +237,8 @@ func espacoAusenteUsaIdEstavel() {
 
 @Test("Cura de palavras legadas arranca o token especial sem perder a fala")
 func curaDePalavrasLegadas() async throws {
-    // A primeira versão mesclava o `[_TT_…]` do fim do segmento à última palavra real (`"Alô?[_TT_200]"`) e criava palavras só de código
-    // (`[_BEG_]`). A cura tem que devolver a palavra real e descartar só o código — nunca a palavra inteira como o filtro `contains("[")` fazia.
+    // A cura tem que devolver a palavra real e descartar só o código — nunca a palavra inteira como o
+    // filtro `contains("[")` fazia.
     #expect(SwiftDataRepository.curarTextoDePalavraLegada("Alô?[_TT_200]") == "Alô?")
     #expect(SwiftDataRepository.curarTextoDePalavraLegada("[_BEG_]") == "")
     #expect(SwiftDataRepository.curarTextoDePalavraLegada("marcador[_TT_400]") == "marcador")
@@ -264,7 +264,8 @@ func persistenciaNotasRoundTrip() async throws {
     let arquivo = arquivoDeExemplo(
         titulo: "Entrevista",
         espaco: espaco,
-        // A persistência entrega cronologicamente, mesmo que a coleção venha de uma edição em ordem diferente.
+        // A persistência entrega cronologicamente, mesmo que a coleção venha de uma edição em ordem
+        // diferente.
         notas: [marcador, nota]
     )
 
@@ -453,8 +454,8 @@ func persistenciaNaoRessuscitaArquivoDaLixeira() async throws {
     try await repo.salvar(arquivo)
     try await repo.moverParaLixeira(arquivo.id)
 
-    // Simula uma atualização que foi criada antes da ação de lixeira, como a persistência final de um pipeline já iniciado. Ela
-    // não pode reativar o item por ter `apagadoEm == nil` em memória.
+    // Simula uma atualização que foi criada antes da ação de lixeira, como a persistência final de um
+    // pipeline já iniciado. Ela não pode reativar o item por ter `apagadoEm == nil` em memória.
     arquivo.titulo = "Entrevista atualizada"
     try await repo.salvar(arquivo)
 

@@ -113,7 +113,8 @@ func gramaticaBemFormada() {
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { !$0.isEmpty }
 
-    // O parser do llama.cpp termina a regra na quebra de linha: toda linha não vazia precisa ser uma regra completa.
+    // O parser do llama.cpp termina a regra na quebra de linha: toda linha não vazia precisa ser uma regra
+    // completa.
     for linha in linhas {
         #expect(linha.contains("::="), "linha sem ::= quebra o parser: \(linha)")
     }
@@ -191,8 +192,8 @@ struct TestesComModeloQwen {
 
 @Test("Strings da gramática não aceitam caracteres de controle crus (S-01)")
 func gramaticaRecusaControleCruEmString() {
-    // Quebra de linha crua dentro de string é JSON inválido: o `JSONDecoder` recusava a saída e o resumo caía no reprompt. A
-    // classe tem de excluir 0x00–0x1F, como a `json.gbnf` de referência do llama.cpp.
+    // Quebra de linha crua dentro de string é JSON inválido: o `JSONDecoder` recusava a saída e o resumo
+    // caía no reprompt. A classe tem de excluir 0x00–0x1F, como a `json.gbnf` de referência do llama.cpp.
     let classe = #"[^"\\\x7F\x00-\x1F]"#
     #expect(GramaticaDoResumo.gbnf.contains(classe))
     #expect(GramaticaDaTraducao.gbnf(quantidade: 2).contains(classe))

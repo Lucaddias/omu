@@ -1,19 +1,19 @@
 import Foundation
 
-/// A média recente da razão entre tempo de processamento e duração do áudio calibra a previsão para carga, temperatura, chip e modelo residente.
+/// A média recente da razão entre tempo de processamento e duração do áudio calibra a previsão para
+/// carga, temperatura, chip e modelo residente.
 enum RitmoDeProcessamento {
     private static let chave = "ritmoDeProcessamento.amostras"
 
-    /// Quantas execuções entram na média. Poucas demais e um pico de calor estraga a próxima estimativa; muitas demais e o app
-    /// demora a perceber que a máquina mudou de condição — como fechar o Xcode e liberar a GPU. Cinco equilibra os dois.
+    /// Quantas execuções entram na média. Cinco equilibra os dois.
     private static let amostrasConsideradas = 5
 
-    /// Palpite inicial, para a primeira conversa de todas. Medido nos Macs da equipe: uma hora de áudio leva de 10 a 15 minutos — razão entre 0,17 e 0,25. Fica na ponta pessimista da faixa, porque
-    /// barra que termina antes do previsto é boa surpresa e barra que estoura o prazo faz a pessoa achar que o app travou. Vale só para a primeira execução; da segunda em diante manda a medição.
+    /// Palpite inicial, para a primeira conversa de todas. Vale só para a primeira execução; da segunda em
+    /// diante manda a medição.
     private static let razaoInicial: Double = 0.25
 
-    /// Piso de tempo, para áudios curtos. Carregar os modelos locais custa dezenas de segundos independentemente do tamanho do
-    /// áudio. Sem o piso, um áudio de 20 segundos prometeria terminar em 20 e ficaria travado em 95% durante um minuto.
+    /// Piso de tempo, para áudios curtos. Sem o piso, um áudio de 20 segundos prometeria terminar em 20 e
+    /// ficaria travado em 95% durante um minuto.
     private static let pisoEmSegundos: TimeInterval = 45
 
     /// Tempo provável, em segundos, para processar um áudio desta duração.

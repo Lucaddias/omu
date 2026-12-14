@@ -4,8 +4,7 @@ import LlamaRuntime
 import PapagaioCore
 import WhisperRuntime
 
-// Medição de desempenho do Papagaio. Roda micro-benchmarks (funções puras do PapagaioCore) e macro-benchmarks (pipeline real com
-// Whisper/Qwen quando os pesos existem), grava baseline JSON e compara com tolerância. Não toca na biblioteca: tudo vive aqui.
+// Medição de desempenho do Papagaio. Não toca na biblioteca: tudo vive aqui.
 
 // MARK: - Resultado
 
@@ -36,7 +35,8 @@ struct RelatorioBench: Codable {
 // MARK: - Medição
 
 enum Medidor {
-    /// Executa `corpo` `iteracoes` vezes e devolve estatísticas. A primeira execução é descartada (warm-up).
+    /// Executa `corpo` `iteracoes` vezes e devolve estatísticas. A primeira execução é descartada
+    /// (warm-up).
     static func medir(
         nome: String,
         iteracoes: Int = 5,

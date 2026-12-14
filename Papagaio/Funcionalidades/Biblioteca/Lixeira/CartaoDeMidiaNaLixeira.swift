@@ -92,8 +92,8 @@ struct CartaoDeMidiaNaLixeira: View {
             }
 
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-                // Sem `.lineLimit` — mesmo ajuste de `CartaoDaLixeira`: nome e descrição vêm de dados reais (nome do arquivo, título da
-                // conversa), sem tamanho garantido. O cartão não tem `maxHeight`, só `minHeight`, então deixar o texto crescer não corta nada.
+                // Sem `.lineLimit` — mesmo ajuste de `CartaoDaLixeira`: nome e descrição vêm de dados
+                // reais (nome do arquivo, título da conversa), sem tamanho garantido.
                 Text(item.nome)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(PapagaioTema.textoSecundario.opacity(0.68))

@@ -73,8 +73,7 @@ struct CartaoNovaConversa: View {
                 )
             }
 
-            // Gravando, os dois botões somem. Começar outra gravação não é possível, e importar no meio de uma captura é pedir para
-            // a pessoa dividir a atenção — o cartão passa a ter uma função só, que é levar de volta para a tela de captura.
+            // Gravando, os dois botões somem.
             if gravando {
                 Label("Voltar para a gravação".localized, systemImage: "waveform")
                     .font(.callout.weight(.semibold))
@@ -82,8 +81,8 @@ struct CartaoNovaConversa: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             } else {
-                // Em coluna estreita os dois botões lado a lado eram espremidos até o rótulo hifenizar ("Impor-tar"). Empilhar
-                // é melhor que quebrar a palavra.
+                // Em coluna estreita os dois botões lado a lado eram espremidos até o rótulo hifenizar
+                // ("Impor-tar"). Empilhar é melhor que quebrar a palavra.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: PapagaioTema.Espaco.curto) {
                         botoes
@@ -109,8 +108,8 @@ struct CartaoNovaConversa: View {
         } isTargeted: { pairando in
             withAnimation(.snappy(duration: 0.16)) { recebendoArraste = pairando }
         }
-        // A mesma altura dos cartões de conversa, e não `maxHeight: .infinity`: como este cartão é o mais alto por conteúdo próprio, deixá-lo esticar fazia a primeira fileira ficar mais alta que as de baixo sempre que os
-        // cartões vizinhos encolhiam. `.center`, e não `.top`: o conteúdo (ícone, título, botões) é bem mais baixo que os 336pt do cartão, e ancorado no topo sobrava uma faixa vazia enorme embaixo — pedido para centralizar.
+        // `.center`, e não `.top`: o conteúdo (ícone, título, botões) é bem mais baixo que os 336pt do
+        // cartão, e ancorado no topo sobrava uma faixa vazia enorme embaixo — pedido para centralizar.
         .frame(
             maxWidth: .infinity,
             minHeight: CartaoDeConversa.alturaDoCartao,
@@ -124,16 +123,15 @@ struct CartaoNovaConversa: View {
             in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
         )
         .overlay {
-            // `.strokeBorder`, e não `.stroke`: `.stroke` centraliza a linha em cima do contorno e deixa metade da espessura vazar pra fora da forma — com 2-3pt de espessura (bem mais grossa que o 1pt do `cartaoPapagaio` dos outros cartões), esse vazamento bastava pra este cartão parecer mais
-            // largo que os de baixo, mesmo os dois ocupando exatamente a mesma coluna da grade. `.strokeBorder` desenha inteira por dentro da forma, então a borda tracejada fica no mesmo contorno que o `.background` logo acima — as bordas dos dois tipos de cartão terminam no mesmo pixel.
+            // strokeBorder desenha o traço dentro do contorno e mantém a borda alinhada aos demais cartões
+            // da grade.
             RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
                 .strokeBorder(
                     recebendoArraste ? PapagaioTema.destaque : PapagaioTema.borda,
                     style: StrokeStyle(lineWidth: recebendoArraste ? 3 : 2, dash: [7, 6])
                 )
         }
-        // Gravando, o cartão inteiro vira um botão de volta — e é `Button` de verdade, não `onTapGesture`: assim ele responde a
-        // Enter e à navegação por teclado, e o cursor vira mãozinha, avisando que dá para clicar em qualquer ponto.
+        // Use Button para que o cartão também responda à navegação por teclado e à tecla Enter.
         .accessibilityElement(children: .contain)
     }
 

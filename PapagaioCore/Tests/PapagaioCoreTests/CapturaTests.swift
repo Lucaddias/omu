@@ -158,8 +158,8 @@ func duracaoMinima() {
     #expect(SessaoGravacao.duracaoFinal(observada: 0.4, doArquivo: 0.4) < SessaoGravacao.duracaoMinima)
 }
 
-// C-01: quando o sistema encerra o `AVAudioRecorder` sozinho, `currentTime` volta a 0. Decidir o descarte por esse 0 apagava a
-// pasta inteira, mesmo com minutos de áudio já gravados.
+// C-01: quando o sistema encerra o `AVAudioRecorder` sozinho, `currentTime` volta a 0. Decidir o descarte por
+// esse 0 apagava a pasta inteira, mesmo com minutos de áudio já gravados.
 @Test("Gravação interrompida pelo sistema mantém a duração real em vez de virar zero")
 func duracaoDeGravacaoInterrompida() {
     // Gravador já parado (reporta 0), mas o arquivo tem 5 minutos.

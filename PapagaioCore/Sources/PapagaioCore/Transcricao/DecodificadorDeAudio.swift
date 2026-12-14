@@ -2,15 +2,15 @@ import Accelerate
 import AVFoundation
 import Foundation
 
-/// Solicite PCM Float32 mono a 16 kHz ao AVAssetReader. Ele reamostra, mistura canais e abre AAC/M4A que podem falhar no AVAudioFile.
-/// O Whisper espera essa taxa e não reamostra por conta própria.
+/// Solicite PCM Float32 mono a 16 kHz ao AVAssetReader. Ele reamostra, mistura canais e abre AAC/M4A que
+/// podem falhar no AVAudioFile. O Whisper espera essa taxa e não reamostra por conta própria.
 public enum DecodificadorDeAudio {
     /// Arquivos `.pcm` legados do Papagaio são Float32 mono 16 kHz crus. Ler é só reinterpretar os bytes.
     public static let extensaoCrua = "pcm"
 
-    /// Um trecho já normalizado para PCM Float32 mono a 16 kHz. A leitura em blocos é o caminho usado pela transcrição. Manter
-    /// uma reunião inteira em `[Float]` fazia uma hora de áudio ocupar centenas de MiB antes mesmo de o Whisper começar a
-    /// trabalhar.
+    /// Um trecho já normalizado para PCM Float32 mono a 16 kHz. A leitura em blocos é o caminho usado pela
+    /// transcrição. Manter uma reunião inteira em `[Float]` fazia uma hora de áudio ocupar centenas de
+    /// MiB antes mesmo de o Whisper começar a trabalhar.
     public struct Bloco: Sendable {
         public let inicio: TimeInterval
         public let amostras: [Float]
@@ -28,8 +28,8 @@ public enum DecodificadorDeAudio {
         return try await amostrasDecodificadas(de: url)
     }
 
-    /// Decodifica e entrega PCM canônico em blocos, sem acumular o arquivo inteiro. O callback é serial: quem consome um bloco
-    /// pode concluir VAD e Whisper antes de o próximo ocupar memória.
+    /// Decodifica e entrega PCM canônico em blocos, sem acumular o arquivo inteiro. O callback é serial:
+    /// quem consome um bloco pode concluir VAD e Whisper antes de o próximo ocupar memória.
     public static func processarEmBlocos(
         de url: URL,
         amostrasPorBloco: Int = Int(FormatoAudio.taxaCanonica * 60),
@@ -109,8 +109,8 @@ public enum DecodificadorDeAudio {
         return analisarCabecalhoWAVCanonico(arquivo) != nil
     }
 
-    /// Lê diretamente um WAV RIFF/WAVE PCM 16 kHz mono (Int16 ou Float32 IEEE), sem passar por `AVURLAsset`/`AVAssetReader`.
-    /// Qualquer arquivo fora desse formato ou com cabeçalho incoerente devolve `false` para cair no fallback.
+    /// Lê diretamente um WAV RIFF/WAVE PCM 16 kHz mono (Int16 ou Float32 IEEE), sem passar por
+    /// `AVURLAsset`/`AVAssetReader`.
     private static func tentarProcessarWAVCanonico(
         de url: URL,
         amostrasPorBloco: Int,
