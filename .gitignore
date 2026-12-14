@@ -28,3 +28,8 @@ PapagaioCore/Sources/PapagaioCore/ModelosDeDiarizacao/
 
 # Credenciais OAuth do Google Calendar (locais por dev, nunca versionar).
 Config/Secrets.xcconfig
+
+# Artefatos locais e arquivos temporários.
+/outputs/
+/output/
+/tmp/
