@@ -109,16 +109,6 @@ public enum ErroDaNuvemPrivada: Error, Equatable, CustomStringConvertible, Local
     case contextoExcedido(tokens: Int, limite: Int)
     case falha(String)
 
-    /// O pedido continua valendo: nada mudou no conteúdo, só falta rede,
-    /// cota ou o serviço voltar. A conversa fica transcrita e o resumo é
-    /// refeito sozinho mais tarde.
-    public var adiavel: Bool {
-        switch self {
-        case .semConexao, .cotaEsgotada, .servicoIndisponivel: true
-        case .indisponivel, .conteudoRecusado, .idiomaNaoSuportado, .contextoExcedido, .falha: false
-        }
-    }
-
     public var description: String {
         switch self {
         case let .indisponivel(motivo):

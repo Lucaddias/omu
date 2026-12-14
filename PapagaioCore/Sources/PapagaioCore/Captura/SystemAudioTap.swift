@@ -493,10 +493,6 @@ final class SystemTapCallbackState {
         pausado.withLock { $0 = false }
     }
 
-    func finalizarEscrita() {
-        writer.finalizar()
-    }
-
     func consume(buffer: AudioBuffer, frames: UInt32) {
         // Pausado: o buffer é descartado por inteiro — não escreve, não conta,
         // não alimenta o medidor de nível. É o que mantém o canal do sistema

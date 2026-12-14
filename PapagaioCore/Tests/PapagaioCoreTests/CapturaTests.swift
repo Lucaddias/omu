@@ -107,7 +107,7 @@ func tapPausadoDescartaBuffers() async throws {
         estado.consume(buffer: depois, frames: 10)
         free(depois.mData)
 
-        estado.finalizarEscrita()
+        writer.finalizar()
 
         let frames = try framesEscritos(em: url)
         #expect(frames == 20) // 10 + 10; os 50 da pausa não entraram

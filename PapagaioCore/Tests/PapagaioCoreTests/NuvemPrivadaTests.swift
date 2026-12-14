@@ -330,19 +330,6 @@ func usoRealCalibraAProximaExecucao() async throws {
 
 // MARK: - Erros
 
-@Test("Rede, cota e serviço adiam o resumo; o resto não se resolve esperando")
-func errosAdiaveis() {
-    #expect(ErroDaNuvemPrivada.semConexao.adiavel)
-    #expect(ErroDaNuvemPrivada.cotaEsgotada(reiniciaEm: nil).adiavel)
-    #expect(ErroDaNuvemPrivada.servicoIndisponivel.adiavel)
-
-    #expect(!ErroDaNuvemPrivada.conteudoRecusado.adiavel)
-    #expect(!ErroDaNuvemPrivada.idiomaNaoSuportado.adiavel)
-    #expect(!ErroDaNuvemPrivada.contextoExcedido(tokens: 1, limite: 1).adiavel)
-    #expect(!ErroDaNuvemPrivada.indisponivel(.sistemaAntigo).adiavel)
-    #expect(!ErroDaNuvemPrivada.falha("x").adiavel)
-}
-
 @Test("Erros da nuvem chegam à tela com mensagem própria")
 func errosDaNuvemTemMensagem() {
     let erros: [ErroDaNuvemPrivada] = [

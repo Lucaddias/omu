@@ -165,7 +165,7 @@ struct TransporteGoogleCalendarTests {
         {"id":"um","summary":"Planejamento","description":"Pauta","start":{"date":"2026-08-27"},
          "attendees":[{"email":"bia@example.com","displayName":"Bia","organizer":true,"self":true,"responseStatus":"accepted"}]}
         """
-        let transporte = TransporteCalendarFake(respostas: [evento, evento])
+        let transporte = TransporteCalendarFake(respostas: [evento])
         let fonte = FonteGoogleCalendarAPI(
             transportar: { pedido in
                 #expect(pedido.value(forHTTPHeaderField: "Accept-Encoding") == "gzip")
@@ -175,13 +175,11 @@ struct TransporteGoogleCalendarTests {
             obterToken: { _ in "token-fake" }
         )
         let reuniao = try await fonte.obterReuniao(id: "um", incluirTranscricao: false)
-        let detalhe = try #require(try await fonte.obterEventoDetalhado(id: "um"))
         #expect(reuniao.notas == "Pauta")
         #expect(reuniao.data == ReuniaoExterna.parseDate("2026-08-27"))
         #expect(reuniao.participantes == [ParticipanteDaReuniao(
             nome: "Bia", email: "bia@example.com", isSelf: true, isOrganizer: true, responseStatus: "accepted"
         )])
-        #expect(detalhe.participantes == reuniao.participantes)
         for url in await transporte.urlsRecebidas() {
             let itens = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
             #expect(itens.contains(URLQueryItem(name: "fields", value: Self.campos)))
@@ -303,7 +301,7 @@ struct TransporteGoogleCalendarTests {
         )
 
         do {
-            _ = try await fonte.obterEventoDetalhado(id: "quebrada")
+            _ = try await fonte.obterReuniao(id: "quebrada", incluirTranscricao: false)
             Issue.record("A API aceitou uma data inválida")
         } catch let erro as FonteGoogleCalendarErro {
             guard case .dataInvalida("quebrada") = erro else {

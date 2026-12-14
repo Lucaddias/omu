@@ -90,11 +90,6 @@ public struct ReuniaoExterna: Sendable, Identifiable, Equatable {
         participantes.map(\.displayNome).filter { !$0.isEmpty }
     }
 
-    public var temTranscricao: Bool {
-        guard let transcricao, !transcricao.isEmpty else { return false }
-        return true
-    }
-
     // MARK: - Parsing helpers for Google Calendar integration
 
     /// Parse ISO8601 date-time string with optional fractional seconds

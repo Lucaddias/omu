@@ -200,7 +200,7 @@ struct MapeadorGranolaTests {
         #expect(reunioes[0].participantes.map(\.displayNome) == ["Ana", "Bia"])
         #expect(reunioes[0].participantes[0].email == "ana@granola.ai")
         #expect(reunioes[1].participantes.map(\.displayNome) == ["Carlos"])
-        #expect(!reunioes[0].temTranscricao)
+        #expect(reunioes[0].transcricao == nil)
     }
 
     @Test("detalhe preenche notas e resumo de entre as chaves candidatas")
