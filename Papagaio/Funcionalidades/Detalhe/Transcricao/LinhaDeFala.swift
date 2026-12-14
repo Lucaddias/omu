@@ -48,59 +48,27 @@ struct LinhaDeFala: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
-            Text(fala.inicio.comoRelogio)
-                .font(.system(.caption, design: .monospaced).weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(ativo ? PapagaioTema.destaqueEscuro : PapagaioTema.textoSecundario)
-                .frame(width: 52, alignment: .trailing)
+        LinhaDeTranscricaoEditavel(
+            horario: fala.inicio.comoRelogio,
+            inicioFalado: fala.inicio.faladoPorExtenso,
+            ativo: ativo,
+            fundo: corDeFundoFala,
+            rotuloDaEdicao: "Corrigir o texto desta fala".localized,
+            aoTocar: aoTocarFala,
+            aoEditar: aoEditar
+        ) {
+            cabecalhoDaFala
 
-            HStack(alignment: .center, spacing: PapagaioTema.Espaco.medio) {
-                VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                    cabecalhoDaFala
-
-                    if estaEditando {
-                        EditorInlineDaTranscricao(
-                            texto: $textoEditado,
-                            aoSalvar: aoSalvarEdicao,
-                            aoCancelar: aoCancelarEdicao
-                        )
-                    } else {
-                        corpoDaFala
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                botaoEditar
+            if estaEditando {
+                EditorInlineDaTranscricao(
+                    texto: $textoEditado,
+                    aoSalvar: aoSalvarEdicao,
+                    aoCancelar: aoCancelarEdicao
+                )
+            } else {
+                corpoDaFala
             }
         }
-        .padding(.vertical, PapagaioTema.Espaco.medio)
-        .padding(.horizontal, PapagaioTema.Espaco.largo)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            corDeFundoFala,
-            in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-        )
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(ativo ? PapagaioTema.destaque : .clear)
-                .frame(width: 4)
-                .padding(.vertical, PapagaioTema.Espaco.curto)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                .stroke(ativo ? PapagaioTema.borda : PapagaioTema.borda.opacity(0.58), lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            aoTocarFala()
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction {
-            aoTocarFala()
-        }
-        .accessibilityHint("Inicia a reprodução a partir de %@.".localized(fala.inicio.faladoPorExtenso))
-        .accessibilityAddTraits(ativo ? [.isSelected] : [])
     }
 
     /// O canal identifica a origem da fala; a voz acústica entra como complemento. Os dois rótulos nunca
@@ -156,24 +124,6 @@ struct LinhaDeFala: View {
         let canal = rotuloDoCanal(fala.speaker)
         guard let acustico = fala.falanteAcustico ?? falantePreservado else { return canal }
         return "\(canal), \(RotuloDeVoz.exibicao(acustico, nomes: nomesDeVoz))"
-    }
-
-    private var botaoEditar: some View {
-        Button(action: {
-            aoEditar()
-        }) {
-            Image(systemName: "pencil")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(PapagaioTema.destaqueEscuro)
-                .frame(width: 26, height: 26)
-                .background(PapagaioTema.destaqueSuave, in: Circle())
-                .overlay {
-                    Circle().stroke(PapagaioTema.destaque.opacity(0.4), lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-        .help("Corrigir o texto desta fala".localized)
-        .accessibilityLabel("Corrigir o texto desta fala".localized)
     }
 
     @ViewBuilder
