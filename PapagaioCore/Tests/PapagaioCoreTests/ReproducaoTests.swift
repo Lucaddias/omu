@@ -85,7 +85,12 @@ private func gerarM4A(segundos: Double, em pasta: URL) throws -> URL {
     // O `AVAudioFile` de escrita só finaliza o arquivo no `deinit` — ler com ele
     // vivo devolve arquivo truncado, sem erro (mesma armadilha do Passo 4).
     do {
-        let arquivo = try AVAudioFile(forWriting: destino, settings: FormatoAudio.arquivamento)
+        let arquivo = try AVAudioFile(forWriting: destino, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: FormatoAudio.taxaCanonica,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 48_000,
+        ])
         let porBloco = AVAudioFrameCount(taxa)  // 1 s por bloco
         var escritos = 0.0
         while escritos < segundos {

@@ -90,70 +90,6 @@ private func aguardar(
     return condicao()
 }
 
-@Test("Migração de remoção de equipes apaga o estado legado uma única vez")
-func migracaoDeRemocaoDeEquipesLimpaSomenteEstadoLegado() throws {
-    let suite = "MigracaoDeRemocaoDeEquipesTests.\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defer { defaults.removePersistentDomain(forName: suite) }
-
-    defaults.set(Data([1]), forKey: "membrosDaEquipe.primeira")
-    defaults.set(Data([2]), forKey: "membrosDaEquipe.segunda")
-    defaults.set(Data([3]), forKey: "equipesDoUsuario")
-    defaults.set("primeira", forKey: "equipeAtiva")
-    defaults.set("equipe", forKey: "contextoDaConta")
-    defaults.set(true, forKey: "limpezaDeDadosFabricados.v1")
-    defaults.set("permanece", forKey: "preferenciaSemRelacao")
-
-    MigracaoDeRemocaoDeEquipes.executarUmaVez(defaults)
-
-    #expect(defaults.object(forKey: "membrosDaEquipe.primeira") == nil)
-    #expect(defaults.object(forKey: "membrosDaEquipe.segunda") == nil)
-    #expect(defaults.object(forKey: "equipesDoUsuario") == nil)
-    #expect(defaults.object(forKey: "equipeAtiva") == nil)
-    #expect(defaults.object(forKey: "contextoDaConta") == nil)
-    #expect(defaults.object(forKey: "limpezaDeDadosFabricados.v1") == nil)
-    #expect(defaults.string(forKey: "preferenciaSemRelacao") == "permanece")
-
-    // Depois de concluída, a migração não deve apagar preferências que uma
-    // versão futura venha a gravar com o antigo prefixo por coincidência.
-    defaults.set(Data([4]), forKey: "membrosDaEquipe.posterior")
-    MigracaoDeRemocaoDeEquipes.executarUmaVez(defaults)
-    #expect(defaults.data(forKey: "membrosDaEquipe.posterior") == Data([4]))
-}
-
-@Test("Migração de equipes reúne ativos e lixeira no espaço pessoal")
-func migracaoDeEquipesPreservaBibliotecaCompleta() async throws {
-    let repositorio = SwiftDataRepository(
-        modelContainer: try SwiftDataRepository.containerLocal(
-            nome: UUID().uuidString, emMemoria: true
-        )
-    )
-    let pessoal = EspacoID()
-    let equipe = EspacoID()
-    let outroEspacoLegado = EspacoID()
-    let ativoDaEquipe = Arquivo(
-        titulo: "Reunião da equipe",
-        pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()),
-        espaco: equipe
-    )
-    let naLixeira = Arquivo(
-        titulo: "Conversa arquivada",
-        pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()),
-        espaco: outroEspacoLegado
-    )
-
-    try await repositorio.salvar(ativoDaEquipe)
-    try await repositorio.salvar(naLixeira)
-    try await repositorio.moverParaLixeira(naLixeira.id)
-
-    try await repositorio.migrarTodosOsEspacos(para: pessoal)
-
-    #expect(try await repositorio.listar(espaco: pessoal).map(\.id) == [ativoDaEquipe.id])
-    #expect(try await repositorio.listarNaLixeira(espaco: pessoal).map(\.id) == [naLixeira.id])
-    #expect(try await repositorio.listar(espaco: equipe).isEmpty)
-    #expect(try await repositorio.listarNaLixeira(espaco: outroEspacoLegado).isEmpty)
-}
-
 // MARK: - Fila serial
 
 @MainActor
@@ -713,48 +649,6 @@ func exclusaoDeArquivoLimpaSomenteSeuEstado() throws {
     #expect(try JSONDecoder().decode([TarefaNaLixeira].self, from: #require(defaults.data(forKey: "tarefasNaLixeira"))).map(\.arquivoID) == [outro])
     #expect(try JSONDecoder().decode([MidiaNaLixeira].self, from: #require(defaults.data(forKey: "midiaNaLixeira"))).map(\.arquivoID) == [outro])
     #expect(try JSONDecoder().decode([PastaNaLixeira].self, from: #require(defaults.data(forKey: "pastasNaLixeira"))).first?.conversas == [outro.rawValue])
-}
-
-@Test("Apagar anexo não aceita pasta irmã com o mesmo prefixo")
-func apagarAnexoRecusaPastaIrma() throws {
-    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    let conversa = raiz.appendingPathComponent("Conversa", isDirectory: true)
-    let irma = raiz.appendingPathComponent("Conversa-antiga", isDirectory: true)
-    try FileManager.default.createDirectory(at: conversa, withIntermediateDirectories: true)
-    try FileManager.default.createDirectory(at: irma, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: raiz) }
-
-    let externo = irma.appendingPathComponent("nao-apagar.txt")
-    try Data("preservar".utf8).write(to: externo)
-    let anexo = AnexoDeMidiaDaConversa(
-        id: UUID(), nome: externo.lastPathComponent, tamanho: 9,
-        data: Date(), url: externo
-    )
-
-    #expect(throws: MidiasDaConversa.Erro.arquivoForaDaConversa) {
-        try MidiasDaConversa.apagarArquivoSalvo(anexo, pastaDaConversa: conversa)
-    }
-    #expect(FileManager.default.fileExists(atPath: externo.path))
-}
-
-@Test("Apagar anexo remove arquivo realmente contido na conversa")
-func apagarAnexoInterno() throws {
-    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    let conversa = raiz.appendingPathComponent("Conversa", isDirectory: true)
-    let midia = conversa.appendingPathComponent("Mídia", isDirectory: true)
-    try FileManager.default.createDirectory(at: midia, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: raiz) }
-
-    let interno = midia.appendingPathComponent("apagar.txt")
-    try Data("apagar".utf8).write(to: interno)
-    let anexo = AnexoDeMidiaDaConversa(
-        id: UUID(), nome: interno.lastPathComponent, tamanho: 6,
-        data: Date(), url: interno
-    )
-
-    try MidiasDaConversa.apagarArquivoSalvo(anexo, pastaDaConversa: conversa)
-
-    #expect(!FileManager.default.fileExists(atPath: interno.path))
 }
 
 @Test("Exportar conversas com o mesmo título cria pastas distintas e completas")

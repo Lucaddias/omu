@@ -56,19 +56,6 @@ final class CanceladorDeEcoTests: XCTestCase {
                              "A voz não deveria ser destruída quando não há eco")
     }
 
-    func testResetarLimpaEstado() {
-        let cancelador = CanceladorDeEco(tamanhoBloco: 256, comprimentoFiltro: 512)
-        let mic = [Float](repeating: 0.1, count: 256)
-        let sis = [Float](repeating: 0.05, count: 256)
-
-        _ = cancelador.processar(blocoMicrofone: mic, blocoSistema: sis)
-        cancelador.resetar()
-
-        // Após reset, comportamento deve ser como novo.
-        let resultado = cancelador.processar(blocoMicrofone: mic, blocoSistema: sis)
-        XCTAssertEqual(resultado.count, 256)
-    }
-
     func test_blocosSequenciaisNaoCrasham() {
         let cancelador = CanceladorDeEco(tamanhoBloco: 128, comprimentoFiltro: 256)
         let mic = [Float](repeating: 0.05, count: 128)

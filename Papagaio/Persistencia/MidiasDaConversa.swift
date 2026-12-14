@@ -130,23 +130,6 @@ enum MidiasDaConversa {
         }
     }
 
-    static func apagarArquivoSalvo(_ anexo: AnexoDeMidiaDaConversa, pastaDaConversa: URL) throws {
-        // Comparar prefixos de texto aceitaria `/Conversa-antiga` como filha
-        // de `/Conversa`. Componentes canônicos também impedem que um symlink
-        // dentro da pasta aponte para um arquivo externo.
-        let destino = anexo.url.standardizedFileURL.resolvingSymlinksInPath()
-        let pasta = pastaDaConversa.standardizedFileURL.resolvingSymlinksInPath()
-        let componentesDaPasta = pasta.pathComponents
-        let componentesDoDestino = destino.pathComponents
-        guard componentesDoDestino.count > componentesDaPasta.count,
-              Array(componentesDoDestino.prefix(componentesDaPasta.count)) == componentesDaPasta
-        else { throw Erro.arquivoForaDaConversa }
-
-        if FileManager.default.fileExists(atPath: anexo.url.path) {
-            try FileManager.default.removeItem(at: anexo.url)
-        }
-    }
-
     static func salvar(_ anexos: [AnexoDeMidiaDaConversa], para arquivoID: ArquivoID, em defaults: UserDefaults = .standard) throws {
         let registros = try anexos.map { anexo in
             let bookmark = try anexo.url.bookmarkData(

@@ -140,11 +140,4 @@ public final class CanceladorDeEco {
         return saida
     }
 
-    /// Redefine o estado interno do cancelador.
-    public func resetar() {
-        filtros = [Float](repeating: 0, count: comprimentoFiltro)
-        refBuffer = [Float](repeating: 0, count: comprimentoFiltro * 2)
-        posicao = 0
-        normaQuadrada = 0
-    }
 }

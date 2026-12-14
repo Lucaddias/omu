@@ -176,39 +176,6 @@ func semRepeticaoNaoMuda() {
     #expect(FiltroDeRepeticao.remover(entrada).map(\.texto) == entrada.map(\.texto))
 }
 
-// MARK: - Formatação da visão geral
-
-@Test("Visão geral é repartida em blocos de duas frases")
-func visaoGeralEmBlocos() {
-    let texto = "Primeira. Segunda. Terceira. Quarta. Quinta."
-    let saida = FormatacaoDoResumo.visaoGeralEmBlocosDeDuasFrases(texto)
-
-    #expect(saida == "Primeira. Segunda.\n\nTerceira. Quarta.\n\nQuinta.")
-}
-
-@Test("Número decimal não é confundido com fim de frase")
-func decimalNaoQuebraFrase() {
-    // Dividir manualmente em "." partiria "R$4.850" no meio — é por isso que a
-    // formatação usa `enumerateSubstrings(.bySentences)`.
-    let saida = FormatacaoDoResumo.visaoGeralEmBlocosDeDuasFrases(
-        "O custo foi de R$4.850 no total."
-    )
-    #expect(saida == "O custo foi de R$4.850 no total.")
-}
-
-@Test("Texto de uma frase só atravessa sem quebra")
-func fraseUnica() {
-    #expect(
-        FormatacaoDoResumo.visaoGeralEmBlocosDeDuasFrases("Reunião curta.")
-            == "Reunião curta."
-    )
-}
-
-@Test("Texto vazio não vira quebra de linha solta")
-func visaoGeralVazia() {
-    #expect(FormatacaoDoResumo.visaoGeralEmBlocosDeDuasFrases("   ").isEmpty)
-}
-
 @Test("Limpar uma repetição não apaga confiança nem noSpeechProb (T-05)")
 func filtroPreservaMetadadosDoTrecho() throws {
     let original = Trecho(

@@ -560,23 +560,6 @@ public actor SwiftDataRepository: ArquivoRepository {
         return arquivos.count
     }
 
-    public func migrarTodosOsEspacos(para destino: EspacoID) throws {
-        let idDoDestino = destino.rawValue
-        let espacoDestino = try espacoPersistido(destino)
-        let arquivos = try modelContext.fetch(FetchDescriptor<ArquivoPersistido>())
-
-        for arquivo in arquivos where arquivo.espaco?.id != idDoDestino {
-            arquivo.espaco = espacoDestino
-        }
-
-        let espacos = try modelContext.fetch(FetchDescriptor<EspacoPersistido>())
-        for espaco in espacos where espaco.id != idDoDestino {
-            modelContext.delete(espaco)
-        }
-
-        try salvarContexto()
-    }
-
     // MARK: - Apoio
 
     /// Todo caminho que muta o SwiftData passa por aqui. Sem rollback, uma

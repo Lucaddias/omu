@@ -175,21 +175,6 @@ struct FonteGoogleCalendarAPI: FonteDeReunioesExternas {
         return eventos
     }
 
-    // Internal method for detailed event fetch
-    func obterEventoDetalhado(id: String) async throws -> EventoCalendarSimples? {
-        let (dados, resposta) = try await enviar(urlDeEvento(id: id))
-        guard let http = resposta as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            if (resposta as? HTTPURLResponse)?.statusCode == 404 {
-                return nil
-            }
-            throw FonteGoogleCalendarErro.respostaInesperada
-        }
-        guard let json = try JSONSerialization.jsonObject(with: dados) as? [String: Any] else {
-            return nil
-        }
-        return try decodificarEvento(json, exigirParticipantes: false)
-    }
-
     private func decodificarEvento(
         _ evento: [String: Any],
         exigirParticipantes: Bool = true
