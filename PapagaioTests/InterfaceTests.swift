@@ -138,9 +138,6 @@ func identidadeDaFalaPreservaCanal() {
 
 @Test("Os tokens de cor mudam entre claro e escuro")
 func temaTemDuasAparencias() {
-    // Antes eram cores fixas claras e a `ContentView` forçava
-    // `.preferredColorScheme(.light)`: quem usa o Mac no escuro recebia uma
-    // janela branca no meio do sistema.
     let claro = NSAppearance(named: .aqua)
     let escuro = NSAppearance(named: .darkAqua)
 

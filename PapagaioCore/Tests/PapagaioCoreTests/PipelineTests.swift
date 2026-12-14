@@ -979,7 +979,6 @@ func pipelineUsaTituloDoResumoQuandoOTituloEhAutomatico() async throws {
     #expect(salvo.resumo?.titulo == resumoDeMentira.titulo)
 }
 
-// P-08
 @Test("Reprocessar com falha no resumo não deixa o resumo antigo com a transcrição nova")
 func pipelineReprocessadoNaoMantemResumoVelho() async throws {
     let (armazenamento, base) = try montarGravacao(
@@ -1013,7 +1012,6 @@ func pipelineReprocessadoNaoMantemResumoVelho() async throws {
     #expect(salvo.engineResumo == nil)
 }
 
-// P-01
 @Test("Falha na tradução mantém a transcrição original e o resumo ainda é gerado")
 func pipelineIsolaFalhaDeTraducao() async throws {
     let (armazenamento, arquivo) = try montarGravacao(
@@ -1082,7 +1080,6 @@ func pipelineIsolaFalhaDoCancelamentoDeEco() async throws {
     #expect(nomes == [Armazenamento.Nome.microfone, Armazenamento.Nome.sistema])
 }
 
-// V-05
 @Test("Gerar novo resumo usa a transcrição existente e não passa pelo Whisper")
 func pipelineResumeTranscricaoExistente() async throws {
     let (armazenamento, base) = try montarGravacao(

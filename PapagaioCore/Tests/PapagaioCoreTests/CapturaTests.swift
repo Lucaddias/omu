@@ -4,15 +4,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes do Passo 2, atualizados para o backend do Eko. Cobrem o que dá para
-// verificar sem microfone, sem permissão de TCC e sem uma reunião real: o
-// medidor de nível, os caminhos sob sandbox, os formatos de gravação e a
-// importação de arquivo.
-//
-// O que NÃO dá para testar aqui está listado no relatório do passo: gravação
-// de chamada real, subida do `SystemAudioTap`, inteligibilidade das duas
-// vozes e ausência de alocação nos blocos de tap (isso é Instruments, não
-// teste unitário).
+// Estes testes dispensam microfone e permissão de TCC. O SystemAudioTap
+// exige uma chamada real, e as alocações no callback são verificadas no Instruments.
 
 // MARK: - Nível
 

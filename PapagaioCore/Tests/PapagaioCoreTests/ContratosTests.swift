@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Passo 1: os testes verificam que os contratos fecham e que as implementações
-// vazias falham do jeito declarado. Não testam comportamento de feature —
-// não existe feature ainda.
-
 @Test("Trecho calcula duração e aceita speaker nulo")
 func trechoDuracao() {
     let t = Trecho(start: 12.5, end: 52.5, texto: "olá", speaker: nil)
@@ -21,8 +17,7 @@ func speakerConstantes() {
 
 @Test("WhisperEngine cumpre TranscriptionEngine com o identificador do modelo")
 func whisperEngineContrato() {
-    // A implementação real chegou no Passo 4 — o que se verifica aqui é só o
-    // contrato. O comportamento está em TranscricaoTests.
+    // O comportamento do motor é coberto em TranscricaoTests.
     let engine: any TranscriptionEngine = WhisperEngine(
         modelo: URL(fileURLWithPath: "/nao/existe/modelo.bin")
     )
@@ -31,7 +26,7 @@ func whisperEngineContrato() {
 
 @Test("QwenEngine cumpre SummarizationEngine com o identificador do modelo")
 func qwenEngineContrato() {
-    // A implementação real chegou no Passo 7. Comportamento em SumarizacaoTests.
+    // O comportamento do motor é coberto em SumarizacaoTests.
     let engine: any SummarizationEngine = QwenEngine(
         modelo: URL(fileURLWithPath: "/nao/existe/modelo.gguf")
     )

@@ -32,7 +32,7 @@ private func arquivoDeExemplo(
     )
 }
 
-// MARK: - Passo 8
+// MARK: - Persistência
 
 @Test("Salvar e listar preserva trechos, resumo e metadados das engines")
 func persistenciaRoundTrip() async throws {
@@ -470,7 +470,7 @@ func persistenciaNaoRessuscitaArquivoDaLixeira() async throws {
     #expect(naLixeira.apagadoEm != nil)
 }
 
-// MARK: - Passo 9 — busca
+// MARK: - Busca
 
 @Test("Título tem prioridade sobre corpo, sem duplicar")
 func buscaPrioridadeDeTitulo() async throws {

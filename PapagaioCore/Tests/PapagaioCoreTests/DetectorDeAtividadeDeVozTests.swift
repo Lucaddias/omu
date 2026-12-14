@@ -19,7 +19,7 @@ private actor GuardaDeSobreposicao {
     }
 }
 
-/// VAD por Silero (M.1): distingue fala real de sinais que só têm energia.
+/// VAD por Silero: distingue fala real de sinais que só têm energia.
 /// Fala real tem que passar; DC, tom, ruído branco e rosa têm que ser
 /// rejeitados mesmo com energia acima do limiar — é exatamente a garantia
 /// que a heurística de energia não dava.

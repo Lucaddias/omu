@@ -3,12 +3,7 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes do Passo 10 — player e navegação por trecho.
-//
-// O que dá para verificar aqui: o salto pousa no ponto certo (inclusive no
-// último trecho), o observador periódico publica o tempo, o destaque segue o
-// tempo e `encerrar()` não deixa observador vivo. O que **não** dá: o clique do
-// mouse e a impressão de "acompanhar sem travar" — isso é olho no app.
+// O clique e a fluidez do acompanhamento precisam ser verificados no app.
 
 // MARK: - Navegação (sem áudio)
 
@@ -40,7 +35,7 @@ func navegacaoAcompanha() {
 
 @Test("Silêncio entre trechos mantém o destaque no que acabou de tocar")
 func navegacaoNoSilencio() {
-    // 10 s → 12 s é buraco. Sumir com o destaque aqui pareceria defeito (D-10.2).
+    // 10 s → 12 s é buraco. Sumir com o destaque aqui pareceria defeito.
     #expect(NavegacaoPorTrecho.indiceAtivo(em: 11, trechos: trechosDeExemplo) == 1)
     // Depois do fim do último, o destaque fica no último.
     #expect(NavegacaoPorTrecho.indiceAtivo(em: 99, trechos: trechosDeExemplo) == 2)
@@ -83,7 +78,7 @@ private func gerarM4A(segundos: Double, em pasta: URL) throws -> URL {
     let taxa = FormatoAudio.taxaCanonica
 
     // O `AVAudioFile` de escrita só finaliza o arquivo no `deinit` — ler com ele
-    // vivo devolve arquivo truncado, sem erro (mesma armadilha do Passo 4).
+    // vivo devolve arquivo truncado, sem erro.
     do {
         let arquivo = try AVAudioFile(forWriting: destino, settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC,

@@ -95,8 +95,6 @@ func verboEhNaoEhVicio() {
 
 @Test("Vícios compostos saem como par, não palavra por palavra")
 func viciosCompostosSaem() {
-    // Antes eram entradas de duas palavras numa lista de token único — nunca
-    // casavam e não saíam nunca.
     #expect(
         ValidacaoDeCitacoes.removerVicios(de: "então assim a gente fecha o prazo amanhã")
             == "a gente fecha o prazo amanhã"

@@ -973,7 +973,6 @@ func gravacaoOrfaEhRecuperada() async throws {
     #expect(abs(recuperada.duracao - 3) < 0.01)
     #expect(biblioteca.arquivos.contains { $0.id == recuperada.id })
     #expect(biblioteca.arquivos.count == 2)
-    // O cabeçalho foi consertado: o áudio agora abre com a duração real.
     let microfone = armazenamento.resolver(relativo: orfa)
         .appendingPathComponent(Armazenamento.Nome.microfone)
     #expect(SessaoGravacao.duracaoDoMicrofone(em: microfone).map { abs($0 - 3) < 0.01 } == true)
