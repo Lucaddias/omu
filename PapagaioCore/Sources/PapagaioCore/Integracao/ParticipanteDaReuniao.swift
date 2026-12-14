@@ -48,11 +48,6 @@ public struct ParticipanteDaReuniao: Sendable, Hashable, Equatable, Codable {
     public var emailNormalizado: String? {
         email?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
     }
-
-    /// Nome normalizado para cache.
-    public var nomeNormalizado: String? {
-        nome?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-    }
 }
 
 private extension String {

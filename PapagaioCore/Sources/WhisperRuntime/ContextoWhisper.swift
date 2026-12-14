@@ -107,10 +107,6 @@ public actor ContextoWhisper {
     private let registrarEventoPerf: RegistradorDeEventoPerf?
 #endif
 
-    /// Amostras esperadas: PCM Float32 **mono 16 kHz** — o formato canônico do
-    /// `FormatoAudio`. O Whisper não reamostra por conta própria.
-    public static let taxaEsperada: Double = 16_000
-
 #if OMU_PERF
     public init(modelo: URL, registrarEventoPerf: RegistradorDeEventoPerf? = nil) {
         self.caminhoDoModelo = modelo
@@ -420,7 +416,4 @@ public actor ContextoWhisper {
         }
         return !texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
-
-    /// Capacidades do build, para diagnóstico.
-    public nonisolated var systemInfo: String { WhisperRuntime.systemInfo }
 }

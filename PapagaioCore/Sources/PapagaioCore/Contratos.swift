@@ -1,23 +1,5 @@
 import Foundation
 
-// MARK: - Erro comum
-
-/// Lançado pelas implementações vazias do Passo 1. Cada uma some quando o passo
-/// correspondente entrega a implementação real.
-public struct NotImplemented: Error, CustomStringConvertible {
-    public let quem: String
-    public let passo: Int
-
-    public init(_ quem: String, passo: Int) {
-        self.quem = quem
-        self.passo = passo
-    }
-
-    public var description: String {
-        "\(quem) ainda não foi implementado — chega no Passo \(passo)."
-    }
-}
-
 // MARK: - Transcrição
 
 /// Contrato de transcrição. Uma engine só no projeto inteiro: Whisper large-v3-turbo-q5_0

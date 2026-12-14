@@ -280,12 +280,6 @@ public actor MotoresLocais {
         await fila.sair()
     }
 
-    public func descarregarResumo() async {
-        await fila.entrar()
-        await descarregarResumoSemFila()
-        await fila.sair()
-    }
-
     public func descarregarTudo() async {
         await fila.entrar()
         await descarregarTranscricaoSemFila()

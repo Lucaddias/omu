@@ -91,8 +91,6 @@ public actor ContextoLlama {
     }
 #endif
 
-    public var carregado: Bool { caixa.contexto != nil }
-
     public func carregar() throws {
         guard caixa.contexto == nil else { return }
 #if OMU_PERF
