@@ -62,23 +62,6 @@ struct CartaoDaTarefaNaLixeira: View {
     let aoRestaurar: () -> Void
     let aoApagarDefinitivamente: () -> Void
 
-    private var prazoDeExclusao: String {
-        guard let limite = PrazoDaLixeira.limite(de: item.apagadoEm) else {
-            return "Exclui em 30 dias".localized
-        }
-        let dias = Calendar.current.dateComponents([.day], from: Date(), to: limite).day ?? 0
-        if dias <= 0 { return "Exclui hoje".localized }
-        if dias == 1 { return "Exclui em 1 dia".localized }
-        return String(format: "Exclui em %d dias".localized, dias)
-    }
-
-    private var dataCurta: String {
-        return (item.tarefa.prazo ?? item.apagadoEm)
-            .formatted(.dateTime.locale(LocalizacaoDoApp.localeAtual).day().month(.abbreviated))
-            .uppercased()
-            .replacingOccurrences(of: ".", with: "")
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.largo) {
             HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
@@ -133,12 +116,12 @@ struct CartaoDaTarefaNaLixeira: View {
             SeparadorPapagaio()
 
             HStack(spacing: PapagaioTema.Espaco.largo) {
-                Label(dataCurta, systemImage: "calendar")
+                Label(dataCurtaDaLixeira(item.tarefa.prazo ?? item.apagadoEm), systemImage: "calendar")
                 Label(item.tarefa.responsavel?.isEmpty == false ? item.tarefa.responsavel! : "SEM RESPONSÁVEL".localized, systemImage: "person")
 
                 Spacer(minLength: 8)
 
-                Text(prazoDeExclusao)
+                Text(PrazoDaLixeira.rotuloDaExclusao(de: item.apagadoEm))
                     .font(.callout.weight(.bold))
                     .foregroundStyle(PapagaioTema.perigo)
                     .lineLimit(1)

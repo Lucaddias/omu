@@ -33,17 +33,6 @@ struct CartaoDaLixeira: View {
         return ("ARQUIVO".localized, "doc")
     }
 
-    private var prazoDeExclusao: String {
-        guard let apagadoEm = arquivo.apagadoEm,
-              let limite = PrazoDaLixeira.limite(de: apagadoEm)
-        else { return "Exclui em 30 dias".localized }
-
-        let dias = Calendar.current.dateComponents([.day], from: Date(), to: limite).day ?? 0
-        if dias <= 0 { return "Exclui hoje".localized }
-        if dias == 1 { return "Exclui em 1 dia".localized }
-        return String(format: "Exclui em %d dias".localized, dias)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.largo) {
             HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
@@ -114,7 +103,7 @@ struct CartaoDaLixeira: View {
 
                     Spacer(minLength: 8)
 
-                    Text(prazoDeExclusao)
+                    Text(PrazoDaLixeira.rotuloDaExclusao(de: arquivo.apagadoEm))
                         .font(.callout.weight(.bold))
                         .foregroundStyle(PapagaioTema.perigo)
                         .lineLimit(1)

@@ -7,16 +7,6 @@ struct CartaoDeMidiaNaLixeira: View {
     let aoApagarDefinitivamente: () -> Void
     let aoRevelarNoFinder: () -> Void
 
-    private var prazoDeExclusao: String {
-        guard let limite = PrazoDaLixeira.limite(de: item.apagadoEm) else {
-            return "Exclui em 30 dias".localized
-        }
-        let dias = Calendar.current.dateComponents([.day], from: Date(), to: limite).day ?? 0
-        if dias <= 0 { return "Exclui hoje".localized }
-        if dias == 1 { return "Exclui em 1 dia".localized }
-        return String(format: "Exclui em %d dias".localized, dias)
-    }
-
     private var simbolo: String {
         switch item.tipo {
         case "Imagem": "photo"
@@ -38,13 +28,6 @@ struct CartaoDeMidiaNaLixeira: View {
         formatador.allowedUnits = [.useKB, .useMB, .useGB]
         formatador.countStyle = .file
         return formatador.string(fromByteCount: item.tamanho).uppercased()
-    }
-
-    private var dataCurta: String {
-        return item.apagadoEm
-            .formatted(.dateTime.locale(LocalizacaoDoApp.localeAtual).day().month(.abbreviated))
-            .uppercased()
-            .replacingOccurrences(of: ".", with: "")
     }
 
     var body: some View {
@@ -112,12 +95,12 @@ struct CartaoDeMidiaNaLixeira: View {
             SeparadorPapagaio()
 
             HStack(spacing: PapagaioTema.Espaco.largo) {
-                Label(dataCurta, systemImage: "calendar")
+                Label(dataCurtaDaLixeira(item.apagadoEm), systemImage: "calendar")
                 Label(tamanhoCurto, systemImage: "externaldrive")
 
                 Spacer(minLength: 8)
 
-                Text(prazoDeExclusao)
+                Text(PrazoDaLixeira.rotuloDaExclusao(de: item.apagadoEm))
                     .font(.callout.weight(.bold))
                     .foregroundStyle(PapagaioTema.perigo)
                     .lineLimit(1)
