@@ -68,17 +68,14 @@ func palavraSemDestaque() {
 
 // MARK: - Player com áudio real
 
-/// Gera um `.m4a` no mesmo formato de arquivamento da captura (AAC 16 kHz mono).
-///
-/// A frequência do tom sobe a cada segundo — não é decorativo: é o que permite
-/// conferir de ouvido, no app, que o salto pousou onde devia.
+/// Gera um `.m4a` no mesmo formato de arquivamento da captura (AAC 16 kHz mono). A frequência do tom sobe a cada segundo — não
+/// é decorativo: é o que permite conferir de ouvido, no app, que o salto pousou onde devia.
 private func gerarM4A(segundos: Double, em pasta: URL) throws -> URL {
     let destino = pasta.appendingPathComponent("gravacao.m4a")
     let formato = FormatoAudio.canonico
     let taxa = FormatoAudio.taxaCanonica
 
-    // O `AVAudioFile` de escrita só finaliza o arquivo no `deinit` — ler com ele
-    // vivo devolve arquivo truncado, sem erro.
+    // O `AVAudioFile` de escrita só finaliza o arquivo no `deinit` — ler com ele vivo devolve arquivo truncado, sem erro.
     do {
         let arquivo = try AVAudioFile(forWriting: destino, settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -149,11 +146,8 @@ struct TestesDoPlayer {
         player.tocar()
         #expect(player.tocando)
 
-        // O AVPlayer pode levar alguns ticks para sair do estado de preparação,
-        // especialmente quando a suite acabou de inicializar outros recursos de
-        // AVFoundation. Esperar um período fixo de 900 ms tornava o teste
-        // dependente do agendamento da máquina, não do observador. O critério
-        // real é a posição atravessar a fronteira do segundo trecho.
+        // O AVPlayer pode levar alguns ticks para sair do estado de preparação, especialmente quando a suite acabou de inicializar outros recursos de AVFoundation. Esperar um
+        // período fixo de 900 ms tornava o teste dependente do agendamento da máquina, não do observador. O critério real é a posição atravessar a fronteira do segundo trecho.
         for _ in 0..<30 where player.tempo <= 5.0 {
             try await Task.sleep(for: .milliseconds(100))
         }
@@ -166,10 +160,8 @@ struct TestesDoPlayer {
         #expect(!player.tocando)
         let parado = player.tempo
         try await Task.sleep(for: .milliseconds(300))
-        // Uma última chamada do observador ainda chega com o tempo em que o
-        // player de fato parou — medido em ~31 ms além do `pausar()`. O que não
-        // pode acontecer é o tempo continuar andando: em 300 ms parado, a folga
-        // de um intervalo de observação (0,1 s) é generosa.
+        // Uma última chamada do observador ainda chega com o tempo em que o player de fato parou — medido em ~31 ms além do `pausar()`. O
+        // que não pode acontecer é o tempo continuar andando: em 300 ms parado, a folga de um intervalo de observação (0,1 s) é generosa.
         #expect(player.tempo - parado < 0.1,
                 "andou \(player.tempo - parado) s depois do pausar")
     }
@@ -234,8 +226,7 @@ struct TestesDoPlayer {
         await player.saltar(paraSegundo: 16)
         #expect(player.indiceDePalavraAtiva == 1)
 
-        // Trocar a transcrição (chegou depois de a tela abrir) zera o cursor;
-        // o próximo seek recalcula na lista nova.
+        // Trocar a transcrição (chegou depois de a tela abrir) zera o cursor; o próximo seek recalcula na lista nova.
         player.trechos = [
             Trecho(start: 0, end: 20, texto: "novo", palavras: [
                 Palavra(start: 0, end: 20, texto: "reescrito"),

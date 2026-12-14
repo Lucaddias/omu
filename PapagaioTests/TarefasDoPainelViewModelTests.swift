@@ -3,13 +3,8 @@ import PapagaioCore
 import Testing
 @testable import Papagaio
 
-// O painel geral de tarefas recompunha na base do contador de versão
-// (`versaoDasTarefas`, lido com `_ =` nos computed properties). Com o
-// `TarefasDoPainelViewModel` observável, a lógica de criar/editar/mover vira
-// domínio testável — e o contador morre.
-//
-// Cada teste usa um `Arquivo` com id próprio: escreve só na própria chave de
-// `UserDefaults`, sem tocar os dados reais do usuário.
+// O painel geral de tarefas recompunha na base do contador de versão (`versaoDasTarefas`, lido com `_ =` nos computed properties). Com o `TarefasDoPainelViewModel` observável, a lógica de
+// criar/editar/mover vira domínio testável — e o contador morre. Cada teste usa um `Arquivo` com id próprio: escreve só na própria chave de `UserDefaults`, sem tocar os dados reais do usuário.
 
 @MainActor
 private func conversaDeTeste() -> Arquivo {

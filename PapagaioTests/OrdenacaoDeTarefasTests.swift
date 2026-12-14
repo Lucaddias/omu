@@ -2,9 +2,8 @@ import Foundation
 import Testing
 @testable import Papagaio
 
-// A ordenação e o filtro de prazo do painel viviam privados na TarefasView.
-// Extraídos para `OrdenacaoDeTarefas` e já presentes em
-// `FiltroDeDeadlineTarefa`, ganham teste sem montar a tela.
+// A ordenação e o filtro de prazo do painel viviam privados na TarefasView. Extraídos para `OrdenacaoDeTarefas` e já presentes
+// em `FiltroDeDeadlineTarefa`, ganham teste sem montar a tela.
 
 private func tarefa(
     _ titulo: String,
@@ -40,8 +39,7 @@ func deadlineMaisCedoPrimeiro() {
 
 @Test("Mesmo dia resolve por prioridade, depois por título")
 func empateNoDia() {
-    // Um instante só para os dois: o empate precisa ser de verdade, senão o
-    // desempate por prazo decide antes da prioridade.
+    // Um instante só para os dois: o empate precisa ser de verdade, senão o desempate por prazo decide antes da prioridade.
     let dia = amanha
     let alta = tarefa("Zebra", prazo: dia, prioridade: .alta)
     let media = tarefa("Abelha", prazo: dia, prioridade: .media)

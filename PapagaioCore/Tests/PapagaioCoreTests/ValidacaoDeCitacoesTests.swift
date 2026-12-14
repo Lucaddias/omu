@@ -2,11 +2,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-/// A transcrição de referência dos testes.
-///
-/// Um trecho longo o bastante para conter frases de tamanhos diferentes, com
-/// falantes distintos e tempos que não seguem a ordem do texto — assim um
-/// `start` "plausível" chutado pelo modelo não coincide com o real por acaso.
+/// A transcrição de referência dos testes. Um trecho longo o bastante para conter frases de tamanhos diferentes, com falantes distintos
+/// e tempos que não seguem a ordem do texto — assim um `start` "plausível" chutado pelo modelo não coincide com o real por acaso.
 private let transcricao: [Trecho] = [
     Trecho(
         start: 0,
@@ -80,9 +77,8 @@ func viciosDeFalaSaem() {
 
 @Test("O verbo 'é' não é tratado como vício de fala")
 func verboEhNaoEhVicio() {
-    // Regressão: "é" (verbo ser) estava na lista de vícios, e "isso é muito
-    // importante" virava "isso muito importante" na citação exibida. As
-    // hesitações ("eh", "ehh") continuam saindo.
+    // Regressão: "é" (verbo ser) estava na lista de vícios, e "isso é muito importante" virava "isso muito importante" na
+    // citação exibida. As hesitações ("eh", "ehh") continuam saindo.
     #expect(
         ValidacaoDeCitacoes.removerVicios(de: "isso é muito importante para o projeto")
             == "isso é muito importante para o projeto"
