@@ -3,16 +3,9 @@ import LlamaRuntime
 import PapagaioCore
 import WhisperRuntime
 
-/// `papagaio-eval resolver`: reproduz o caminho completo da atribuição de
-/// falantes — transcrever → diarizar → alinhar → costurar vozes iguais →
-/// casos → Qwen (com a resposta CRUA impressa) → aplicar — e no fim imprime
-/// o destino de cada fala que começou "Voz desconhecida". Com
-/// `--no-dispositivo` quem responde é o modelo on-device da Apple, para
-/// comparar os dois na mesma conversa.
-///
-/// Serve para caçar onde as falas curtas ficam sem dono: a costura não agiu?
-/// O caso não foi selecionado? O modelo disse "indeterminado"? A chamada
-/// falhou? Cada etapa é impressa.
+/// Com `--no-dispositivo` quem responde é o modelo on-device da Apple, para comparar os dois na mesma
+/// conversa. Serve para caçar onde as falas curtas ficam sem dono: a costura não agiu? O caso não foi
+/// selecionado? O modelo disse "indeterminado"?
 enum DiagnosticoDeResolucao {
     struct Opcoes {
         var audio: URL?
@@ -21,8 +14,8 @@ enum DiagnosticoDeResolucao {
         var pastaDeDiarizacao: URL?
         /// Sem a chamada ao Qwen (só costura + seleção de casos).
         var semModelo: Bool
-        /// Resolve com o modelo on-device da Apple no lugar do Qwen — o
-        /// caminho do app quando o resumo vai pela nuvem privada.
+        /// Resolve com o modelo on-device da Apple no lugar do Qwen — o caminho do app quando o resumo vai
+        /// pela nuvem privada.
         var noDispositivo = false
     }
 
@@ -217,9 +210,8 @@ enum DiagnosticoDeResolucao {
     ) {
         var casosPorId: [UUID: ResolvedorDeFalantes.Caso] = [:]
         for caso in casos { casosPorId[caso.id] = caso }
-        // Depois da costura, `agrupar` funde a fala costurada com o vizinho e o
-        // id dela muda (vira o da primeira palavra). Casar por palavra: cada
-        // palavra das falas finais leva à fala que a contém.
+        // Depois da costura, `agrupar` funde a fala costurada com o vizinho e o id dela muda (vira o da
+        // primeira palavra). Casar por palavra: cada palavra das falas finais leva à fala que a contém.
         var falaPorPalavra: [UUID: FalaDeFalante] = [:]
         for fala in falasFinais {
             for palavra in fala.palavras {
@@ -250,8 +242,8 @@ enum DiagnosticoDeResolucao {
         }
     }
 
-    /// Carrega a fixture textual: `[{"rotulo": "S1"|null, "texto": "..."}]`,
-    /// uma fala por item, palavras com 1 s cada.
+    /// Carrega a fixture textual: `[{"rotulo": "S1"|null, "texto": "..."}]`, uma fala por item, palavras com
+    /// 1 s cada.
     private static func trechosDaFixture(_ url: URL) -> [Trecho] {
         guard let dados = try? Data(contentsOf: url),
               let itens = try? JSONDecoder().decode([ItemDaFixture].self, from: dados)

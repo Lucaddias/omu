@@ -221,8 +221,7 @@ func autorizacaoGooglePedeConsentimento() throws {
     let itens = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
     func valor(_ nome: String) -> String? { itens.first { $0.name == nome }?.value }
 
-    // `none` proíbe as telas de login e consentimento: nenhuma conta nova
-    // conseguia conectar.
+    // `none` proíbe as telas de login e consentimento: nenhuma conta nova conseguia conectar.
     #expect(valor("prompt") == "consent")
     #expect(valor("access_type") == "offline")
     #expect(valor("code_challenge_method") == "S256")

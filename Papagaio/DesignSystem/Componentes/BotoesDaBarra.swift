@@ -15,9 +15,8 @@ struct AvatarDaContaNaBarra: View {
         return NSImage(contentsOf: url)
     }
 
-    /// Glifo sem anel próprio: o container já recorta em círculo + stroke
-    /// (abaixo), e `person.crop.circle*` desenhava um segundo anel dentro do
-    /// primeiro. O caminho com foto não é tocado.
+    /// Glifo sem anel próprio: o container já recorta em círculo + stroke (abaixo), e
+    /// `person.crop.circle*` desenhava um segundo anel dentro do primeiro. O caminho com foto não é tocado.
     private var simboloSemAnelProprio: String {
         simbolo.contains("crop.circle") ? "person.fill" : simbolo
     }
@@ -140,10 +139,8 @@ struct BotaoDeAtalhoDaBarra: View {
     }
 }
 
-/// Botão pequeno para dentro do selo de gravação.
-///
-/// Menor que o `BotaoCircularPapagaio` de propósito: ele convive com texto numa
-/// cápsula de 36pt de altura, e o botão padrão ocuparia a cápsula inteira.
+/// Botão pequeno para dentro do selo de gravação. Menor que o `BotaoCircularPapagaio` : ele convive com
+/// texto numa cápsula de 36pt de altura, e o botão padrão ocuparia a cápsula inteira.
 struct BotaoDoSelo: View {
     let simbolo: String
     let ajuda: String

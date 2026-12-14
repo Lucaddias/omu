@@ -1,15 +1,8 @@
 import SwiftUI
 
-/// O anexo removido, no lugar onde estava, apagado e com as duas saídas.
-///
-/// Some da grade seria mais limpo e muito pior: para desfazer um clique errado
-/// a pessoa teria de sair da conversa e procurar a lixeira do app. E o
-/// arrependimento acontece aqui, dois segundos depois do clique.
-///
-/// A escolha é deliberadamente assimétrica. **Restaurar** é a ação provável e
-/// reversível, então tem destaque. **Apagar de vez** é rara e definitiva, então
-/// fica discreta e ainda pede confirmação — a diferença entre as duas está no
-/// peso visual, não num alerta que interrompe toda vez.
+/// O anexo removido, no lugar onde estava, apagado e com as duas saídas. E o arrependimento acontece aqui,
+/// dois segundos depois do clique. A escolha é deliberadamente assimétrica. Restaurar é a ação provável
+/// e reversível, então tem destaque.
 struct CartaoDeMidiaRemovida: View {
     let item: MidiaNaLixeira
     let aoRestaurar: () -> Void
@@ -44,14 +37,13 @@ struct CartaoDeMidiaRemovida: View {
                 }
                 .foregroundStyle(PapagaioTema.textoSecundario)
             }
-            // Prévia mais baixa que a do cartão normal: aqui não há o que
-            // mostrar, e o espaço vale mais para as duas ações caberem dentro
-            // dos mesmos 318pt de altura da fileira.
+            // Prévia mais baixa que a do cartão normal: aqui não há o que mostrar, e o espaço vale mais
+            // para as duas ações caberem dentro dos mesmos 318pt de altura da fileira.
             .frame(maxWidth: .infinity)
             .frame(height: 118)
 
-            // Sem `.lineLimit` — mesmo ajuste de `CartaoDeAnexoDeMidia`: o
-            // nome do arquivo não tem tamanho garantido.
+            // Sem `.lineLimit` — mesmo ajuste de `CartaoDeAnexoDeMidia`: o nome do arquivo não tem tamanho
+            // garantido.
             Text(item.nome)
                 .font(.headline.weight(.semibold))
                 .foregroundStyle(PapagaioTema.textoSecundario)
@@ -65,10 +57,8 @@ struct CartaoDeMidiaRemovida: View {
 
             Spacer(minLength: 0)
 
-            // Mesmo rodapé do cartão normal: uma linha, ação à esquerda e
-            // destrutiva à direita, na mesma altura. Empilhados e
-            // centralizados, os dois botões flutuavam no meio do vazio e não
-            // conversavam com o resto da grade.
+            // Mesmo rodapé do cartão normal: uma linha, ação à esquerda e destrutiva à direita, na
+            // mesma altura.
             HStack {
                 Button(action: aoRestaurar) {
                     Label("Restaurar".localized, systemImage: "arrow.uturn.backward")

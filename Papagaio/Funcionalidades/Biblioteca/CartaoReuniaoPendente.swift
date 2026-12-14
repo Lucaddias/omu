@@ -76,9 +76,8 @@ struct CartaoReuniaoPendente: View {
 
             Spacer(minLength: 0)
 
-            // Ações circulares, só ícone: os rótulos vivem no tooltip e na
-            // acessibilidade — três botões com texto não caberiam num cartão
-            // compacto sem hifenizar.
+            // Ações circulares, só ícone: os rótulos vivem no tooltip e na acessibilidade — três
+            // botões com texto não caberiam num cartão compacto sem hifenizar.
             HStack(spacing: PapagaioTema.Espaco.medio) {
                 BotaoCircularReuniao(
                     simbolo: "mic.fill",
@@ -116,9 +115,8 @@ struct CartaoReuniaoPendente: View {
     }
 }
 
-/// Botão circular de ação da reunião pendente. Preenchido, é o mesmo
-/// preenchimento primário do "Gravar" do cartão de nova conversa; em
-/// contorno, o mesmo traço dos botões secundários do tema.
+/// Botão circular de ação da reunião pendente. Preenchido, é o mesmo preenchimento primário do "Gravar"
+/// do cartão de nova conversa; em contorno, o mesmo traço dos botões secundários do tema.
 private struct BotaoCircularReuniao: View {
     let simbolo: String
     var preenchido = false

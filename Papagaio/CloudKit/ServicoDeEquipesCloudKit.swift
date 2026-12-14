@@ -1,11 +1,9 @@
 import CloudKit
 import Foundation
 
-/// Workspaces colaborativos no container do Papagaio.
-///
-/// Cada equipe vive numa zona privada própria e a zona inteira recebe um
-/// `CKShare`. Assim, os próximos tipos de registro (conversa, tarefa e mídia)
-/// entram no mesmo escopo sem que seja necessário compartilhar item a item.
+/// Workspaces colaborativos no container do Papagaio. Cada equipe vive numa zona privada própria e a zona
+/// inteira recebe um `CKShare`. Assim, os próximos tipos de registro (conversa, tarefa e mídia) entram no
+/// mesmo escopo sem que seja necessário compartilhar item a item.
 actor ServicoDeEquipesCloudKit {
     static let identificadorDoContainer = "iCloud.com.papagaio.Papagaio"
 
@@ -41,10 +39,8 @@ actor ServicoDeEquipesCloudKit {
         self.container = container
     }
 
-    /// Cria o workspace e o compartilhamento da zona de uma equipe nova.
-    ///
-    /// O código de entrada resolve o link do compartilhamento e concede acesso
-    /// de edição à zona inteira para a Apple Account que o informar no Ōmu.
+    /// Cria a zona compartilhada da equipe. O código concede acesso de edição à zona inteira à conta que
+    /// entrar.
     func criarWorkspace(para equipe: EquipeDisponivel) async throws -> EquipeDisponivel {
         try await garantirContaICloudDisponivel()
 
@@ -85,9 +81,8 @@ actor ServicoDeEquipesCloudKit {
                 configuracoes: equipe.configuracoes
             )
         } catch {
-            // Sem compartilhamento ou sem código a equipe não receberia
-            // ninguém, e o chamador não chega a guardá-la. A zona não pode
-            // sobrar ocupando o iCloud do proprietário.
+            // Sem compartilhamento ou sem código a equipe não receberia ninguém, e o chamador não chega a
+            // guardá-la. A zona não pode sobrar ocupando o iCloud do proprietário.
             _ = try? await banco.deleteRecordZone(withID: zonaID)
             throw error
         }
@@ -99,9 +94,8 @@ actor ServicoDeEquipesCloudKit {
         let codigoNormalizado = Self.normalizar(codigo)
         guard !codigoNormalizado.isEmpty else { throw ErroDeEquipeCloudKit.codigoInvalido }
 
-        // O registro de ID derivado é o único que o servidor garante ser
-        // exclusivo daquele código. Códigos publicados por versões anteriores
-        // têm ID aleatório e só aparecem na consulta.
+        // O registro de ID derivado é o único que o servidor garante ser exclusivo daquele código.
+        // Códigos publicados por versões anteriores têm ID aleatório e só aparecem na consulta.
         var registros: [CKRecord] = []
         do {
             let direto = try await container.publicCloudDatabase.record(for: Self.idDoCodigo(codigoNormalizado))
@@ -113,12 +107,8 @@ actor ServicoDeEquipesCloudKit {
             registros = try await registrosLegados(doCodigo: codigoNormalizado)
         }
 
-        // Qualquer conta pode criar um registro de código no banco público.
-        // Um registro só vale se foi criado pelo dono do compartilhamento
-        // para o qual aponta — isso impede que alguém aponte um código para a
-        // zona de terceiros. E o código precisa levar a um único
-        // compartilhamento: havendo dois, não há como saber qual é o
-        // legítimo, e entrar no errado sincronizaria conversas para lá.
+        // Aceite apenas o código criado pelo dono do compartilhamento. Se houver mais de um destino, recuse
+        // para evitar sincronizar com uma zona indevida.
         var candidatos: [String: CKShare.Metadata] = [:]
         for registro in registros {
             // Um código ainda publicado pode apontar para um compartilhamento
@@ -126,8 +116,8 @@ actor ServicoDeEquipesCloudKit {
             guard let url = Self.url(no: registro),
                   let metadados = try? await container.shareMetadata(for: url)
             else { continue }
-            // O dono de um compartilhamento de zona é o dono da zona; a
-            // identidade do proprietário fica como segunda fonte.
+            // O dono de um compartilhamento de zona é o dono da zona; a identidade do proprietário fica
+            // como segunda fonte.
             let donoDaZona = metadados.share.recordID.zoneID.ownerName
             let dono = donoDaZona == CKCurrentUserDefaultName
                 ? metadados.ownerIdentity.userRecordID?.recordName
@@ -146,17 +136,14 @@ actor ServicoDeEquipesCloudKit {
         }
 
         var equipe = try await aceitar(metadados)
-        // O registro da equipe dentro da zona pode trazer um código antigo
-        // (zonas cujo código foi trocado antes de `rotacionarCodigo` passar
-        // a atualizá-lo). O que acabou de dar acesso é o digitado.
+        // O registro da equipe dentro da zona pode trazer um código antigo (zonas cujo código foi trocado
+        // antes de `rotacionarCodigo` passar a atualizá-lo). O que acabou de dar acesso é o digitado.
         equipe.codigoDeEntrada = codigoNormalizado
         return equipe
     }
 
-    /// Sai de uma zona compartilhada recém-aceita que não deve ser usada
-    /// (código não confere, ou a equipe conflita com outra já conhecida).
-    /// Para um participante, apagar a zona no banco compartilhado é o que
-    /// encerra a própria participação — o conteúdo do dono não é tocado.
+    /// Ao rejeitar a adesão, remova a zona do banco compartilhado para encerrar só a participação local e
+    /// preservar os dados do dono.
     func abandonarZonaCompartilhada(de equipe: EquipeDisponivel) async {
         guard equipe.bancoCloudKit == BancoCloudKitDaEquipe.compartilhado.rawValue,
               let zona = try? referenciaDaZona(de: equipe),
@@ -165,8 +152,8 @@ actor ServicoDeEquipesCloudKit {
         _ = try? await container.sharedCloudDatabase.deleteRecordZone(withID: zona)
     }
 
-    /// Um registro de código só é aceito quando quem o criou é o dono do
-    /// compartilhamento para o qual ele aponta.
+    /// Um registro de código só é aceito quando quem o criou é o dono do compartilhamento para o qual ele
+    /// aponta.
     nonisolated static func registroDeCodigoEhDoDono(
         criador: String?,
         donoDoCompartilhamento: String?
@@ -175,9 +162,8 @@ actor ServicoDeEquipesCloudKit {
         return criador == donoDoCompartilhamento
     }
 
-    /// Completa equipes aceitas por versões que ainda guardavam só o nome da
-    /// zona. Isso recupera o dono real no banco compartilhado e permite que a
-    /// referência seja persistida novamente pelo chamador.
+    /// Completa equipes aceitas por versões que ainda guardavam só o nome da zona. Isso recupera o dono
+    /// real no banco compartilhado e permite que a referência seja persistida novamente pelo chamador.
     func completarReferenciaDaZonaCompartilhada(
         da equipe: EquipeDisponivel
     ) async throws -> EquipeDisponivel {
@@ -224,9 +210,8 @@ actor ServicoDeEquipesCloudKit {
         return Self.participantes(no: compartilhamento, nomes: nomes, idAtual: idAtual)
     }
 
-    /// Participantes não têm permissão para enumerar os demais membros do
-    /// share. Ainda assim recebem a própria linha, para editar somente o
-    /// nome que o grupo exibe para a Apple Account atual.
+    /// Participantes não têm permissão para enumerar os demais membros do share. Ainda assim recebem a
+    /// própria linha, para editar somente o nome que o grupo exibe para a Apple Account atual.
     func meuParticipante(
         da equipe: EquipeDisponivel,
         nomePadrao: String
@@ -315,14 +300,8 @@ actor ServicoDeEquipesCloudKit {
         _ = try await container.privateCloudDatabase.save(compartilhamento)
     }
 
-    /// Trocar um código precisa trocar o `CKShare`, não só o registro público:
-    /// um URL de share antigo continuaria concedendo acesso. Por consequência,
-    /// pessoas já aceitas precisam entrar novamente com o novo código.
-    ///
-    /// O compartilhamento de uma zona tem sempre o mesmo ID, e o CloudKit
-    /// recusa salvar e apagar o mesmo registro numa operação. A troca é feita
-    /// em etapas, cada uma segura de repetir: se a rede cair no meio, chamar
-    /// de novo termina o que faltou.
+    /// Revogue o CKShare antigo para invalidar sua URL e exigir nova adesão. O CloudKit não permite apagar
+    /// e salvar o mesmo ID numa operação; cada etapa pode ser repetida após falha.
     func rotacionarCodigo(da equipe: EquipeDisponivel) async throws -> EquipeDisponivel {
         try await garantirContaICloudDisponivel()
         guard equipe.bancoCloudKit == BancoCloudKitDaEquipe.privado.rawValue else {
@@ -352,18 +331,15 @@ actor ServicoDeEquipesCloudKit {
         return atualizada
     }
 
-    /// Exclusão global é uma operação do proprietário. O marcador passa por
-    /// `preparando` antes de apagar a zona e só vira `concluida` depois: não
-    /// podemos atomizar escrita pública e remoção de zona privada, portanto
-    /// outros Macs só limpam conteúdo após a confirmação remota final.
+    /// O dono marca a exclusão como concluída só após apagar a zona. CloudKit não torna essas duas
+    /// operações atômicas, e os outros Macs aguardam essa confirmação para limpar a cópia local.
     func excluirEquipeGlobalmente(_ equipe: EquipeDisponivel) async throws {
         try await garantirContaICloudDisponivel()
         guard equipe.bancoCloudKit == BancoCloudKitDaEquipe.privado.rawValue else {
             throw ErroDeEquipeCloudKit.apenasAdministrador
         }
-        // O marcador tem ID fixo. Uma tentativa interrompida já o deixou no
-        // servidor, e um registro novo com o mesmo ID seria recusado
-        // (`serverRecordChanged`): a repetição continua a partir do que existe.
+        // O marcador tem ID fixo. Uma tentativa interrompida já o deixou no servidor, e um registro novo com
+        // o mesmo ID seria recusado (`serverRecordChanged`): a repetição continua a partir do que existe.
         var marcador: CKRecord? = try await marcadorDeExclusao(para: equipe.id) ?? CKRecord(
             recordType: TipoDeRegistro.equipeExcluida,
             recordID: Self.idDoMarcadorDeExclusao(para: equipe.id)
@@ -387,11 +363,8 @@ actor ServicoDeEquipesCloudKit {
         _ = try await salvarMarcadorDeExclusao(marcador)
     }
 
-    /// Grava o marcador público. Devolve `nil` quando o registro com esse ID
-    /// pertence a outra conta: o ID é previsível e qualquer pessoa pode
-    /// ocupá-lo antes; isso não pode impedir o dono de apagar a própria zona
-    /// (os outros Macs não confiam num marcador que não seja do dono — ver
-    /// `equipeFoiExcluida`).
+    /// Um terceiro pode ocupar o ID público previsível. Ignore o registro de outro dono para que ele não
+    /// bloqueie a exclusão da zona original.
     private func salvarMarcadorDeExclusao(_ marcador: CKRecord) async throws -> CKRecord? {
         do {
             let resultado = try await container.publicCloudDatabase.modifyRecords(
@@ -406,14 +379,8 @@ actor ServicoDeEquipesCloudKit {
         }
     }
 
-    /// Chamado por cada instalação antes de voltar a usar uma equipe salva.
-    /// O resultado positivo é definitivo: a cópia local daquela equipe deve
-    /// sair inclusive da lixeira e do disco.
-    ///
-    /// O marcador mora no banco público, onde qualquer conta autenticada
-    /// cria registros, e o ID dele é previsível. Sozinho ele não prova nada:
-    /// só vale se foi criado pelo dono da zona **e** se a zona realmente
-    /// deixou de existir — coisa que só o dono consegue provocar.
+    /// Só exclua a cópia local, inclusive mídia e lixeira, se o dono criou o marcador e a zona realmente
+    /// sumiu. Qualquer conta pode criar registros no banco público.
     func equipeFoiExcluida(_ equipe: EquipeDisponivel) async throws -> Bool {
         guard let marcador = try await marcadorDeExclusao(para: equipe.id) else {
             return false
@@ -434,8 +401,8 @@ actor ServicoDeEquipesCloudKit {
     ) -> Bool {
         guard estado == EstadoDoMarcadorDeExclusao.concluida.rawValue,
               let criador, !criador.isEmpty,
-              // Equipes antigas, sem o dono guardado, não têm contra o que
-              // conferir: na dúvida, nada é apagado.
+              // Equipes antigas, sem o dono guardado, não têm contra o que conferir: na dúvida, nada é
+              // apagado.
               let donoDaZona, !donoDaZona.isEmpty
         else { return false }
         return criador == donoDaZona
@@ -455,9 +422,8 @@ actor ServicoDeEquipesCloudKit {
         }
     }
 
-    /// Converte uma equipe criada antes da entrada por código: libera o
-    /// compartilhamento para quem tiver o código e publica um código para
-    /// ela. A ação é do proprietário porque muda quem pode entrar na zona.
+    /// Só o dono pode habilitar entrada por código em uma equipe antiga, pois a migração altera o acesso
+    /// à zona.
     @discardableResult
     func ativarEntradaPorCodigo(na equipe: EquipeDisponivel) async throws -> EquipeDisponivel {
         try await garantirContaICloudDisponivel()
@@ -479,9 +445,8 @@ actor ServicoDeEquipesCloudKit {
         return atualizada
     }
 
-    /// Aceita um convite entregue pelo sistema e devolve a equipe para a lista
-    /// local do participante. Os registros passam a aparecer no banco
-    /// compartilhado dessa conta.
+    /// Aceita um convite entregue pelo sistema e devolve a equipe para a lista local do participante. Os
+    /// registros passam a aparecer no banco compartilhado dessa conta.
     func aceitar(_ metadados: CKShare.Metadata) async throws -> EquipeDisponivel {
         try await garantirContaICloudDisponivel()
         // O CloudKit recusa o aceite do próprio dono. Quem criou a equipe e a
@@ -524,9 +489,8 @@ actor ServicoDeEquipesCloudKit {
         )
     }
 
-    /// Logo depois do aceite a zona pode levar alguns instantes para aparecer
-    /// no banco compartilhado. Sem esperar, quem acabou de entrar recebia
-    /// "zona não existe" e precisava digitar o código outra vez.
+    /// Logo depois do aceite a zona pode levar alguns instantes para aparecer no banco compartilhado. Sem
+    /// esperar, quem acabou de entrar recebia "zona não existe" e precisava digitar o código outra vez.
     private func registroDaEquipeCompartilhada(na zonaID: CKRecordZone.ID) async throws -> CKRecord {
         let id = CKRecord.ID(recordName: "equipe", zoneID: zonaID)
         let esperas: [Duration] = [.seconds(1), .seconds(2), .seconds(4)]
@@ -560,9 +524,8 @@ actor ServicoDeEquipesCloudKit {
             id: id,
             nome: nome,
             papel: papel,
-            // O compartilhamento devolvido pelo CloudKit contém as pessoas
-            // que já aceitaram o convite. A versão anterior gravava zero de
-            // propósito, embora esta conta já fosse participante.
+            // O compartilhamento devolvido pelo CloudKit contém as pessoas que já aceitaram o convite. A
+            // versão anterior gravava zero , embora esta conta já fosse participante.
             quantidadeDeMembros: compartilhamento.participants.count,
             espacoID: espacoID,
             zonaCloudKit: zonaID.zoneName,
@@ -618,12 +581,7 @@ actor ServicoDeEquipesCloudKit {
         return compartilhamento
     }
 
-    /// Publica o código no banco público e devolve o que ficou valendo.
-    ///
-    /// O ID do registro deriva do código. Assim o servidor recusa um código
-    /// já usado por outra equipe — antes dois registros podiam compartilhar o
-    /// mesmo código e a entrada escolhia um deles ao acaso — e a resolução
-    /// vira uma leitura direta, sem depender de índice de consulta.
+    /// Deriva o ID do registro público do código para impedir duplicatas e resolver a entrada sem índice.
     private func publicarCodigo(preferindo preferido: String?, para url: URL) async throws -> String {
         var candidato = preferido.map(Self.normalizar) ?? ""
         for _ in 0..<5 {
@@ -732,9 +690,8 @@ actor ServicoDeEquipesCloudKit {
             permissao: .escrita
         )
         let aceitos = compartilhamento.participants.compactMap { participante -> ParticipanteDaEquipe? in
-            // O CloudKit pode repetir o proprietário em `participants`. A
-            // role é a fonte de verdade, e a comparação pelo ID protege SDKs
-            // que tenham omitido a role em metadados antigos.
+            // O CloudKit pode repetir o proprietário em `participants`. A role é a fonte , e a comparação
+            // pelo ID protege SDKs que tenham omitido a role em metadados antigos.
             let id = idDoParticipante(participante, idAtual: idAtual)
             guard participante.role != .owner, id != dono.id else { return nil }
             return ParticipanteDaEquipe(
@@ -748,9 +705,8 @@ actor ServicoDeEquipesCloudKit {
         return [dono] + aceitos.sorted { $0.nome.localizedStandardCompare($1.nome) == .orderedAscending }
     }
 
-    /// Para a própria conta o CloudKit devolve o marcador `__defaultOwner__`
-    /// em vez do ID real. Sem a troca, a linha "você" nunca era reconhecida e
-    /// o nome gravado ficava preso a uma chave que nenhum outro Mac enxerga.
+    /// Troque __defaultOwner__ pelo ID real para reconhecer a conta local e persistir nomes que outros Macs
+    /// leiam.
     private nonisolated static func idDoParticipante(
         _ participante: CKShare.Participant,
         idAtual: String

@@ -1,12 +1,8 @@
 import Foundation
 
-/// Conserta o cabeçalho de um WAV cuja gravação não foi fechada.
-///
-/// O `AVAudioRecorder` só escreve os tamanhos definitivos (`RIFF` e `data`)
-/// ao parar. Se o app é encerrado à força ou trava no meio, o áudio está
-/// inteiro no disco, mas o cabeçalho ainda diz "0 bytes" — e quem lê o arquivo
-/// vê uma gravação vazia. Aqui os dois campos são reescritos com o tamanho
-/// real, sem tocar nas amostras.
+/// Conserta o cabeçalho de um WAV cuja gravação não foi fechada. O `AVAudioRecorder` só escreve os
+/// tamanhos definitivos (`RIFF` e `data`) ao parar. Aqui os dois campos são reescritos com o tamanho real,
+/// sem tocar nas amostras.
 public enum ReparoDeWAV {
     /// - Returns: `true` se o arquivo foi alterado; `false` se já estava
     ///   coerente ou se não é um WAV reconhecível (nesse caso nada é escrito).
@@ -46,10 +42,8 @@ public enum ReparoDeWAV {
         let fimDeclarado = inicioDosDados + UInt64(blocoDeDados.declarado)
         var alterado = false
 
-        // Só corrige o que está claramente errado: tamanho zero (cabeçalho
-        // nunca finalizado) ou maior que o arquivo (escrita truncada). Um
-        // `data` menor que o resto do arquivo pode ter blocos legítimos
-        // depois dele, e esses ficam como estão.
+        // Corrige tamanhos zero ou maiores que o arquivo. Um data menor pode ser válido se houver outros
+        // blocos.
         let dadosIncoerentes = (blocoDeDados.declarado == 0 && real > 0) || fimDeclarado > tamanho
         if dadosIncoerentes {
             try arquivo.seek(toOffset: blocoDeDados.posicao + 4)

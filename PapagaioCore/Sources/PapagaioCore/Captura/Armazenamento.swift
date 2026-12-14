@@ -1,20 +1,13 @@
 import Foundation
 
-/// Onde os arquivos vivem sob App Sandbox.
-///
-/// Tudo dentro do container do app. Nunca `~/Documents`, nunca caminho
-/// absoluto fora do container — e no modelo guarda-se apenas o **caminho
-/// relativo**, porque o UUID do container muda entre instalações.
-///
-/// É um valor com a raiz injetada, não um `enum` de estáticos: teste que
-/// gravasse na Application Support de verdade sujaria a máquina de quem roda.
+/// Guarda caminhos relativos porque o UUID do container muda entre instalações. A raiz injetável isola os
+/// testes da biblioteca real.
 public struct Armazenamento: Sendable {
     public static let pastaRaiz = "Papagaio"
     public static let pastaGravacoes = "Gravacoes"
     public static let pastaModelos = "Models"
 
-    /// Raiz absoluta: `<Application Support>/Papagaio` em produção,
-    /// um diretório temporário nos testes.
+    /// Raiz absoluta: `<Application Support>/Papagaio` em produção, um diretório temporário nos testes.
     public let raiz: URL
 
     public init(raiz: URL) {
@@ -32,8 +25,7 @@ public struct Armazenamento: Sendable {
         return Armazenamento(raiz: suporte.appendingPathComponent(pastaRaiz, isDirectory: true))
     }
 
-    /// Caminho relativo de uma gravação: `Gravacoes/<uuid>`.
-    /// É isto que vai para `Arquivo.pastaRelativa`.
+    /// Caminho relativo de uma gravação: `Gravacoes/<uuid>`. É isto que vai para `Arquivo.pastaRelativa`.
     public static func caminhoRelativo(id: UUID) -> String {
         "\(pastaGravacoes)/\(id.uuidString)"
     }
@@ -50,11 +42,8 @@ public struct Armazenamento: Sendable {
         raiz.appendingPathComponent(Self.caminhoRelativo(id: id), isDirectory: true)
     }
 
-    /// Onde os pesos GGUF ficam: `<raiz>/Models`.
-    ///
-    /// Dentro do container, e não numa pasta do usuário: sob sandbox o app não
-    /// alcança `~/Documents` sem que o usuário escolha a pasta. É também o que
-    /// o downloader do Passo 3 preenche.
+    /// Onde os pesos GGUF ficam: `<raiz>/Models`. Dentro do container, e não numa pasta do usuário: sob
+    /// sandbox o app não alcança `~/Documents` sem que o usuário escolha a pasta.
     public var pastaDeModelos: URL {
         raiz.appendingPathComponent(Self.pastaModelos, isDirectory: true)
     }
@@ -64,13 +53,8 @@ public struct Armazenamento: Sendable {
         raiz.appendingPathComponent(relativo, isDirectory: true)
     }
 
-    /// Como `resolver`, mas recusa o que não pode ser uma pasta dentro da
-    /// raiz: string vazia (que resolveria para a própria raiz — é a marca de
-    /// conversa sem áudio), caminho absoluto e componentes `.`/`..`.
-    ///
-    /// Quem vai **escrever, copiar ou apagar** a partir de um caminho
-    /// persistido usa esta variante: um `pastaRelativa` vazio ou corrompido
-    /// não pode virar operação de disco sobre a biblioteca inteira.
+    /// Use para escritas, cópias e exclusões a partir do banco. Recusa vazio, absoluto e travessia para
+    /// impedir operações sobre a raiz ou fora dela.
     public func resolverSeguro(relativo: String) throws -> URL {
         let partes = relativo.split(separator: "/", omittingEmptySubsequences: false)
         guard !relativo.isEmpty,
@@ -103,9 +87,8 @@ public struct Armazenamento: Sendable {
         return pasta.appendingPathComponent(nome)
     }
 
-    /// URL absoluta de um arquivo importado dentro da pasta da gravação, com
-    /// a extensão do arquivo de origem preservada — copiamos do jeito que
-    /// veio, sem re-encodar (mesma escolha do Eko).
+    /// URL absoluta de um arquivo importado dentro da pasta da gravação, com a extensão do arquivo de
+    /// origem preservada — copiamos do jeito que veio, sem re-encodar (mesma escolha do Eko).
     @discardableResult
     public func criarArquivoImportado(
         id: UUID,
@@ -116,15 +99,8 @@ public struct Armazenamento: Sendable {
         return pasta.appendingPathComponent("\(Self.Nome.prefixoImportado).\(extensao)")
     }
 
-    /// Remove uma pasta de gravação somente quando o caminho persistido tem o
-    /// formato canônico `Gravacoes/<algo>`, sem componentes de travessia. A
-    /// exclusão definitiva não deve aceitar uma string arbitrária do banco
-    /// como alvo no filesystem.
-    ///
-    /// Antes exigia que o segundo componente fosse um `UUID` — mas
-    /// `renomearParaTitulo` passou a trocar esse componente pelo título da
-    /// conversa, então a validação virou "é um nome de pasta só, sem `/`
-    /// nem `..`", que é o que de fato importa para a exclusão ser segura.
+    /// Só apague caminhos canônicos Gravacoes/<nome>, sem travessia. O nome pode ser o título da conversa,
+    /// pois a pasta nem sempre conserva um UUID.
     public func removerGravacao(
         relativa: String,
         _ fm: FileManager = .default
@@ -144,31 +120,23 @@ public struct Armazenamento: Sendable {
         try fm.removeItem(at: pasta)
     }
 
-    /// Nomes canônicos dentro da pasta de uma gravação.
-    ///
-    /// O backend de áudio agora segue o Eko: sem mixagem prévia em disco.
-    /// Microfone e sistema são arquivos separados, e a reprodução junta os
-    /// dois **só no playback** — tocar uma mixagem AAC mono de 16 kHz foi o
-    /// que deixou o áudio "abafado" e a reprodução quebrada. Os nomes antigos
-    /// continuam aqui como leitura de gravações legadas.
+    /// Nomes canônicos dentro da pasta de uma gravação. O backend de áudio agora segue o Eko: sem mixagem
+    /// prévia em disco. Os nomes antigos continuam aqui como leitura de gravações legadas.
     public enum Nome {
-        /// WAV do microfone gravado pelo `AVAudioRecorder` — 16 kHz mono,
-        /// 16 bits. É o canal "eu" e o insumo da transcrição.
+        /// WAV do microfone gravado pelo `AVAudioRecorder` — 16 kHz mono, 16 bits. É o canal "eu" e o
+        /// insumo da transcrição.
         public static let microfone = "microfone.wav"
-        /// CAF PCM do áudio do sistema no formato nativo do tap. É o canal
-        /// "interlocutor" — ver `SystemAudioTap`.
+        /// CAF PCM do áudio do sistema no formato nativo do tap. É o canal "interlocutor".
         public static let sistema = "sistema.caf"
-        /// Nome usado pela implementação anterior, mantido apenas para ler
-        /// gravações já existentes.
+        /// Nome usado pela implementação anterior, mantido apenas para ler gravações já existentes.
         public static let sistemaM4ALegado = "sistema.m4a"
-        /// Prefixo do arquivo importado: está sempre em `gravacao.<extensão>`
-        /// porque só o nome canônico permite que a `Biblioteca` resolva o
-        /// áudio guardando apenas a pasta relativa no modelo.
+        /// Prefixo do arquivo importado: está sempre em `gravacao.<extensão>` porque só o nome canônico
+        /// permite que a `Biblioteca` resolva o áudio guardando apenas a pasta relativa no modelo.
         public static let prefixoImportado = "gravacao"
         /// WAV canônico do áudio do sistema — nome legado (pré-Eko).
         public static let wavSistema = "sistema.wav"
-        /// PCM canônico legado do microfone, mantido apenas para ler gravações
-        /// feitas antes da migração para WAV.
+        /// PCM canônico legado do microfone, mantido apenas para ler gravações feitas antes da migração
+        /// para WAV.
         public static let pcmMicrofone = "microfone.pcm"
         /// PCM canônico legado do áudio do sistema.
         public static let pcmSistema = "sistema.pcm"

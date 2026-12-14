@@ -123,9 +123,8 @@ enum CasosDeMicroBench {
         // 8. Cancelador de eco (AEC) — o mais pesado dos micro
         resultados.append(rodarAEC(iteracoes: iteracoes))
 
-        // 9. Detecção de atividade de voz (VAD)
-        // Sem Silero no bundle do CLI o caminho cai na energia; com o modelo
-        // no Resources do PapagaioCore o Silero roda de verdade.
+        // 9. Detecção de atividade de voz (VAD) Sem Silero no bundle do CLI o caminho cai na energia; com o
+        // modelo no Resources do PapagaioCore o Silero roda .
         let audioLongo = GeradorDeDados.amostras(quantidade: 16_000 * 30) // 30 s
         do {
             let silero = SileroVAD(modelo: SileroVAD.urlDoModeloPadrao)

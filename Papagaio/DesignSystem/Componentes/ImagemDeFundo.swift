@@ -1,12 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Como uma imagem ocupa o espaço dela.
-///
-/// Os dois modos do Figma, e pelo mesmo motivo: **preencher** corta as bordas
-/// para não deixar vão, e **ajustar** mostra a imagem inteira e aceita sobras.
-/// Nenhum dos dois deforma — esticar para caber é a única opção que sempre
-/// estraga a imagem, e por isso não existe aqui.
+/// Como uma imagem ocupa o espaço dela. Os dois modos do Figma, e pelo mesmo motivo: preencher corta as
+/// bordas para não deixar vão, e ajustar mostra a imagem inteira e aceita sobras. Nenhum dos dois deforma
+/// — esticar para caber é a única opção que sempre estraga a imagem, e por isso não existe aqui.
 enum AjusteDeImagem: String, CaseIterable, Identifiable, Sendable {
     case preencher
     case ajustar
@@ -28,11 +25,9 @@ enum AjusteDeImagem: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Uma imagem de fundo que respeita o modo de ajuste escolhido.
-///
-/// Em "ajustar", a cor entra atrás para preencher as sobras — imagem retrato
-/// numa faixa deitada deixaria duas tarjas transparentes, e transparência
-/// sobre o cartão vira buraco.
+/// Uma imagem de fundo que respeita o modo de ajuste escolhido. Em "ajustar", a cor entra atrás para
+/// preencher as sobras — imagem retrato numa faixa deitada deixaria duas tarjas transparentes, e
+/// transparência sobre o cartão vira buraco.
 struct ImagemDeFundo: View {
     let imagem: NSImage
     let ajuste: AjusteDeImagem

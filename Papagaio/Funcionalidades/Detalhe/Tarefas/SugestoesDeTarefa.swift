@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Uma tarefa que a IA extraiu da transcrição, ainda não revisada — não
-/// entra em nenhum Kanban até a pessoa decidir. Sem coluna de status, sem
-/// arrastar: só três ações diretas, porque revisar dez sugestões arrastando
-/// cada uma para "Não iniciado" seria mais trabalho do que a IA economizou.
+/// Uma tarefa que a IA extraiu da transcrição, ainda não revisada — não entra em nenhum Kanban até a
+/// pessoa decidir. Sem coluna de status, sem arrastar: só três ações diretas, porque revisar dez
+/// sugestões arrastando cada uma para "Não iniciado" seria mais trabalho do que a IA economizou.
 struct LinhaDeSugestaoDeTarefa: View {
     let tarefa: TarefaDaConversa
     let aoAceitar: () -> Void
@@ -18,10 +17,7 @@ struct LinhaDeSugestaoDeTarefa: View {
                     .foregroundStyle(PapagaioTema.texto)
                     .lineLimit(2)
 
-                // Sem selo de prioridade aqui: é sugestão, ainda não é
-                // tarefa de verdade, e prioridade é decisão de quem aceita —
-                // não da IA que extraiu o texto da transcrição. Quem quiser
-                // definir uma antes de aceitar, edita (botão de lápis).
+                // Quem quiser definir uma antes de aceitar, edita (botão de lápis).
                 if let responsavel = tarefa.responsavelValido {
                     Text(responsavel)
                         .font(.caption.weight(.semibold))
@@ -58,9 +54,8 @@ struct LinhaDeSugestaoDeTarefa: View {
     }
 }
 
-/// A seção que agrupa as sugestões pendentes da conversa, no topo da aba
-/// Tarefas — antes de qualquer coluna do quadro, porque revisar essas
-/// sugestões é o que decide o que vai existir nele.
+/// A seção que agrupa as sugestões pendentes da conversa, no topo da aba Tarefas — antes de qualquer
+/// coluna do quadro, porque revisar essas sugestões é o que decide o que vai existir nele.
 struct SecaoDeSugestoesDeTarefa: View {
     let sugestoes: [TarefaDaConversa]
     let aoAceitar: (TarefaDaConversa) -> Void

@@ -374,8 +374,8 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     private(set) var puladosNasBaixas: [String] = []
     /// Emula a5bd6b2, que pedia o registro inteiro sem olhar a revisão.
     var ignorarRevisoesConhecidas = false
-    /// Emula a5bd6b2, que buscava o registro com `record(for:)` antes de
-    /// salvar e recebia o anexo anterior junto.
+    /// Emula a5bd6b2, que buscava o registro com `record(for:)` antes de salvar e recebia o anexo anterior
+    /// junto.
     var baixarAnexoAntesDeSalvar = false
     /// Último conteúdo de cada registro na zona simulada, com a etiqueta
     /// (`recordChangeTag`) que o servidor atribuiu a essa versão.
@@ -386,8 +386,8 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
     /// Primeiras leituras sem conteúdo e segundas leituras com conteúdo.
     private(set) var leiturasSemConteudo = 0
     private(set) var leiturasDeConteudo = 0
-    /// Entre a primeira e a segunda leitura: registros apagados, regravados
-    /// por outro dispositivo ou com falha individual.
+    /// Entre a primeira e a segunda leitura: registros apagados, regravados por outro dispositivo ou com
+    /// falha individual.
     var apagarEntreLeituras: Set<String> = []
     var regravarEntreLeituras: [String: Data] = [:]
     var falharNaSegundaLeitura: Set<String> = []
@@ -484,9 +484,8 @@ private actor TransporteDeConversasFake: TransporteDeConversasCloudKit {
         )
     }
 
-    /// Segue o transporte real: só com versão comprovada na zona a primeira
-    /// leitura vem sem conteúdo. O campo `atualizadoEm` chega truncado em
-    /// milissegundos, como uma data guardada no servidor.
+    /// Segue o transporte real: só com versão comprovada na zona a primeira leitura vem sem conteúdo. O
+    /// campo `atualizadoEm` chega truncado em milissegundos, como uma data guardada no servidor.
     func alteracoes(
         da equipe: EquipeDisponivel,
         desde marcador: Data?,
@@ -1042,8 +1041,8 @@ func agruparEdicoesDaMesmaConversa() async throws {
     #expect(await transporte.tamanhosEnviados == [dados.count])
 }
 
-/// Conversa de 60 s com 12 trechos e 132 palavras temporizadas, a mesma em
-/// todas as simulações de equipe do ABR.
+/// Conversa de 60 s com 12 trechos e 132 palavras temporizadas, a mesma em todas as simulações de equipe do
+/// ABR.
 private func trechosDeSimulacaoABR() -> [Trecho] {
     let texto = "A equipe vai apresentar os resultados do projeto na próxima reunião"
     let palavras = texto.split(separator: " ").map(String.init)
@@ -1057,14 +1056,7 @@ private func trechosDeSimulacaoABR() -> [Trecho] {
     }
 }
 
-/// Simulação local com três versões e a mesma conversa:
-/// - referência (a5bd6b2): JSON, cada revisão enviada antes da edição seguinte,
-///   `record(for:)` com o anexo anterior antes de cada envio, e o registro
-///   inteiro nas baixas, inclusive o eco do próprio envio;
-/// - produção: JSON compatível, revisões agrupadas, eco reconhecido pela etiqueta e pela revisão;
-/// - laboratório: como a produção, com o conteúdo `OMZ1`, que clientes
-///   anteriores não leem. Não é o padrão do app.
-/// Todas usam a fila persistente real e terminam com uma consulta periódica.
+/// Não é o padrão do app. Todas usam a fila persistente real e terminam com uma consulta periódica.
 @MainActor
 @Test("ABR compara o envio individual e agrupado de uma conversa com marcas de palavras")
 func simularTrafegoDeEdicoesABR() async throws {
@@ -1124,10 +1116,8 @@ func simularTrafegoDeEdicoesABR() async throws {
         return (await transporte.bytesBaixados, enviados.map(\.count).reduce(0, +))
     }
 
-    /// Laboratório incremental (`ClienteIncrementalABR`): a mesma biblioteca,
-    /// fila e sincronizador; só o que trafega muda para snapshot `OMZ1` com
-    /// versão e deltas por campo. Na leitura fria o cache começa vazio; na
-    /// quente o cliente já tem a versão inicial de uma sessão anterior.
+    /// Laboratório incremental (`ClienteIncrementalABR`): a mesma biblioteca, fila e sincronizador; só o
+    /// que trafega muda para snapshot `OMZ1` com versão e deltas por campo.
     func executarIncremental(edicoes: Int, quente: Bool) async throws -> (Int, Int) {
         let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
@@ -1253,9 +1243,8 @@ func escritaConcorrenteNaoEhEco() async throws {
     let equipe = equipeCloudKitDeTeste(espaco: espaco)
     let revisao = Date(timeIntervalSinceReferenceDate: 800_000_000.123_456_7)
     let meu = Arquivo(titulo: "Meu", pastaRelativa: "", espaco: espaco)
-    // A revisão é o relógio de cada dispositivo. As duas datas abaixo caíam
-    // na tolerância de 1 ms do filtro anterior, que pulava o conteúdo e
-    // avançava o marcador: a edição do colega nunca chegava.
+    // A revisão é o relógio de cada dispositivo. As duas datas abaixo caíam na tolerância de 1 ms do
+    // filtro anterior, que pulava o conteúdo e avançava o marcador: a edição do colega nunca chegava.
     for desvio in [0, 0.0004] {
         let transporte = TransporteDeConversasFake(paginas: [])
         let sincronizador = SincronizadorDaBibliotecaCloudKit(transporte: transporte)
@@ -1353,8 +1342,8 @@ func segundaLeituraDoConteudo() async throws {
         #expect(await sincronizador.ignoradasNoUltimoDownload == 1)
     }
 
-    // Sem versão comprovada nesta zona (app reiniciado, cliente anterior):
-    // uma leitura só, com conteúdo, como antes.
+    // Sem versão comprovada nesta zona (app reiniciado, cliente anterior): uma leitura só, com conteúdo,
+    // como antes.
     let semProva = TransporteDeConversasFake(paginas: [[dadosAlheio]])
     let baixado = try await SincronizadorDaBibliotecaCloudKit(transporte: semProva)
         .baixarAlteracoes(da: equipe, desde: nil, revisoesConhecidas: [alheio.id: [revisao]])
@@ -1412,12 +1401,9 @@ func payloadCompactadoValidaCabecalho() throws {
 
 // MARK: - ABR laboratório: snapshot compactado e deltas versionados
 
-/// Protocolo experimental, só no alvo de testes. Cada conversa tem um snapshot
-/// `OMZ1` com número de versão e resumo do JSON, seguido de deltas por campo
-/// do JSON. Nada disso existe no app, no esquema do CloudKit nem no formato de
-/// produção. Todos os bytes que o protocolo define entram na conta, inclusive
-/// nomes de registro, versões, confirmações e pedidos, que a referência e a
-/// produção não contam.
+/// Protocolo experimental, só no alvo de testes. Nada disso existe no app, no esquema do CloudKit nem no
+/// formato de produção. Todos os bytes que o protocolo define entram na conta, inclusive nomes de registro,
+/// versões, confirmações e pedidos, que a referência e a produção não contam.
 enum ProtocoloIncrementalABR {
     static let marcaSnapshot = Data("OMS1".utf8)
     static let marcaDelta = Data("OMD1".utf8)
@@ -1543,9 +1529,8 @@ enum ProtocoloIncrementalABR {
         return resultado
     }
 
-    /// Mescla em três vias: as operações locais entram sobre o remoto. Num
-    /// caminho alterado dos dois lados vence a revisão (`atualizadoEm`) mais
-    /// nova, a mesma regra de `PoliticaDeConflitoCloudKit`.
+    /// Mescla em três vias: as operações locais entram sobre o remoto. Num caminho alterado dos dois lados
+    /// vence a revisão (`atualizadoEm`) mais nova, a mesma regra de `PoliticaDeConflitoCloudKit`.
     static func mesclar(base: Data, remoto: Data, local: Data) throws -> (json: Data, conflitos: Int) {
         let remotas = try operacoes(de: base, para: remoto).map { ($0[0] as? [Any] ?? []).map { "\($0)" } }
         let locais = try operacoes(de: base, para: local)
@@ -1668,9 +1653,9 @@ actor ServidorIncrementalABR {
     }
 }
 
-/// Cliente do laboratório no lugar do transporte do app. Recebe o JSON que o
-/// sincronizador real produz, transmite snapshot ou delta e devolve ao
-/// sincronizador o JSON reconstituído. `rx` e `tx` somam os bytes do protocolo.
+/// Cliente do laboratório no lugar do transporte do app. Recebe o JSON que o sincronizador real produz,
+/// transmite snapshot ou delta e devolve ao sincronizador o JSON reconstituído. `rx` e `tx` somam os bytes
+/// do protocolo.
 actor ClienteIncrementalABR: TransporteDeConversasCloudKit {
     struct Copia: Sendable {
         var versao: Int

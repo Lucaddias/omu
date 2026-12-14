@@ -1,14 +1,8 @@
 import Foundation
 
-/// Normaliza os segmentos nativos do Whisper em trechos navegáveis.
-///
-/// O Whisper já corta em fronteira de fala — o que falta é **tamanho**: os
-/// segmentos nativos têm 2 a 10 s, curtos demais para ler e para servir de
-/// unidade de navegação. Aqui eles são agrupados até a janela alvo.
-///
-/// Isto é normalização, não re-segmentação: **nenhum segmento do Whisper é
-/// dividido**, porque cortar no meio de um significa cortar no meio de uma
-/// frase. Ver skill `papagaio-segmentation`.
+/// Normaliza os segmentos nativos do Whisper em trechos navegáveis. Aqui eles são agrupados até a janela
+/// alvo. Isto é normalização, não re-segmentação: nenhum segmento do Whisper é dividido, porque cortar
+/// no meio de um significa cortar no meio de uma frase.
 public enum Segmentacao {
     /// Janela alvo. O agrupamento fecha o trecho ao cruzar `alvo`, e nunca
     /// começa um segmento novo se isso for passar de `maxima`.
@@ -18,10 +12,8 @@ public enum Segmentacao {
     /// Uma pausa longa é fronteira natural: fecha o trecho mesmo antes do alvo.
     public static let pausaQueSepara: TimeInterval = 2.0
 
-    /// Agrupa segmentos de um único canal.
-    ///
-    /// - Precondition: `segmentos` vem ordenado por `start` — é o que o
-    ///   `whisper_full` devolve.
+    /// Agrupa segmentos de um único canal. - Precondition: `segmentos` vem ordenado por `start` — é o que
+    /// o `whisper_full` devolve.
     public static func agrupar(_ segmentos: [Trecho]) -> [Trecho] {
         guard !segmentos.isEmpty else { return [] }
 
@@ -36,8 +28,8 @@ public enum Segmentacao {
                 guard !vals.isEmpty else { return nil }
                 return vals.reduce(0, +) / Float(vals.count)
             }()
-            // Sem confiança por palavra (transcrição legada), vale a média
-            // dos segmentos ponderada pela duração de cada um.
+            // Sem confiança por palavra (transcrição legada), vale a média dos segmentos ponderada pela
+            // duração de cada um.
             let confiancaDosSegmentos: Float? = {
                 let pares = acumulados.compactMap { s in s.confianca.map { ($0, max(0, s.end - s.start)) } }
                 guard !pares.isEmpty else { return nil }
@@ -51,8 +43,8 @@ public enum Segmentacao {
                 end: ultimo.end,
                 texto: acumulados.map(\.texto).joined(separator: " "),
                 speaker: primeiro.speaker,
-                // As palavras já vêm na linha do tempo do arquivo; concatena
-                // na ordem dos segmentos, como o texto.
+                // As palavras já vêm na linha do tempo do arquivo; concatena na ordem dos segmentos, como o
+                // texto.
                 palavras: palavras,
                 confianca: Trecho.confiancaMedia(palavras) ?? confiancaDosSegmentos,
                 noSpeechProb: noSpeech
@@ -71,8 +63,8 @@ public enum Segmentacao {
             let pausa = segmento.start - ultimo.end
             let trocouDeFalante = segmento.speaker != ultimo.speaker
 
-            // Troca de falante fecha o trecho sempre: misturar as duas vozes
-            // num trecho só destruiria a atribuição por canal.
+            // Troca de falante fecha o trecho sempre: misturar as duas vozes num trecho só destruiria a
+            // atribuição por canal.
             if trocouDeFalante || duracaoSeIncluir > maxima
                 || (pausa >= pausaQueSepara && (ultimo.end - inicio) >= alvo / 2)
             {
@@ -93,24 +85,20 @@ public enum Segmentacao {
     static let duracaoDeRespostaCurta: TimeInterval = 0.5
     static let noSpeechDeRuidoCurto: Float = 0.3
 
-    /// Mescla os dois canais numa linha do tempo única e agrupa.
-    ///
-    /// O falante vem do **canal de origem** — microfone é `"eu"`, tap do
-    /// sistema é `"interlocutor"` — e não de um modelo de diarização. Ver skill
-    /// `papagaio-speaker-attribution`.
+    /// Mescla os dois canais numa linha do tempo única e agrupa. O falante vem do canal de origem —
+    /// microfone é `"eu"`, tap do sistema é `"interlocutor"` — e não de um modelo de diarização. Ver
+    /// skill `papagaio-speaker-attribution`.
     public static func mesclarCanais(
         microfone: [Trecho],
         sistema: [Trecho]
     ) -> [Trecho] {
-        // Remove trechos do microfone que são provavelmente silêncio/ruído
-        // (Whisper alucina texto em áudio limpo pós-AEC).
+        // Remove trechos do microfone que são provavelmente silêncio/ruído (Whisper alucina texto em
+        // áudio limpo pós-AEC).
         let microfoneLimpo = microfone.filter { trecho in
             // Se o Whisper indica alta probabilidade de "sem fala", descarta.
             if let p = trecho.noSpeechProb, p > 0.6 { return false }
-            // Um trecho muito curto só é ruído residual quando o sistema
-            // está tocando ao mesmo tempo **e** o próprio Whisper desconfia
-            // dele. Cortar todo trecho curto apagava "Sim.", "Não." e "Ok."
-            // da conversa — e do resumo.
+            // Um trecho muito curto só é ruído residual quando o sistema está tocando ao mesmo tempo e o
+            // próprio Whisper desconfia dele.
             if trecho.end - trecho.start < duracaoDeRespostaCurta,
                let p = trecho.noSpeechProb, p > noSpeechDeRuidoCurto,
                sistema.contains(where: { sobrepoe(trecho, $0) }) {
@@ -122,10 +110,7 @@ public enum Segmentacao {
         let microfoneMarcado = microfoneLimpo.map { marcar($0, como: Speaker.eu) }
         let sistemaMarcado = sistema.map { marcar($0, como: Speaker.interlocutor) }
 
-        // Eco: texto igual e simultâneo nos dois canais. A versão anterior
-        // tokenizava cada texto de novo a cada par (N×M tokenizações);
-        // aqui os tokens são pré-computados uma vez por trecho e o Jaccard
-        // só roda em pares que se sobrepõem no tempo.
+        // Eco: texto igual e simultâneo nos dois canais.
         let sistemaComTokens = sistemaMarcado.map { trecho in
             (trecho: trecho, tokens: tokensDe(trecho.texto))
         }

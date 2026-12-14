@@ -14,13 +14,8 @@ enum PreferenciaDeResumo {
         defaults.set(modo.rawValue, forKey: chave)
     }
 
-    /// O modo que vale agora.
-    ///
-    /// A nuvem escolhida num Mac (ou num build) que nunca vai alcançá-la
-    /// volta para o local: o preflight então diz o que falta baixar, em vez
-    /// de deixar todo resumo falhar. Indisponibilidade passageira — Apple
-    /// Intelligence ainda se preparando — não desfaz a escolha.
-    ///
+    /// O modo que vale agora. A nuvem escolhida num Mac (ou num build) que nunca vai alcançá-la volta para
+    /// o local: o preflight então diz o que falta baixar, em vez de deixar todo resumo falhar.
     static func modoAtivo(
         em defaults: UserDefaults = .standard,
         disponibilidade: DisponibilidadeDaNuvemPrivada = NuvemPrivada.disponibilidade
@@ -37,14 +32,11 @@ enum PreferenciaDeResumo {
     }
 }
 
-/// Por que um resumo pela nuvem ficou para depois, e até quando.
-///
-/// Vai para o disco junto com o pedido (`PendenciaDeProcessamento`): fechar o
-/// app não faz o Ōmu esquecer que deve um resumo, nem gastar a cota tentando
-/// antes da hora.
+/// Por que um resumo pela nuvem ficou para depois, e até quando. Vai para o disco junto com o pedido
+/// (`PendenciaDeProcessamento`): fechar o app não faz o Ōmu esquecer que deve um resumo, nem gastar a cota
+/// tentando antes da hora.
 enum EsperaDoResumo: Codable, Equatable {
-    /// Sem internet. Volta quando a rede voltar ou nesta hora, o que vier
-    /// primeiro.
+    /// Sem internet. Volta quando a rede voltar ou nesta hora, o que vier primeiro.
     case rede(ate: Date)
     /// Limite diário do Apple Intelligence atingido: só depois de renovado.
     case cota(ate: Date)
@@ -84,10 +76,8 @@ enum EsperaDoResumo: Codable, Equatable {
     }
 }
 
-/// O que fazer quando o resumo pela nuvem privada falha.
-///
-/// A transcrição já está salva nesse ponto (o pipeline grava antes de
-/// resumir), então nenhuma das saídas refaz o Whisper.
+/// O que fazer quando o resumo pela nuvem privada falha. A transcrição já está salva nesse ponto (o
+/// pipeline grava antes de resumir), então nenhuma das saídas refaz o Whisper.
 enum ReacaoAoErroDaNuvem: Equatable {
     /// Gera o resumo com o modelo deste Mac.
     case resumirNoMac
@@ -122,12 +112,12 @@ enum ReacaoAoErroDaNuvem: Equatable {
     }
 }
 
-/// Acorda a fila quando um resumo adiado pode ser tentado de novo: na hora
-/// marcada, ou assim que a internet volta.
+/// Acorda a fila quando um resumo adiado pode ser tentado de novo: na hora marcada, ou assim que a internet
+/// volta.
 @MainActor
 final class DespertadorDeResumos {
-    /// `redeVoltou` distingue a volta da conexão da hora marcada: só a
-    /// primeira libera quem esperava pela rede antes do prazo.
+    /// `redeVoltou` distingue a volta da conexão da hora marcada: só a primeira libera quem esperava pela
+    /// rede antes do prazo.
     var aoAcordar: (@MainActor (_ redeVoltou: Bool) -> Void)?
 
     private var temporizador: Task<Void, Never>?
@@ -142,9 +132,8 @@ final class DespertadorDeResumos {
             pararVigia()
             return
         }
-        // Um prazo já vencido que a fila não pegou está preso por outro
-        // motivo (modelos, disco, outro processamento): insistir a cada
-        // segundo não o solta.
+        // Um prazo já vencido que a fila não pegou está preso por outro motivo (modelos, disco, outro
+        // processamento): insistir a cada segundo não o solta.
         let falta = proxima.timeIntervalSinceNow
         let intervalo = falta > 0 ? falta : EsperaDoResumo.intervaloDeNovaTentativa
         temporizador = Task { [weak self] in
@@ -176,9 +165,7 @@ final class DespertadorDeResumos {
         vigiaDeRede = nil
     }
 
-    /// Só a **volta** da rede acorda a fila. O monitor avisa o estado atual
-    /// assim que começa: tratar esse primeiro "conectado" como volta faria um
-    /// resumo que falhou com a rede de pé ser tentado de novo em laço.
+    /// Só a volta da rede acorda a fila.
     private func registrar(conectado: Bool) {
         guard conectado else {
             redeEstavaFora = true

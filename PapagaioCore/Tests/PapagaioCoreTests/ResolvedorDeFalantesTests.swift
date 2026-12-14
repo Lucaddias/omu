@@ -2,9 +2,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes da resolução contextual de falas duvidosas pelo modelo de linguagem.
-// Puro e sem IO: seleção de casos, prompt, gramática, decodificação e aplicação.
-// O que NÃO se testa aqui é o modelo em si — fica para a avaliação manual.
+// Testes da resolução contextual de falas duvidosas pelo modelo de linguagem. Puro e sem IO: seleção de
+// casos, prompt, gramática, decodificação e aplicação.
 
 private func palavra(
     _ texto: String, _ inicio: TimeInterval, _ fim: TimeInterval,
@@ -24,8 +23,8 @@ private func trecho(
     )
 }
 
-/// Conversa de teste: pergunta (S1), resposta curta sem falante, complemento
-/// (S2) — o formato exato do relato do bug original.
+/// Conversa de teste: pergunta (S1), resposta curta sem falante, complemento (S2) — o formato exato do
+/// relato do bug original.
 private func conversaComCaso() -> Arquivo {
     Arquivo(
         titulo: "Teste",
@@ -335,9 +334,8 @@ func gramaticaRestringeFormato() {
 
     let gramatica = ResolvedorDeFalantes.gramatica(para: casos)
 
-    // Chave posicional do caso (`"1"`), não o id: chave de uuid aceita
-    // qualquer hexadecimal e o modelo emitia um que não casava — a fala
-    // ficava sem dono mesmo com a resposta certa no JSON.
+    // Chave posicional do caso (`"1"`), não o id: chave de uuid aceita qualquer hexadecimal e o modelo
+    // emitia um que não casava — a fala ficava sem dono mesmo com a resposta certa no JSON.
     #expect(gramatica.contains("\"1\""))
     #expect(!gramatica.contains("uuid ::= hex8"))
     #expect(!gramatica.contains(casos[0].id.uuidString))

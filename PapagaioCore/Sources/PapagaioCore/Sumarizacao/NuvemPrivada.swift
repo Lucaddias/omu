@@ -11,12 +11,9 @@ import MachO
 import FoundationModels
 #endif
 
-/// Onde o resumo é gerado.
-///
-/// A transcrição é sempre local (Whisper). O que muda é o modelo de linguagem:
-/// o Qwen neste Mac, ou o modelo de servidor do Apple Intelligence pelo
-/// Private Cloud Compute — que dispensa o download de 6,2 GB e os 18 GB de
-/// RAM, mas manda a transcrição para os servidores da Apple.
+/// Onde o resumo é gerado. A transcrição é sempre local (Whisper). O que muda é o modelo de linguagem: o
+/// Qwen neste Mac, ou o modelo de servidor do Apple Intelligence pelo Private Cloud Compute — que dispensa
+/// o download de 6,2 GB e os 18 GB de RAM, mas manda a transcrição para os servidores da Apple.
 public enum ModoDeResumo: String, Sendable, Codable, CaseIterable {
     case local
     case nuvemPrivada
@@ -67,9 +64,8 @@ public enum DisponibilidadeDaNuvemPrivada: Sendable, Equatable {
     }
 }
 
-/// O estado do limite diário de uso, que a Apple conta na conta iCloud de
-/// quem usa — não na do Ōmu. A Apple não publica o número; só diz se a
-/// pessoa está perto dele, se chegou nele e quando ele zera.
+/// O estado do limite diário de uso, que a Apple conta na conta iCloud de quem usa — não na do Ōmu. A
+/// Apple não publica o número; só diz se a pessoa está perto dele, se chegou nele e quando ele zera.
 public struct CotaDaNuvemPrivada: Sendable, Equatable {
     public var proximaDoLimite: Bool
     public var limiteAtingido: Bool
@@ -103,9 +99,8 @@ public enum ErroDaNuvemPrivada: Error, Equatable, CustomStringConvertible, Local
     /// As proteções de conteúdo da Apple recusaram a transcrição.
     case conteudoRecusado
     case idiomaNaoSuportado
-    /// O pedido não coube na janela do modelo. `tokens` é a contagem real —
-    /// o único jeito de conhecê-la, já que o modelo de servidor não conta
-    /// tokens antes do envio.
+    /// O pedido não coube na janela do modelo. `tokens` é a contagem real — o único jeito de
+    /// conhecê-la, já que o modelo de servidor não conta tokens antes do envio.
     case contextoExcedido(tokens: Int, limite: Int)
     case falha(String)
 
@@ -141,17 +136,14 @@ public enum ErroDaNuvemPrivada: Error, Equatable, CustomStringConvertible, Local
     public var errorDescription: String? { description }
 }
 
-/// Porta de entrada para o estado da nuvem privada, sem tipos do
-/// `FoundationModels` na assinatura — o app e os testes compilam e rodam
-/// iguais no macOS 26.
+/// Porta de entrada para o estado da nuvem privada, sem tipos do `FoundationModels` na assinatura — o app e
+/// os testes compilam e rodam iguais no macOS 26.
 public enum NuvemPrivada {
     public static let entitlement = "com.apple.developer.private-cloud-compute"
 
-    /// Se o resumo pela nuvem pode ser oferecido agora.
-    ///
-    /// O entitlement é conferido antes de tocar no modelo: sem ele a Apple
-    /// não promete comportamento nenhum, e um build de desenvolvimento não
-    /// deve descobrir isso no meio de um resumo.
+    /// Se o resumo pela nuvem pode ser oferecido agora. O entitlement é conferido antes de tocar no modelo:
+    /// sem ele a Apple não promete comportamento nenhum, e um build de desenvolvimento não deve descobrir
+    /// isso no meio de um resumo.
     public static var disponibilidade: DisponibilidadeDaNuvemPrivada {
 #if compiler(>=6.4) && canImport(FoundationModels)
         guard #available(iOS 27.0, macOS 27.0, *) else { return .sistemaAntigo }
@@ -167,10 +159,8 @@ public enum NuvemPrivada {
 #endif
     }
 
-    /// O limite diário de quem está usando este Mac.
-    ///
-    /// Lê o modelo observável da Apple: uma view que chama isto no `body`
-    /// redesenha quando a cota muda.
+    /// O limite diário de quem está usando este Mac. Lê o modelo observável da Apple: uma view que chama
+    /// isto no `body` redesenha quando a cota muda.
     public static var cota: CotaDaNuvemPrivada {
 #if compiler(>=6.4) && canImport(FoundationModels)
         guard #available(iOS 27.0, macOS 27.0, *), disponibilidade == .disponivel else { return .livre }
@@ -208,14 +198,11 @@ public enum NuvemPrivada {
         guard let tarefa = SecTaskCreateFromSelf(nil),
               let valor = SecTaskCopyValueForEntitlement(tarefa, entitlement as CFString, nil)
         else { return false }
-        // A chave presente basta, qualquer que seja o tipo do valor; só um
-        // `false` explícito nega.
+        // A chave presente basta, qualquer que seja o tipo do valor; só um `false` explícito nega.
         return (valor as? Bool) ?? true
 #elseif targetEnvironment(simulator)
-        // Builds assinados no Simulador embutem os entitlements em
-        // `__TEXT,__entitlements` no executável principal (`MH_EXECUTE`).
-        // Não usamos índice 0 porque `DYLD_INSERT_LIBRARIES` (ex.: Main Thread
-        // Checker, Instruments, host do simulador) pode ocupar o índice 0.
+        // Procura __TEXT,__entitlements no executável MH_EXECUTE do simulador. Uma biblioteca injetada pode
+        // ocupar o índice 0.
         for indice in 0..<_dyld_image_count() {
             guard let cabecalho = _dyld_get_image_header(indice),
                   cabecalho.pointee.magic == MH_MAGIC_64,
@@ -253,8 +240,8 @@ public enum NuvemPrivada {
 }
 
 #if compiler(>=6.4) && canImport(FoundationModels)
-/// Uma instância só do modelo: é ela que a Apple mantém atualizada com a
-/// cota, e é observando ela que a interface redesenha.
+/// Uma instância só do modelo: é ela que a Apple mantém atualizada com a cota, e é observando ela que a
+/// interface redesenha.
 @available(iOS 27.0, macOS 27.0, *)
 enum ModeloDeServidor {
     static let compartilhado = PrivateCloudComputeLanguageModel()

@@ -3,10 +3,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Leitura em voz alta sem tocar som: o estado é verificado com um sintetizador
-// de teste, e a voz real do sistema só sintetiza em memória (`write`), nunca
-// pelo alto-falante. Nenhum teste baixa voz: os que precisam de uma voz pt
-// instalada ficam desligados quando ela não existe.
+// Leitura em voz alta sem tocar som: o estado é verificado com um sintetizador de teste, e a voz real do
+// sistema só sintetiza em memória (`write`), nunca pelo alto-falante.
 
 private let vozPortuguesaInstalada = AVSpeechSynthesisVoice.speechVoices()
     .contains { $0.language.lowercased().hasPrefix("pt") }
@@ -17,8 +15,8 @@ private let trechosEmPortugues = [
     Trecho(start: 4, end: 8, texto: "Combinado, eu levo as anotações da reunião.", speaker: Speaker.interlocutor),
 ]
 
-/// Guarda as falas e devolve os callbacks como o `AVSpeechSynthesizer`:
-/// parar cancela as que ainda estavam na fila.
+/// Guarda as falas e devolve os callbacks como o `AVSpeechSynthesizer`: parar cancela as que ainda estavam na
+/// fila.
 private final class SintetizadorDeTeste: SintetizadorDeFala {
     weak var delegate: (any AVSpeechSynthesizerDelegate)?
     private(set) var faladas: [AVSpeechUtterance] = []

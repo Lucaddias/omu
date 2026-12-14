@@ -3,16 +3,9 @@ import CoreData
 import Foundation
 import SwiftData
 
-/// Cria, no ambiente de desenvolvimento do CloudKit, os tipos de registro que
-/// a biblioteca no iCloud usa, sem enviar nenhuma conversa real.
-///
-/// O espelho do SwiftData só cria os tipos `CD_*` quando grava algo, e o tipo
-/// `AudioDaConversa` só nasce com o primeiro áudio. Para levar o esquema à
-/// produção (CloudKit Console → Deploy Schema Changes) sem espelhar a
-/// biblioteca de alguém no ambiente de desenvolvimento, este caminho usa um
-/// banco vazio e temporário e um áudio de um byte, apagado em seguida.
-///
-/// Só existe em Debug: a produção não fala com o ambiente de desenvolvimento.
+/// Em Debug, use banco temporário vazio e áudio de um byte para criar CD_* e AudioDaConversa sem enviar
+/// dados reais. A primeira gravação provisiona os tipos para deploy do schema pelo CloudKit Console; o
+/// áudio de teste é apagado.
 public enum EsquemaDoCloudKit {
     public static func inicializar(containerDoICloud: String) async throws {
         try inicializarTiposDoSwiftData(containerDoICloud: containerDoICloud)

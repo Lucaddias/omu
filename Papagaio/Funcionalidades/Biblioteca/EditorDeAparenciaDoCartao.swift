@@ -2,13 +2,9 @@ import AppKit
 import PapagaioCore
 import SwiftUI
 
-/// Cor e imagem da faixa de uma conversa, num popover ancorado ao cartão.
-///
-/// Três caminhos para a mesma decisão, porque são três públicos: a paleta
-/// pronta resolve em um clique, a roda do sistema serve para quem está
-/// escolhendo no olho, e o campo hexadecimal é como se casa a faixa com a cor
-/// exata de uma marca. Só a roda seria caça ao pixel; só o hex exigiria saber
-/// o código de cor de antemão.
+/// Cor e imagem da faixa de uma conversa, num popover ancorado ao cartão. Três caminhos para a mesma
+/// decisão, porque são três públicos: a paleta pronta resolve em um clique, a roda do sistema serve para
+/// quem está escolhendo no olho, e o campo hexadecimal é como se casa a faixa com a cor exata de uma marca.
 struct EditorDeAparenciaDoCartao: View {
     let arquivoID: ArquivoID
     /// A cor que a faixa usaria sem escolha manual — a da pasta, ou a da marca.
@@ -17,9 +13,8 @@ struct EditorDeAparenciaDoCartao: View {
     @Binding var semCor: Bool
     @Binding var banner: URL?
     @Binding var ajuste: AjusteDeImagem
-    /// O modelo compacto não tem faixa — só a tarja de cor lateral — então
-    /// não existe onde a imagem apareceria. Mostrar "Escolher imagem…"
-    /// nesse modelo prometia um efeito que a pessoa nunca veria acontecer.
+    /// O modelo compacto não tem faixa — só a tarja de cor lateral — então não existe onde a imagem
+    /// apareceria.
     var mostrarImagem = true
 
     @State private var hexDigitado = ""
@@ -57,9 +52,8 @@ struct EditorDeAparenciaDoCartao: View {
             }
 
             HStack(spacing: PapagaioTema.Espaco.curto) {
-                // A roda de cores do próprio macOS: além do círculo cromático,
-                // ela traz o conta-gotas, que é como se copia uma cor de outra
-                // janela sem saber o código dela.
+                // A roda de cores do próprio macOS: além do círculo cromático, ela traz o conta-gotas,
+                // que é como se copia uma cor de outra janela sem saber o código dela.
                 ColorPicker("", selection: Binding(
                     get: { semCor ? PapagaioTema.superficieSuave : corAtual },
                     set: { aplicar($0) }
@@ -130,10 +124,6 @@ struct EditorDeAparenciaDoCartao: View {
     }
 
     /// Sem cor não é "cor nenhuma gravada" — é uma escolha própria.
-    ///
-    /// Por isso ela não limpa a cor guardada junto: quem volta atrás e escolhe
-    /// "Padrão" reencontra a cor da pasta, e quem tinha uma cor manual antes
-    /// não a perde por experimentar o cinza.
     private func aplicarSemCor() {
         semCor = true
         AparenciaDoCartao.definirSemCor(true, para: arquivoID)
@@ -147,10 +137,8 @@ struct EditorDeAparenciaDoCartao: View {
         hexDigitado = nova.hexadecimal ?? ""
     }
 
-    /// Texto inválido não apaga a cor: volta a mostrar a atual.
-    ///
-    /// Aplicar `nil` no meio da digitação faria a faixa piscar para o padrão a
-    /// cada caractere incompleto.
+    /// Texto inválido não apaga a cor: volta a mostrar a atual. Aplicar `nil` no meio da digitação faria
+    /// a faixa piscar para o padrão a cada caractere incompleto.
     private func aplicarHexDigitado() {
         guard let nova = Color(hexadecimal: hexDigitado) else {
             hexDigitado = corAtual.hexadecimal ?? ""
@@ -179,10 +167,8 @@ struct EditorDeAparenciaDoCartao: View {
     }
 }
 
-/// A opção "sem cor": um círculo vazio com a barra diagonal que o Figma, o
-/// Finder e as etiquetas do macOS usam para dizer "nada aqui".
-///
-/// Precisa ser um botão na paleta, e não um interruptor à parte: é uma
+/// A opção "sem cor": um círculo vazio com a barra diagonal que o Figma, o Finder e as etiquetas do macOS
+/// usam para dizer "nada aqui". Precisa ser um botão na paleta, e não um interruptor à parte: é uma
 /// alternativa às cores, e o lugar onde a pessoa procura por ela é entre elas.
 struct BotaoSemCor: View {
     let ativo: Bool

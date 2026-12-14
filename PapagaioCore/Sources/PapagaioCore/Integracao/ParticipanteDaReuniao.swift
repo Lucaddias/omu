@@ -1,11 +1,8 @@
 import Foundation
 
-/// Participante de uma reunião externa com nome e email separados.
-///
-/// O Google Calendar entrega `attendees[].email` (obrigatório) e `displayName`
-/// (opcional); o Granola entrega `name`/`email` misturados. Manter os dois
-/// permite preencher `Equipe`/`Externos` com nome+email e ainda classificar
-/// por email da equipe ativa.
+/// Participante de uma reunião externa com nome e email separados. O Google Calendar entrega
+/// `attendees[].email` (obrigatório) e `displayName` (opcional); o Granola entrega `name`/`email`
+/// misturados.
 public struct ParticipanteDaReuniao: Sendable, Hashable, Equatable, Codable {
     public var nome: String?
     public var email: String?

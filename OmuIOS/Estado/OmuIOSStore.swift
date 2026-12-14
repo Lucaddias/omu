@@ -6,7 +6,6 @@ import PapagaioCore
 import SwiftData
 import UIKit
 
-/// Estado de processamento de uma conversa no iOS.
 enum FaseDeProcessamentoIOS: Equatable, Sendable {
     case naFila
     case transcrevendo
@@ -79,7 +78,6 @@ enum FaseDeProcessamentoIOS: Equatable, Sendable {
     }
 }
 
-/// Estado principal do Ōmu no iOS, reutilizando 100% do `PapagaioCore`.
 @MainActor
 @Observable
 final class OmuIOSStore {
@@ -126,7 +124,6 @@ final class OmuIOSStore {
     private static let chaveDoEspacoPessoal = "omu.ios.espacoPessoal"
     private static let logger = Logger(subsystem: "com.papagaio.Papagaio", category: "icloud")
     private let audioNoICloud: SincronizadorDeAudioNoICloud
-    /// Conversas cujo áudio está vindo do iCloud agora.
     private(set) var baixandoAudioDoICloud: Set<ArquivoID> = []
     @ObservationIgnored private var tarefaDeEnvioDeAudio: Task<Void, Never>?
     @ObservationIgnored private var recargaPorMudancaRemota: Task<Void, Never>?
@@ -291,7 +288,6 @@ final class OmuIOSStore {
         agendarEnvioDeAudioNoICloud()
     }
 
-    /// Sobe em segundo plano o áudio que ainda não está no iCloud.
     func agendarEnvioDeAudioNoICloud() {
         let candidatos = arquivos
         let audioNoICloud = audioNoICloud
@@ -302,8 +298,8 @@ final class OmuIOSStore {
         }
     }
 
-    /// Traz do iCloud o áudio de uma conversa gravada em outro aparelho.
-    /// `true` quando, ao final, o áudio está aqui.
+    /// Traz do iCloud o áudio de uma conversa gravada em outro aparelho. `true` quando, ao final, o áudio
+    /// está aqui.
     @discardableResult
     func baixarAudioDoICloudSeNecessario(_ arquivo: Arquivo) async -> Bool {
         guard !arquivo.semAudio else { return false }
@@ -836,10 +832,8 @@ final class OmuIOSStore {
             estadosDeProcessamento[uuid] = nil
         } catch {
             guard tokensProcessamento[uuid] == token else { return }
-            // A transcrição é persistida pelo `PipelineDeArquivo` antes do resumo.
-            // Se o Apple Private Cloud Compute não estiver disponível (ex.: Simulador
-            // ou dispositivo sem Apple Intelligence), preservamos a transcrição local
-            // e registramos claramente o motivo.
+            // O pipeline persiste a transcrição antes do resumo. Sem Private Cloud Compute, como no
+            // Simulator, mantenha o texto local e registre a causa.
             let salvo = try? await repositorio.buscarCompleto(id: arquivoID)
             guard tokensProcessamento[uuid] == token else { return }
             if let salvo, !salvo.trechos.isEmpty {
@@ -989,7 +983,6 @@ final class OmuIOSStore {
             arquivos[indice] = atualizado
         } else {
             arquivos.insert(atualizado, at: 0)
-            // Conversa nova (gravada ou importada): o áudio sobe ao iCloud.
             agendarEnvioDeAudioNoICloud()
         }
         arquivos.sort { $0.entradaNaBiblioteca > $1.entradaNaBiblioteca }

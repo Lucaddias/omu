@@ -235,7 +235,6 @@ struct DetalheDaConversaIOSView: View {
                 }
 
                 if let resumo = arquivo.resumo {
-                    // Visão geral
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Visão geral", systemImage: "doc.text")
                             .font(.subheadline.weight(.semibold))
@@ -249,7 +248,6 @@ struct DetalheDaConversaIOSView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .cartaoOmu()
 
-                    // Temas
                     if !resumo.temas.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Label("Temas discutidos", systemImage: "list.bullet.rectangle")
@@ -275,7 +273,6 @@ struct DetalheDaConversaIOSView: View {
                         .cartaoOmu()
                     }
 
-                    // Citações
                     if !resumo.citacoes.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Label("Citações marcantes", systemImage: "quote.opening")
@@ -323,7 +320,6 @@ struct DetalheDaConversaIOSView: View {
                         .cartaoOmu()
                     }
 
-                    // Próximos passos
                     if !resumo.proximosPassos.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Próximos passos", systemImage: "checkmark.circle")
@@ -636,7 +632,7 @@ struct DetalheDaConversaIOSView: View {
             notasAlteradas = false
         }
 
-        // Conversa gravada em outro aparelho: o áudio vem do iCloud agora.
+        // O áudio de conversas de outro aparelho é baixado ao abrir.
         if reprodutor == nil, !arquivo.semAudio, store.urlDeAudio(de: arquivo) == nil {
             await store.baixarAudioDoICloudSeNecessario(arquivo)
         }

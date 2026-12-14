@@ -4,12 +4,9 @@ import Testing
 @testable import PapagaioCore
 
 // Testes do pipeline que liga gravação → transcrição → resumo → persistência.
-// Motores falsos: o que está sob teste é a orquestração (qual insumo, em que
-// ordem, o que é salvo quando), não a qualidade do Whisper ou do Qwen — isso já
-// tem teste próprio nas suítes com modelo.
 
-/// Repositório de mentira que registra cada `salvar`, para provar que a
-/// transcrição é persistida **antes** do resumo começar.
+/// Repositório de mentira que registra cada `salvar`, para provar que a transcrição é persistida antes do
+/// resumo começar.
 private actor RepositorioEspiao: ArquivoRepository {
     private(set) var salvos: [Arquivo] = []
 
@@ -41,8 +38,8 @@ private func montarGravacao(
     let id = UUID()
     let pasta = try armazenamento.criarPastaDaGravacao(id: id)
 
-    // Conteúdo irrelevante: os motores são falsos. Só o *tamanho* importa —
-    // é como o pipeline decide se o canal existe.
+    // Conteúdo irrelevante: os motores são falsos. Só o *tamanho* importa — é como o pipeline decide se
+    // o canal existe.
     let bytes = Data(repeating: 0, count: 64)
     if microfone {
         try bytes.write(to: pasta.appendingPathComponent(Armazenamento.Nome.microfone))
@@ -350,8 +347,8 @@ func pipelineSalvaAntesDeResumir() async throws {
         idTranscricao: "w", idResumo: "q",
         transcrever: { _, _ in [Trecho(start: 0, end: 2, texto: "oi")] },
         resumir: { _ in
-            // Neste ponto a transcrição já tem de estar no disco: se o resumo
-            // falhar, o trabalho caro não pode ser perdido.
+            // Neste ponto a transcrição já tem de estar no disco: se o resumo falhar, o trabalho caro não
+            // pode ser perdido.
             let salvos = await repositorio.salvos
             #expect(salvos.count == 1)
             #expect(salvos[0].trechos.count == 1)
@@ -536,8 +533,7 @@ func pipelineDiarizaExistenteSemRetranscrever() async throws {
     // Leve: nada de Whisper nem de Qwen.
     #expect(transcreveu.withLock { $0 } == false)
     #expect(resumiu.withLock { $0 } == false)
-    // Só a diarização casou os falantes com as palavras já existentes,
-    // com namespace do canal de origem.
+    // Só a diarização casou os falantes com as palavras já existentes, com namespace do canal de origem.
     #expect(diarizado.trechos.flatMap(\.palavras).allSatisfy { $0.falanteAcustico == "eu-S1" })
     #expect(diarizado.resumo?.titulo == "Resumo")
 }
@@ -549,9 +545,8 @@ func pipelineDiarizaExistenteResolvePorContexto() async throws {
     )
     defer { try? FileManager.default.removeItem(at: armazenamento.raiz) }
 
-    // "oi" dentro do segmento S1; "sim" exatamente a meio caminho entre S1 e
-    // S2 (empate de distâncias) — o alinhamento deixa sem falante de propósito,
-    // caso do contexto.
+    // "oi" dentro do segmento S1; "sim" exatamente a meio caminho entre S1 e S2 (empate de distâncias) — o
+    // alinhamento deixa sem falante , caso do contexto.
     let antigo = Arquivo(
         id: arquivo.id,
         titulo: arquivo.titulo,
@@ -979,7 +974,6 @@ func pipelineUsaTituloDoResumoQuandoOTituloEhAutomatico() async throws {
     #expect(salvo.resumo?.titulo == resumoDeMentira.titulo)
 }
 
-// P-08
 @Test("Reprocessar com falha no resumo não deixa o resumo antigo com a transcrição nova")
 func pipelineReprocessadoNaoMantemResumoVelho() async throws {
     let (armazenamento, base) = try montarGravacao(
@@ -1013,7 +1007,6 @@ func pipelineReprocessadoNaoMantemResumoVelho() async throws {
     #expect(salvo.engineResumo == nil)
 }
 
-// P-01
 @Test("Falha na tradução mantém a transcrição original e o resumo ainda é gerado")
 func pipelineIsolaFalhaDeTraducao() async throws {
     let (armazenamento, arquivo) = try montarGravacao(
@@ -1064,8 +1057,8 @@ func pipelineIsolaFalhaDoCancelamentoDeEco() async throws {
         idTranscricao: "w", idResumo: "q",
         transcrever: { url, speaker in
             insumos.withLock { $0.append(url.lastPathComponent) }
-            // Textos distintos por canal: iguais, a mesclagem trataria o do
-            // microfone como eco do sistema e o descartaria.
+            // Textos distintos por canal: iguais, a mesclagem trataria o do microfone como eco do sistema e o
+            // descartaria.
             return speaker == Speaker.eu
                 ? [Trecho(start: 0, end: 2, texto: "bom dia, vamos começar", speaker: speaker)]
                 : [Trecho(start: 3, end: 5, texto: "pode falar, estou ouvindo", speaker: speaker)]
@@ -1082,7 +1075,6 @@ func pipelineIsolaFalhaDoCancelamentoDeEco() async throws {
     #expect(nomes == [Armazenamento.Nome.microfone, Armazenamento.Nome.sistema])
 }
 
-// V-05
 @Test("Gerar novo resumo usa a transcrição existente e não passa pelo Whisper")
 func pipelineResumeTranscricaoExistente() async throws {
     let (armazenamento, base) = try montarGravacao(
@@ -1176,8 +1168,8 @@ func pipelineAplicaOFiltroDeRepeticao() async throws {
             guard url.lastPathComponent == Armazenamento.Nome.microfone else {
                 return [Trecho(start: 20, end: 23, texto: "Combinado então.")]
             }
-            // Quatro cópias seguidas do mesmo segmento: o artefato clássico
-            // do Whisper em silêncio ou ruído constante.
+            // Quatro cópias seguidas do mesmo segmento: o artefato clássico do Whisper em silêncio ou
+            // ruído constante.
             return (0..<4).map { indice in
                 Trecho(
                     start: Double(indice) * 3, end: Double(indice) * 3 + 2.5,

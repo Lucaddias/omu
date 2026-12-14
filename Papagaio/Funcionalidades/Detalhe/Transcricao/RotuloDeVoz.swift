@@ -1,18 +1,8 @@
 import Foundation
 
-/// Traduz o rótulo bruto do diarizador ("S1", "S2"...) para o que aparece na
-/// tela: o nome que a pessoa escolheu (ver
-/// `PreferenciasVisuaisDoArquivo.nomesDeVoz`), ou, sem nome ainda, o rótulo
-/// padrão "Voz N".
-///
-/// Com o namespacing por canal, os labels podem ter prefixo ("eu-S1",
-/// "interlocutor-S2"). A exibição extrai só a parte numérica para gerar
-/// "Voz N", mantendo a separação interna por canal.
-///
-/// Antes esta tradução vivia duplicada em `LinhaDeFala` e
-/// `LinhaDeTranscricao` — cada uma com sua própria cópia da mesma função.
-/// Unificada aqui para as duas (e o editor "Quem é quem", acima da
-/// transcrição) nunca discordarem sobre como uma voz deveria se chamar.
+/// A exibição extrai só a parte numérica para gerar "Voz N", mantendo a separação interna por canal.
+/// Unificada aqui para as duas (e o editor "Quem é quem", acima da transcrição) nunca discordarem sobre
+/// como uma voz deveria se chamar.
 enum RotuloDeVoz {
     /// Extrai o label acústico puro (sem prefixo de canal) para uso
     /// interno. "eu-S1" → "S1", "interlocutor-S2" → "S2", "S1" → "S1".

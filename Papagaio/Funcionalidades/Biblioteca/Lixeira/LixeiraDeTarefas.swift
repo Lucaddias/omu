@@ -113,11 +113,8 @@ struct CartaoDaTarefaNaLixeira: View {
             }
 
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-                // Sem `.lineLimit` — mesmo ajuste de `CartaoDaLixeira`: o
-                // título da tarefa e o nome da conversa vêm de dados reais,
-                // sem tamanho garantido. `.fixedSize` garante que o texto
-                // puxa a altura do cartão consigo (só tem `minHeight`, não
-                // `maxHeight`) em vez de ser espremido.
+                // `.fixedSize` garante que o texto puxa a altura do cartão consigo (só tem `minHeight`,
+                // não `maxHeight`) em vez de ser espremido.
                 Text(item.tarefa.titulo)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(PapagaioTema.textoSecundario.opacity(0.68))

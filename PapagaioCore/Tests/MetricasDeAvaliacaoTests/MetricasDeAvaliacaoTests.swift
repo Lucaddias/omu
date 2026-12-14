@@ -2,9 +2,8 @@ import Foundation
 import Testing
 @testable import MetricasDeAvaliacao
 
-// As métricas são o que dá credibilidade aos números do README: um erro aqui
-// não quebra o app, mas publica um WER falso. Por isso os casos abaixo são
-// pequenos o bastante para conferir de cabeça.
+// As métricas são o que dá credibilidade aos números do README: um erro aqui não quebra o app, mas
+// publica um WER falso. Por isso os casos abaixo são pequenos o bastante para conferir de cabeça.
 
 @Suite struct NormalizacaoDeTextoTests {
     @Test func tiraPontuacaoECaixaMasMantemAcento() {
@@ -28,11 +27,8 @@ import Testing
     }
 
     @Test func separaAsTresParcelas() {
-        // ref:  o gato subiu no telhado azul
-        // hip:  o rato subiu telhado azul ontem
-        // gato→rato (S), "no" some (D), "ontem" sobra (I). As palavras certas
-        // entre a deleção e a inserção impedem um alinhamento só de trocas
-        // com o mesmo custo.
+        // As palavras certas entre a deleção e a inserção impedem um alinhamento só de trocas com o
+        // mesmo custo.
         let c = DistanciaDeEdicao.wer(
             referencia: "o gato subiu no telhado azul",
             hipotese: "o rato subiu telhado azul ontem"

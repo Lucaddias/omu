@@ -31,11 +31,9 @@ struct ConfiguracoesDaEquipe: Codable, Hashable, Sendable {
     var recebimentoDeArquivos: RecebimentoDeArquivosDaEquipe = .automatico
 }
 
-/// Uma equipe do usuário.
-///
-/// Não existe equipe padrão: um app recém-instalado não tem equipe nenhuma até
-/// que a pessoa crie a primeira. Por isso todo consumidor trata `EquipeDisponivel?`
-/// em vez de assumir que sempre há uma ativa.
+/// Uma equipe do usuário. Não existe equipe padrão: um app recém-instalado não tem equipe nenhuma até
+/// que a pessoa crie a primeira. Por isso todo consumidor trata `EquipeDisponivel?` em vez de assumir que
+/// sempre há uma ativa.
 struct EquipeDisponivel: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let nome: String
@@ -46,9 +44,8 @@ struct EquipeDisponivel: Identifiable, Hashable, Codable, Sendable {
     /// CloudKit continuam locais até serem publicadas explicitamente.
     var espacoID: String?
     var zonaCloudKit: String?
-    /// A zona compartilhada pertence à Apple Account do criador. O nome não
-    /// basta para reconstruir seu `CKRecordZone.ID` no banco compartilhado de
-    /// outro participante.
+    /// A zona compartilhada pertence à Apple Account do criador. O nome não basta para reconstruir seu
+    /// `CKRecordZone.ID` no banco compartilhado de outro participante.
     var donoDaZonaCloudKit: String?
     var compartilhamentoCloudKit: String?
     var bancoCloudKit: String?
@@ -57,17 +54,14 @@ struct EquipeDisponivel: Identifiable, Hashable, Codable, Sendable {
     var codigoDeEntrada: String?
     var configuracoes: ConfiguracoesDaEquipe
 
-    /// Somente equipes do proprietário que já existiam antes do fluxo atual
-    /// precisam reconfigurar o compartilhamento. Equipes novas também usam o
-    /// banco privado do proprietário, mas já nascem com código publicado.
+    /// Somente equipes do proprietário que já existiam antes do fluxo atual precisam reconfigurar o
+    /// compartilhamento.
     var precisaReconfigurarEntradaPorCodigo: Bool {
         bancoCloudKit == BancoCloudKitDaEquipe.privado.rawValue
             && codigoDeEntrada == nil
     }
 
-    /// `0` não significa que a equipe esteja vazia. Ele é usado pelas versões
-    /// que ainda não conseguiram ler os participantes do `CKShare`; exibir
-    /// "0 membros" nesse caso fazia parecer que o proprietário tinha sumido.
+    /// `0` não significa que a equipe esteja vazia.
     var resumoDeMembros: String {
         guard quantidadeDeMembros > 0 else {
             return "participantes ainda não carregados".localized
@@ -109,10 +103,7 @@ struct EquipeDisponivel: Identifiable, Hashable, Codable, Sendable {
         self.configuracoes = configuracoes
     }
 
-    /// Equipes persistidas antes das preferências de compartilhamento não têm
-    /// a chave `configuracoes`. O valor padrão do inicializador não é aplicado
-    /// automaticamente pelo `Decodable` sintetizado, por isso a migração
-    /// precisa ser explícita e não destrutiva.
+    /// Equipes persistidas antes das preferências de compartilhamento não têm a chave `configuracoes`.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)

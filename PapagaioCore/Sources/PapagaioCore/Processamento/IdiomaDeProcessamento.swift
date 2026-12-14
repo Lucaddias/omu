@@ -1,10 +1,9 @@
 import Foundation
 import NaturalLanguage
 
-/// Idiomas de saída que o produto oferece para transcrições e resumos locais.
-///
-/// O Whisper continua multilíngue; este tipo limita somente a preferência de
-/// exibição que o Ōmu consegue garantir hoje (português e inglês).
+/// Idiomas de saída que o produto oferece para transcrições e resumos locais. O Whisper continua
+/// multilíngue; este tipo limita somente a preferência de exibição que o Ōmu consegue garantir hoje
+/// (português e inglês).
 public enum IdiomaDeProcessamento: String, Sendable, Codable, CaseIterable, Equatable {
     case portugues
     case ingles
@@ -26,9 +25,9 @@ public enum IdiomaDeProcessamento: String, Sendable, Codable, CaseIterable, Equa
         }
     }
 
-    /// Converte o idioma preferido do sistema para um dos idiomas suportados.
-    /// Em qualquer sistema diferente de PT/EN, mantemos português como fallback
-    /// explícito em vez de passar um código que a interface não oferece.
+    /// Converte o idioma preferido do sistema para um dos idiomas suportados. Em qualquer sistema diferente
+    /// de PT/EN, mantemos português como fallback explícito em vez de passar um código que a interface
+    /// não oferece.
     public init(locale: Locale) {
         switch locale.language.languageCode?.identifier.lowercased() {
         case "en": self = .ingles
@@ -37,11 +36,9 @@ public enum IdiomaDeProcessamento: String, Sendable, Codable, CaseIterable, Equa
     }
 }
 
-/// Preferência persistida pela camada de app e consumida pelo pipeline.
-///
-/// Desligada, a transcrição é mantida no idioma que o Whisper detectou e o
-/// resumo é pedido no mesmo idioma. Ligada, um texto cujo idioma detectado
-/// diverge da preferência recebe tradução local antes do resumo.
+/// Preferência persistida pela camada de app e consumida pelo pipeline. Desligada, a transcrição é
+/// mantida no idioma que o Whisper detectou e o resumo é pedido no mesmo idioma. Ligada, um texto cujo
+/// idioma detectado diverge da preferência recebe tradução local antes do resumo.
 public struct ConfiguracaoDeTraducaoAutomatica: Sendable, Equatable {
     public var habilitada: Bool
     public var idiomaPadrao: IdiomaDeProcessamento
@@ -52,10 +49,8 @@ public struct ConfiguracaoDeTraducaoAutomatica: Sendable, Equatable {
     }
 }
 
-/// Detecção local pós-ASR e decisão pura de tradução.
-///
-/// `NLLanguageRecognizer` é uma API de sistema local; não baixa modelo nem
-/// envia texto à rede. A decisão recebe o resultado como String para que os
+/// Detecção local pós-ASR e decisão pura de tradução. `NLLanguageRecognizer` é uma API de sistema
+/// local; não baixa modelo nem envia texto à rede. A decisão recebe o resultado como String para que os
 /// testes não dependam do classificador do sistema.
 public enum DetectorDeIdiomaDaTranscricao {
     public static func detectar(em trechos: [Trecho]) -> String? {

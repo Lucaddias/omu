@@ -254,8 +254,8 @@ func preflightDiscoSoPeloQueFaltaBaixar() throws {
     let comTudo = apertado.avaliar(pesos: [instalado])
     #expect(comTudo == .pronto || comTudo == .termicoCritico)
 
-    // Falta um peso de 6 GB: aí sim o espaço não basta, e o número pedido é
-    // o do que falta baixar — não os 20 GB fixos.
+    // Falta um peso de 6 GB: aí sim o espaço não basta, e o número pedido é o do que falta baixar —
+    // não os 20 GB fixos.
     #expect(
         apertado.avaliar(pesos: [instalado, ausente])
             == .discoInsuficiente(livre: 5 * gb, minimo: 6 * gb + Preflight.folgaDeDisco)

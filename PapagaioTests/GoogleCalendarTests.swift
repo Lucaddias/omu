@@ -418,8 +418,8 @@ func transcricaoDoGranolaViraFalas() throws {
         "Primeiro ponto é o prazo.",
         "Sexta-feira funciona para todos?",
     ])
-    // Tempos estimados, crescentes e sem sobreposição: é o que mantém a
-    // ordem ao recarregar e dá duração à conversa.
+    // Tempos estimados, crescentes e sem sobreposição: é o que mantém a ordem ao recarregar e dá
+    // duração à conversa.
     let inicios = segmentos.compactMap(\.inicio)
     #expect(inicios == inicios.sorted())
     #expect(Set(inicios).count == segmentos.count)

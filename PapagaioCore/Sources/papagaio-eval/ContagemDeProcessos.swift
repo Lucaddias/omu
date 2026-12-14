@@ -1,11 +1,6 @@
 import Foundation
 
-/// Conta processos filhos do processo atual.
-///
-/// Existe para o critério de aceite do Passo 4: "confirme que existe **um
-/// processo só**, sem subprocess". O `InterviewLab` chamava `whisper-cli` via
-/// `Process()`; o Papagaio não pode, porque processo externo não roda sob App
-/// Sandbox.
+/// Verifica que a transcrição roda no próprio processo, como exige o App Sandbox.
 enum ContagemDeProcessos {
     static func filhos() -> Int {
         let processo = Process()

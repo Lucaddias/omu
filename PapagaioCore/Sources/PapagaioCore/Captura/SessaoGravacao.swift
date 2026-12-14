@@ -7,17 +7,8 @@ import CoreAudio
 #endif
 import Foundation
 
-/// Uma sessão de gravação — backend portado do Eko (`RecordingController`).
-///
-/// Em vez de `AVAudioEngine` + ring buffers + conversão em tempo real, o
-/// microfone é gravado direto por `AVAudioRecorder` num `.wav` PCM 16 kHz
-/// mono (16 bits) e o áudio do sistema pelo `SystemAudioTap` num `.caf` PCM
-/// **na taxa nativa do tap**. Nenhuma mixagem é escrita em disco: a
-/// reprodução junta os dois canais só no playback — ver `ReprodutorDeArquivo`.
-///
-/// **A falha do tap do sistema não derruba a gravação.** Se o tap não subir
-/// (permissão negada, API indisponível), a sessão continua só com microfone e
-/// registra o motivo em `avisos`.
+/// Grava o microfone em WAV PCM mono a 16 kHz e o sistema em CAF PCM na taxa nativa. A reprodução combina
+/// os canais. Se o tap falhar, mantém o microfone e registra o motivo.
 @MainActor
 public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     public struct Resultado: Sendable {
@@ -30,9 +21,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         /// Tamanho em bytes do arquivo principal de áudio (`microfone.wav`).
         public let bytesMixagem: Int
         public let avisos: [String]
-        /// Se o usuário estava com fones de ouvido (ou Bluetooth) no momento
-        /// da gravação. Usado pelo pipeline para decidir se aplica cancelamento
-        /// de eco no microfone.
+        /// Se o usuário estava com fones de ouvido (ou Bluetooth) no momento da gravação. Usado pelo
+        /// pipeline para decidir se aplica cancelamento de eco no microfone.
         public let usavaFones: Bool
 
         public init(
@@ -57,12 +47,11 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     public let id: UUID
     private let armazenamento: Armazenamento
 
-    /// Nível do microfone para a waveform ao vivo. Escrito pelo medidor do
-    /// `AVAudioRecorder` a ~4 Hz e lido pela UI.
+    /// Nível do microfone para a waveform ao vivo. Escrito pelo medidor do `AVAudioRecorder` a ~4 Hz e lido
+    /// pela UI.
     public let nivelMicrofone = NivelAudio()
-    /// Nível entregue pelo Process Tap da saída do sistema. É separado do
-    /// microfone para que a interface revele imediatamente se o interlocutor
-    /// está chegando ao app.
+    /// Nível entregue pelo Process Tap da saída do sistema. É separado do microfone para que a interface
+    /// revele imediatamente se o interlocutor está chegando ao app.
     public let nivelSistema = NivelAudio()
 
     /// Defina antes de iniciar para habilitar legendas locais do microfone.
@@ -85,19 +74,16 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     #endif
     private var estavamFonesNoInicio = false
 
-    /// Tempo de áudio gravado até agora, em segundos (o `currentTime` do
-    /// `AVAudioRecorder` — sem relógio de parede, para notas e reprodução
-    /// apontarem para o mesmo instante).
+    /// Tempo de áudio gravado até agora, em segundos (o `currentTime` do `AVAudioRecorder` — sem relógio
+    /// de parede, para notas e reprodução apontarem para o mesmo instante).
     public private(set) var tempoDecorrido: TimeInterval = 0
     private var pausada = false
     private var avisos: [String] = []
-    /// `true` enquanto `parar()`/`descartar()` encerram o gravador de
-    /// propósito — é o que distingue, no delegate, o fim pedido pelo app do
-    /// fim imposto pelo sistema.
+    /// `true` enquanto `parar()`/`descartar()` encerram o gravador — é o que distingue, no delegate, o fim
+    /// pedido pelo app do fim imposto pelo sistema.
     private var encerrandoPorPedido = false
-    /// O sistema encerrou o gravador sozinho (entrada removida, disco cheio,
-    /// erro de codificação). A partir daí `currentTime` volta a 0 e não serve
-    /// mais como duração.
+    /// O sistema encerrou o gravador sozinho (entrada removida, disco cheio, erro de codificação). A partir
+    /// daí `currentTime` volta a 0 e não serve mais como duração.
     public private(set) var interrompida = false
 
     /// O tap do sistema fica preso à saída de áudio do início da gravação.
@@ -152,11 +138,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         rec.isMeteringEnabled = true
         rec.prepareToRecord()
         guard rec.record() else {
-            // Falhar aqui deixava um `AVAudioRecorder` preparado e vivo,
-            // segurando o dispositivo de entrada: a tentativa seguinte
-            // encontrava o microfone ocupado e falhava também, e assim por
-            // diante. Soltar o recurso antes de propagar o erro quebra esse
-            // ciclo — a próxima tentativa começa limpa.
+            // Libere o gravador antes de propagar a falha para que a tentativa seguinte encontre o microfone
+            // livre.
             rec.stop()
             try? FileManager.default.removeItem(at: pasta)
             self.pasta = nil
@@ -195,15 +178,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         iniciarSistemaSePossivel()
         #endif
 
-        // 3. Medidor: nível para a waveform e o tempo para as notas.
-        // `Timer.scheduledTimer` é indisponível de contexto async no Swift 6.2
-        // (pode nunca disparar); criar o timer e anexá-lo ao RunLoop da main
-        // foge disso e garante o modo `.common`.
-        //
-        // Bloco com `[weak self]` no lugar de `target: self`: o timer de
-        // destino retém a sessão, e um caminho de erro que nunca chegasse a
-        // `parar()`/`descartar()` a manteria viva para sempre junto com o
-        // recorder e o tap — o `ReprodutorDeArquivo` já usa o padrão fraco.
+        // Anexe o Timer em .common ao RunLoop principal porque scheduledTimer é indisponível em contexto
+        // async. Capture a sessão fracamente para não reter o gravador e o tap em caso de falha.
         #if os(iOS)
         let intervaloDeMedicao: TimeInterval = 0.05
         #else
@@ -221,9 +197,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
 
     #if os(macOS)
     private func iniciarSistemaSePossivel() {
-        // Declarado fora do `do` para o `catch` conseguir apagá-lo: o arquivo
-        // nasce antes do tap começar, e é justamente quando o tap falha que
-        // ele fica para trás.
+        // Declarado fora do `do` para o `catch` conseguir apagá-lo: o arquivo nasce antes do tap começar, e
+        // é justamente quando o tap falha que ele fica para trás.
         var urlCriada: URL?
         do {
             let url = try armazenamento.criarArquivoDeAudio(
@@ -237,11 +212,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             sistemaURL = url
             capturouSistema = true
         } catch {
-            // O `sistema.caf` órfão é pior que arquivo nenhum. Ele tem alguns
-            // bytes de cabeçalho, então passa no teste de "existe e não está
-            // vazio", vira o insumo escolhido pelo pipeline e a transcrição
-            // morre inteira com "arquivo de áudio inválido" — mesmo havendo um
-            // microfone perfeitamente gravado ao lado.
+            // Apague o CAF que ficou só com cabeçalho para que o pipeline transcreva o microfone em vez de
+            // falhar ao ler o canal do sistema.
             if let urlCriada {
                 try? FileManager.default.removeItem(at: urlCriada)
             }
@@ -272,8 +244,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     public func continuar() async {
         guard pausada else { return }
         #if os(macOS)
-        // Retoma a escrita antes do recorder para não perder o primeiro
-        // buffer que o microfone ainda não pediu.
+        // Retoma a escrita antes do recorder para não perder o primeiro buffer que o microfone ainda não
+        // pediu.
         systemTap?.continuar()
         #endif
         recorder?.record()
@@ -306,9 +278,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         encerrarCaptura()
         #endif
         pausada = false
-        // Com o gravador fechado, o cabeçalho do WAV está completo: o arquivo
-        // é a medida real do que foi gravado — inclusive quando o sistema
-        // interrompeu a gravação no meio.
+        // Com o gravador fechado, o cabeçalho do WAV está completo: o arquivo é a medida real do que foi
+        // gravado — inclusive quando o sistema interrompeu a gravação no meio.
         let duracao = Self.duracaoFinal(
             observada: tempoDecorrido,
             doArquivo: urlDoMicrofone.flatMap(Self.duracaoDoMicrofone(em:))
@@ -326,9 +297,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             sistemaOk = false
             capturouSistema = false
             if let urlDoSistema { try? FileManager.default.removeItem(at: urlDoSistema) }
-            // Silêncio no canal do sistema é o caso normal de uma reunião
-            // presencial (nada tocou no Mac) — não é diagnóstico de defeito.
-            // A mensagem de permissão/rota fica só para callbacks zero, acima.
+            // Silêncio é normal em reuniões presenciais. Só a ausência de callbacks sugere falha de
+            // acesso ou rota.
             avisos.append("Nenhum áudio do sistema durante a gravação — a conversa tem só o microfone.")
         } else if descartarSistemaSeVazio(urlDoSistema) {
             sistemaOk = false
@@ -373,17 +343,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     }
 
     #if os(macOS)
-    /// Apaga o `sistema.caf` que ficou sem som e diz se apagou.
-    ///
-    /// O tap pode **começar sem erro e não gravar nada** — foi o que aconteceu
-    /// aqui: um contêiner M4A de 1 KB, só cabeçalho. Ele não é inofensivo:
-    /// aparece na aba Mídia como um segundo arquivo de áudio que não toca, e o
-    /// pipeline pode elegê-lo como insumo, já que "existe e não está vazio".
-    ///
-    /// O corte é por tamanho, e não por inspeção de trilha: `AVAsset` custa
-    /// caro e este caminho roda no fim de toda gravação. 16 KB é folgado para
-    /// cabeçalho de M4A e apertado para qualquer áudio de verdade — mesmo um
-    /// segundo de AAC passa disso.
+    /// O tap pode iniciar e produzir só cabeçalho. Descarte arquivos abaixo de 16 KB para preservar Mídia
+    /// e pipeline sem inspecionar AVAsset a cada gravação.
     private func descartarSistemaSeVazio(_ url: URL?) -> Bool {
         guard let url,
               let tamanho = try? FileManager.default
@@ -395,8 +356,7 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     }
     #endif
 
-    /// Detecta se o dispositivo de saída padrão é um fone de ouvido ou
-    /// Bluetooth.
+    /// Detecta se o dispositivo de saída padrão é um fone de ouvido ou Bluetooth.
     private static func detectarFonesDeOuvido() -> Bool {
         #if os(macOS)
         var propertyAddress = AudioObjectPropertyAddress(
@@ -448,11 +408,8 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         #endif
     }
 
-    /// Duração que a gravação declara ao terminar: o maior valor entre o que
-    /// o gravador chegou a reportar e o que de fato está no arquivo.
-    ///
-    /// Uma gravação interrompida pelo sistema reporta 0 no gravador; decidir
-    /// o descarte por esse 0 apagava minutos de áudio já gravados.
+    /// Usa a maior duração entre gravador e arquivo para preservar áudio quando uma interrupção zera o
+    /// gravador.
     nonisolated static func duracaoFinal(
         observada: TimeInterval,
         doArquivo: TimeInterval?
@@ -461,11 +418,9 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         return candidatos.max() ?? 0
     }
 
-    /// Duração real do `microfone.wav`, lida do próprio arquivo.
-    ///
-    /// Se o cabeçalho não puder ser lido (gravador encerrado à força antes de
-    /// fechá-lo), estima pelo tamanho: PCM 16 bits mono a 16 kHz são 32.000
-    /// bytes por segundo depois dos 44 bytes de cabeçalho.
+    /// Duração real do `microfone.wav`, lida do próprio arquivo. Se o cabeçalho não puder ser lido
+    /// (gravador encerrado à força antes de fechá-lo), estima pelo tamanho: PCM 16 bits mono a 16 kHz são
+    /// 32.000 bytes por segundo depois dos 44 bytes de cabeçalho.
     public nonisolated static func duracaoDoMicrofone(em url: URL) -> TimeInterval? {
         if let arquivo = try? AVAudioFile(forReading: url),
            arquivo.fileFormat.sampleRate > 0,
@@ -534,9 +489,9 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         #endif
     }
 
-    /// `nonisolated` é obrigatório: o protocolo é tão nonisolated, e a classe é
-    /// `@MainActor` (Swift 6.2 acusa `#ConformanceIsolation`). O delegate chega
-    /// da thread de áudio; o trabalho volta para a main via `Task { @MainActor }`.
+    /// `nonisolated` é obrigatório: o protocolo é tão nonisolated, e a classe é `@MainActor` (Swift 6.2
+    /// acusa `#ConformanceIsolation`). O delegate chega da thread de áudio; o trabalho volta para a main via
+    /// `Task { @MainActor }`.
     public nonisolated func audioRecorderDidFinishRecording(
         _ recorder: AVAudioRecorder, successfully flag: Bool
     ) {

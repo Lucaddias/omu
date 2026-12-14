@@ -2,17 +2,8 @@ import Foundation
 import LlamaRuntime
 import WhisperRuntime
 
-/// Os dois modelos locais, com a garantia de que **nunca ficam residentes ao
-/// mesmo tempo**.
-///
-/// O peso do Whisper large-v3-turbo-q5_0 ocupa ~574 MB e o Qwen3.5 Q4_K_M ~6,2 GB. Mesmo assim,
-/// manter os dois carregados durante um
-/// processamento é o caminho mais curto para o jetsam matar o app no meio da
-/// transcrição. Por isso `resumir` descarrega o Whisper antes de carregar o
-/// Qwen, e `transcrever` faz o contrário.
-///
-/// É um ator porque a alternância entre os dois é justamente a invariante que
-/// não pode ser corrida por duas chamadas concorrentes.
+/// Descarrega um modelo antes de carregar o outro para evitar pressão de memória. O ator protege essa
+/// alternância de chamadas concorrentes.
 public actor MotoresLocais {
 #if OMU_PERF
     public typealias RegistradorDeEventoPerf = @Sendable (String, String, TimeInterval?) -> Void
@@ -148,18 +139,8 @@ public actor MotoresLocais {
         return try await QwenEngine(contexto: contexto).traduzir(trechos, para: idioma)
     }
 
-    /// Resolve pelo contexto as falas que a diarização deixou sem falante.
-    ///
-    /// Primeiro a costura de vozes iguais (`ResolvedorDeFalantes
-    /// .costurarVozesIguais`): fala duvidosa entre dois vizinhos do MESMO
-    /// falante recebe o rótulo deles sem custo de modelo. O Qwen só entra
-    /// quando sobram casos — fala curta entre falantes DIFERENTES — e nem aí
-    /// é obrigatório: sem casos, o arquivo volta costurado e nada carrega.
-    ///
-    /// Usa o MESMO contexto do Qwen do resumo: se a fase de resumo vier logo
-    /// atrás (como no `PipelineDeArquivo`), o modelo já está residente e não há
-    /// carga dupla. Invariante de memória preservada: descarrega o Whisper
-    /// antes de carregar o Qwen, como o `resumir`.
+    /// Use Qwen só para casos restantes entre vozes diferentes. Descarregue Whisper antes de carregar Qwen e
+    /// reaproveite o contexto no resumo para evitar carga dupla.
     private func resolverFalantesSemFila(_ arquivo: Arquivo) async throws -> Arquivo {
         let costurado = ResolvedorDeFalantes.costurarVozesIguais(arquivo)
         guard let falas = FalasDaConversa.agrupar(costurado.trechos) else { return costurado }
@@ -241,9 +222,8 @@ public actor MotoresLocais {
         }
     }
 
-    /// Tradução estritamente local pelo mesmo Qwen do resumo. A chamada está
-    /// na fila exclusiva porque o contexto não é thread-safe e porque Whisper
-    /// e Qwen nunca podem ficar residentes juntos.
+    /// Tradução estritamente local pelo mesmo Qwen do resumo. A chamada está na fila exclusiva porque o
+    /// contexto não é thread-safe e porque Whisper e Qwen nunca podem ficar residentes juntos.
     public func traduzir(
         _ trechos: [Trecho],
         para idioma: IdiomaDeProcessamento

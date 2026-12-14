@@ -1,16 +1,9 @@
 import PapagaioCore
 import SwiftUI
 
-/// Em que ponto do pipeline um arquivo está.
-///
-/// Existe porque `Biblioteca.estado(de:)` devolvia **texto livre**, e as duas
-/// telas classificavam esse texto de jeitos diferentes e incompatíveis: o cartão
-/// por lista negativa de strings literais, o detalhe por `contains("erro")`. O
-/// mesmo arquivo aparecia vermelho na biblioteca e neutro no detalhe, e trocar
-/// uma palavra em `Fase.descricao` quebrava a cor sem quebrar o build.
-///
-/// Agora existe uma fonte só: quem decide o estado é a `Biblioteca`, e as views
-/// apenas leem `descricao`, `estilo` e `simbolo`.
+/// Em que ponto do pipeline um arquivo está. Existe porque `Biblioteca.estado(de:)` devolvia texto livre, e
+/// as duas telas classificavam esse texto de jeitos diferentes e incompatíveis: o cartão por lista negativa
+/// de strings literais, o detalhe por `contains("erro")`.
 enum EstadoDoArquivo: Equatable {
     case prontoParaTranscrever
     case naFila(posicao: Int)

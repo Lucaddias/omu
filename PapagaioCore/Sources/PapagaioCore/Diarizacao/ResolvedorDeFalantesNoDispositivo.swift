@@ -3,13 +3,9 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Resolução contextual de falantes pelo modelo **on-device** da Apple
-/// (`SystemLanguageModel`), para quando o Qwen não está no Mac.
-///
-/// Fica no dispositivo de propósito, mesmo com o resumo na nuvem privada: a
-/// resolução roda em lotes (uma chamada a cada punhado de casos) e o limite
-/// diário da nuvem é contado por requisição. Aqui não há limite nem rede, e a
-/// tarefa é pequena — escolher entre três valores com 80 palavras de contexto.
+/// Resolução contextual de falantes pelo modelo on-device da Apple (`SystemLanguageModel`), para quando o
+/// Qwen não está no Mac. Fica no dispositivo , mesmo com o resumo na nuvem privada: a resolução roda em
+/// lotes (uma chamada a cada punhado de casos) e o limite diário da nuvem é contado por requisição.
 public enum ResolvedorDeFalantesNoDispositivo {
     /// Metade do lote do Qwen: a janela do modelo on-device é de 4 mil tokens
     /// no macOS 26 (8 mil no 27), contra os 32 mil do Qwen.
@@ -23,8 +19,8 @@ public enum ResolvedorDeFalantesNoDispositivo {
 #endif
     }
 
-    /// Sem o modelo on-device, devolve o arquivo só com a costura de vozes
-    /// iguais — que não depende de modelo nenhum.
+    /// Sem o modelo on-device, devolve o arquivo só com a costura de vozes iguais — que não depende de
+    /// modelo nenhum.
     public static func resolver(_ arquivo: Arquivo) async throws -> Arquivo {
 #if canImport(FoundationModels)
         guard disponivel else { return ResolvedorDeFalantes.costurarVozesIguais(arquivo) }
@@ -65,8 +61,8 @@ public enum ResolvedorDeFalantesNoDispositivo {
     }
 
 #if canImport(FoundationModels)
-    /// O mesmo contrato da gramática GBNF do Qwen: chaves posicionais
-    /// (`"1"`, `"2"`, …) e três valores possíveis.
+    /// O mesmo contrato da gramática GBNF do Qwen: chaves posicionais (`"1"`, `"2"`, …) e três valores
+    /// possíveis.
     static func esquema(quantidade: Int) throws -> GenerationSchema {
         let voz = DynamicGenerationSchema(
             name: "Voz",

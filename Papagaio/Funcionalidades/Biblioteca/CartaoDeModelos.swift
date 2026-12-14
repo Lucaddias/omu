@@ -39,8 +39,8 @@ struct CartaoDeModelos: View {
 
                         if let restante = modelos.restanteDoDownload {
                             Spacer()
-                            // Baixar modelos grandes sem previsão nenhuma é o tipo de
-                            // espera que faz a pessoa achar que travou.
+                            // Baixar modelos grandes sem previsão nenhuma é o tipo de espera que faz a
+                            // pessoa achar que travou.
                             Text(tempoRestante(restante))
                         }
                     }
@@ -115,8 +115,8 @@ struct CartaoDeModelos: View {
         return "Você também pode apontar uma pasta que já tenha os modelos GGUF.".localized
     }
 
-    /// Arredonda para a unidade que a pessoa consegue usar: ninguém planeja a
-    /// tarde com base em "faltam 2.847 segundos".
+    /// Arredonda para a unidade que a pessoa consegue usar: ninguém planeja a tarde com base em "faltam
+    /// 2.847 segundos".
     private func tempoRestante(_ segundos: TimeInterval) -> String {
         if segundos < 60 { return "menos de 1 min".localized }
         let minutos = Int((segundos / 60).rounded())

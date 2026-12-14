@@ -3,9 +3,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes da camada de Integracao: OAuth (PKCE, metadados, URLs) e o
-// mapeador Granola. O fluxo de rede/persistência real é exercitado pela CLI
-// (`papagaio-eval granola`) — aqui ficam as partes puras, sem servidor.
+// O fluxo de rede/persistência real é exercitado pela CLI (`papagaio-eval granola`) — aqui ficam as
+// partes puras, sem servidor.
 
 @Suite("AutenticacaoOAuth — PKCE e URLs")
 struct AutenticacaoOAuthTests {
@@ -153,8 +152,7 @@ struct MapeadorGranolaTests {
     private let mapeador = MapeadorGranola()
     private let iso = ISO8601DateFormatter()
 
-    /// Constrói a árvore `ValorJSON` a partir de JSON — como o `ClienteMCP`
-    /// entrega para o mapeador.
+    /// Constrói a árvore `ValorJSON` a partir de JSON — como o `ClienteMCP` entrega para o mapeador.
     private func json(_ string: String) -> ValorJSON {
         let dados = Data(string.utf8)
         let qualquer = try! JSONSerialization.jsonObject(with: dados)

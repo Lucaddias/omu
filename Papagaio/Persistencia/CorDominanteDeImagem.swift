@@ -1,26 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// A cor que resume uma imagem.
-///
-/// Existe para o cartão com capa: os acentos do rodapé — a linha, o hover dos
-/// ícones, a estrela acesa — seguem a cor escolhida para a conversa, e quem
-/// escolheu uma foto no lugar da cor não tem cor nenhuma para eles seguirem.
-/// Sem isto, o cartão azul tinha rodapé azul e o cartão com foto caía no
-/// laranja da marca, como se pertencesse a outra grade.
-///
-/// Não é a média dos pixels. Média puxa tudo para um cinza-barro: uma foto de
-/// céu com um telhado vermelho vira bege. O que se procura aqui é a cor que uma
-/// pessoa apontaria como sendo "a cor daquela imagem", e essa é sempre a mais
-/// viva, não a mais frequente.
+/// A cor que resume uma imagem. Não é a média dos pixels. Média puxa tudo para um cinza-barro: uma foto
+/// de céu com um telhado vermelho vira bege. O que se procura aqui é a cor que uma pessoa apontaria como
+/// sendo "a cor daquela imagem", e essa é sempre a mais viva, não a mais frequente.
 enum CorDominanteDeImagem {
     @MainActor private static var memoria: [String: Color] = [:]
 
-    /// `chave` é o identificador de quem pediu — a conversa ou a pasta.
-    ///
-    /// A extração percorre pixels, e o `body` de um cartão roda muitas vezes
-    /// por segundo enquanto a grade rola. Sem memória, isto seria varredura de
-    /// imagem por quadro, por cartão.
+    /// `chave` é o identificador de quem pediu — a conversa ou a pasta. A extração percorre pixels, e o
+    /// `body` de um cartão roda muitas vezes por segundo enquanto a grade rola.
     @MainActor
     static func cor(de imagem: NSImage, chave: String) -> Color? {
         if let guardada = memoria[chave] { return guardada }
@@ -35,10 +23,6 @@ enum CorDominanteDeImagem {
     }
 
     /// Reduz a imagem a uma grade pequena e escolhe o pixel mais vivo dela.
-    ///
-    /// A redução é o filtro: em 16x16 cada pixel já é a média de uma região
-    /// inteira, então ruído e detalhe somem e sobra a estrutura de cor da
-    /// imagem — que é o que se quer resumir.
     private static func extrair(de imagem: NSImage) -> Color? {
         let lado = 16
         guard let contexto = CGContext(
@@ -74,8 +58,8 @@ enum CorDominanteDeImagem {
             let saturacao = cor.saturationComponent
             let brilho = cor.brightnessComponent
 
-            // Quase branco e quase preto ficam de fora: são fundo, papel e
-            // sombra — não são a cor de imagem nenhuma.
+            // Quase branco e quase preto ficam de fora: são fundo, papel e sombra — não são a cor de
+            // imagem nenhuma.
             guard saturacao > 0.18, brilho > 0.18, brilho < 0.96 else { continue }
 
             // Saturação pesa mais que brilho: entre um vermelho médio e um
@@ -101,22 +85,15 @@ enum CorDominanteDeImagem {
 }
 
 extension Color {
-    /// Esta cor, escurecida o quanto for preciso para se ler sobre o cartão.
-    ///
-    /// A cor da faixa é lida sobre a própria faixa, onde qualquer tom funciona.
-    /// Os acentos do rodapé são lidos sobre o branco do cartão, onde um amarelo
-    /// ou um verde-limão desaparecem. Em vez de proibir cores claras — que é
-    /// tirar da pessoa a escolha que a paleta livre existe para dar —, o tom
-    /// escurece só o necessário para passar do limiar.
+    /// Esta cor, escurecida o quanto for preciso para se ler sobre o cartão. Os acentos do rodapé são
+    /// lidos sobre o branco do cartão, onde um amarelo ou um verde-limão desaparecem.
     var acentoSobreSuperficie: Color {
         guard let hsb = NSColor(self).usingColorSpace(.sRGB) else { return self }
 
         var brilho = hsb.brightnessComponent
         var candidata = hsb
 
-        // No máximo doze passos: é o suficiente para trazer qualquer cor de
-        // brilho 1,0 até a faixa legível, e evita laço infinito com cores que
-        // não escurecem (o branco puro, que tem saturação zero).
+        // Limita o escurecimento a doze passos para evitar laço infinito com cores como branco puro.
         for _ in 0..<12 where luminancia(de: candidata) > 0.42 {
             brilho *= 0.86
             candidata = NSColor(

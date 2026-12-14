@@ -5,42 +5,25 @@ struct CartaoDeTarefaGeral: View {
     let aoEditar: () -> Void
     let aoAlternarConclusao: () -> Void
     let aoExcluir: () -> Void
-    /// Independente da coluna estar oculta ou não — a pessoa pode querer
-    /// tirar de vista uma tarefa específica mesmo dentro de uma coluna que
-    /// continua visível. Só aparece de novo com "Mostrar tarefas ocultas"
-    /// nos filtros do quadro, meio opaca pra ficar claro que está oculta.
+    /// Só aparece de novo com "Mostrar tarefas ocultas" nos filtros do quadro, meio opaca pra ficar claro
+    /// que está oculta.
     let oculta: Bool
     let aoOcultar: () -> Void
 
     private var concluida: Bool { tarefa.tarefa.status == .concluida }
 
-    /// Altura reservada pro bloco título + nome da conversa (2 linhas + 1
-    /// linha, ver `.lineLimit` abaixo) — é isto que já deixa todo cartão do
-    /// mesmo tamanho, encolhendo ou não o título de verdade. Uma altura
-    /// fixa por fora do cartão inteiro (como havia antes) virava sobra vazia
-    /// embaixo da prioridade/data em todo cartão com título de uma linha só
-    /// — a "brecha" que a pessoa via entre o rodapé e a borda do cartão.
+    /// Altura reservada pro bloco título + nome da conversa (2 linhas + 1 linha, ver `.lineLimit` abaixo)
+    /// — é isto que já deixa todo cartão do mesmo tamanho, encolhendo ou não o título .
     private static let alturaDoBlocoDeTitulo: CGFloat = 56
 
-    /// A cor da tarja lateral segue o status, não a prioridade — a mesma cor
-    /// da coluna em que o cartão está (amarelo, laranja ou verde), para o
-    /// cartão continuar dizendo "onde ele está" mesmo fora do quadro
-    /// (arrastado, numa busca, etc.). A prioridade continua no selo, que é o
-    /// lugar certo pra esse dado.
-    ///
-    /// Atrasada é exceção: o cartão vive na coluna "Atrasada" (ver
-    /// `TarefasView.tarefasAtrasadas`), não na de "Não iniciado"/"Em
-    /// andamento" — mas o `status` gravado nele continua sendo um desses
-    /// dois, e a tarja seguindo o status literal mostrava amarelo/laranja
-    /// dentro da própria coluna vermelha. Vermelho aqui também, coerente com
-    /// onde o cartão está de verdade.
+    /// A prioridade continua no selo, que é o lugar certo pra esse dado. Vermelho aqui também, coerente com
+    /// onde o cartão está .
     private var corDeStatus: Color {
         atrasada ? PapagaioTema.perigo : tarefa.tarefa.status.cor
     }
 
-    /// Comparando dia com dia, não hora com hora: uma tarefa com prazo hoje
-    /// às 23h não devia contar como atrasada às 9h da manhã do próprio dia —
-    /// só quando o dia do prazo já ficou pra trás de verdade.
+    /// Comparando dia com dia, não hora com hora: uma tarefa com prazo hoje às 23h não devia contar como
+    /// atrasada às 9h da manhã do próprio dia — só quando o dia do prazo já ficou pra trás .
     private var atrasada: Bool {
         guard let prazo = tarefa.tarefa.prazo, !concluida, !tarefa.tarefa.atrasoFoiReconhecido else { return false }
         return Calendar.current.startOfDay(for: prazo) < Calendar.current.startOfDay(for: Date())
@@ -48,25 +31,10 @@ struct CartaoDeTarefaGeral: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-            // `.lineLimit` de volta: deixar o texto quebrar livremente fazia
-            // cada cartão crescer para uma altura diferente conforme o
-            // tamanho do título e do nome da conversa — no quadro lado a
-            // lado, isso ficava desalinhado e parecia quebrado. Duas linhas
-            // pro título e uma pro nome da conversa dão espaço pra maioria
-            // dos casos sem esticar o cartão; o que não couber corta com
-            // "...", troca aceitável por todos os cartões terem o mesmo
-            // tamanho.
+            // Limita o título a duas linhas e a conversa a uma para alinhar os cartões no quadro.
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                // Recuo à direita só na primeira linha do título: o menu
-                // "..." virou um overlay no canto do cartão (ver abaixo),
-                // em vez de ocupar sua própria fileira em cima — isso é o
-                // que devolve o espaço que sobrava vazio no topo. Sem este
-                // recuo, uma primeira linha comprida passaria por baixo do
-                // botão.
-                // `.minimumScaleFactor` antes de recorrer às reticências:
-                // um título que quase cabe encolhe um pouco a fonte em vez
-                // de cortar — só quando nem encolhido cabe é que aparece o
-                // "...".
+                // `.minimumScaleFactor` antes de recorrer às reticências: um título que quase cabe encolhe
+                // um pouco a fonte em vez de cortar — só quando nem encolhido cabe é que aparece o "...".
                 Text(tarefa.tarefa.titulo)
                     .font(.headline.weight(.bold))
                     .foregroundStyle(concluida ? PapagaioTema.textoSecundario : PapagaioTema.texto)
@@ -86,10 +54,8 @@ struct CartaoDeTarefaGeral: View {
             }
             .frame(minHeight: Self.alturaDoBlocoDeTitulo, alignment: .top)
 
-            // Responsável e status voltaram — mesma informação que já
-            // existia na linha de tabela de antes desta sessão, só que
-            // faltava nos cartões. Duas colunas, mesmo componente
-            // `ColunaDaTarefa` da aba Tarefas de cada conversa.
+            // Responsável e status voltaram — mesma informação que já existia na linha de tabela de
+            // antes desta sessão, só que faltava nos cartões.
             HStack(alignment: .top, spacing: PapagaioTema.Espaco.largo) {
                 ColunaDaTarefa(rotulo: "Responsável".localized) {
                     responsavelDaTarefa
@@ -99,8 +65,7 @@ struct CartaoDeTarefaGeral: View {
                 }
             }
 
-            // Prioridade e data por último, no rodapé — mesma linha, um de
-            // cada lado, como já era.
+            // Prioridade e data por último, no rodapé — mesma linha, um de cada lado, como já era.
             HStack {
                 HStack(spacing: PapagaioTema.Espaco.curto) {
                     Text("Prioridade:".localized)
@@ -120,31 +85,14 @@ struct CartaoDeTarefaGeral: View {
         // cartão, e sem este respiro o texto ficaria colado nela.
         .padding(.leading, PapagaioTema.Espaco.largo + PapagaioTema.Espaco.curto)
         .padding([.top, .trailing, .bottom], PapagaioTema.Espaco.largo)
-        // Só `minHeight`, sem `maxHeight`: o bloco de título já reserva uma
-        // altura fixa pra si mesmo (ver `alturaDoBlocoDeTitulo`), então o
-        // cartão inteiro já sai do mesmo tamanho na prática — sem precisar
-        // de uma altura fixa por fora que sobrava vazia embaixo da
-        // prioridade/data em cartões de título curto, e que cortava (via
-        // `.clipShape` abaixo) um título de duas linhas mais a Ata mais
-        // comprida do que o previsto.
+        // A altura mínima alinha os cartões e deixa espaço para títulos e nomes de atas mais longos.
         .frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
-        // Mesmo raio de todo cartão do app — o de "controle" (8pt, botão e
-        // campo) fazia este cartão parecer um componente pequeno, não a
-        // mesma superfície do cartão de conversa ao lado dele na Biblioteca.
         .cartaoPapagaio()
         .overlay(alignment: .topTrailing) {
-            // Ele saiu de dentro do `VStack` (onde ocupava uma fileira só
-            // pra si, empurrando todo o resto do cartão pra baixo) e virou
-            // um overlay solto no canto — o mesmo espaço que ele ocupava
-            // sozinho antes de mais nada agora é o próprio respiro do
-            // título com o topo do cartão.
+            // O selo sobreposto usa o espaço acima do título sem ocupar uma linha no cartão.
             Menu {
                 Button("Editar".localized, systemImage: "pencil", action: aoEditar)
                 Button(oculta ? "Mostrar".localized : "Ocultar".localized, systemImage: oculta ? "eye" : "eye.slash", action: aoOcultar)
-                // "Marcar concluída" saiu daqui: com três colunas agora, o
-                // gesto que muda o status é arrastar o cartão até a que
-                // representa o novo estado — este atalho pulava direto
-                // para Concluída, sem passar por Em andamento.
                 Button("Excluir".localized, systemImage: "trash", role: .destructive, action: aoExcluir)
             } label: {
                 Image(systemName: "ellipsis")
@@ -160,22 +108,17 @@ struct CartaoDeTarefaGeral: View {
             .padding(.top, PapagaioTema.Espaco.curto)
         }
         .overlay(alignment: .leading) {
-            // A cor da coluna virou tarja: antes só o selo de prioridade
-            // dizia algo colorido, e as três colunas do quadro ficavam
-            // visualmente idênticas — só o rótulo de texto separava uma da
-            // outra.
+            // A tarja distingue as colunas do quadro pela cor.
             Rectangle()
                 .fill(corDeStatus)
                 .frame(width: 4)
         }
-        // Depois da tarja, e não antes: é o `.clipShape` no fim da cadeia
-        // que arredonda a pontinha dela junto com o resto do cartão — antes
-        // dele, a tarja é um retângulo reto que escapava dos cantos.
+        // Depois da tarja, e não antes: é o `.clipShape` no fim da cadeia que arredonda a pontinha dela
+        // junto com o resto do cartão — antes dele, a tarja é um retângulo reto que escapava dos cantos.
         .clipShape(RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous))
         .shadow(color: PapagaioTema.destaque.opacity(0.08), radius: 10, y: 6)
-        // Só aparece opaca de novo se "Mostrar tarefas ocultas" também
-        // estiver ligado (senão nem chega a renderizar) — aqui é só o
-        // sinal visual de que esta em particular está marcada como oculta.
+        // Só aparece opaca de novo se "Mostrar tarefas ocultas" também estiver ligado (senão nem chega a
+        // renderizar) — aqui é só o sinal visual de que esta em particular está marcada como oculta.
         .opacity(oculta ? 0.5 : 1)
     }
 

@@ -2,9 +2,8 @@ import Foundation
 import PapagaioCore
 
 enum TarefasGeraisStore {
-    /// Mesma carga da aba Tarefas da conversa (`TarefasDaConversa.carregar`):
-    /// as duas telas leem a mesma chave e precisam concordar sobre quais
-    /// sugestões do resumo já foram oferecidas.
+    /// Mesma carga da aba Tarefas da conversa (`TarefasDaConversa.carregar`): as duas telas leem a mesma
+    /// chave e precisam concordar sobre quais sugestões do resumo já foram oferecidas.
     static func carregar(_ arquivo: Arquivo) -> [TarefaDaConversa] {
         let tarefas = TarefasDaConversa.carregar(
             arquivo.id,
@@ -12,10 +11,8 @@ enum TarefasGeraisStore {
             tituloDaConversa: arquivo.resumo?.titulo ?? arquivo.titulo,
             dataDaConversa: arquivo.criadoEm
         )
-        // Reaplicada a cada carga, e não só na criação: sem isto, uma
-        // tarefa cujo prazo foi ficando perto só subia de prioridade se
-        // alguém reabrisse a tela da conversa — a aba geral de Tarefas,
-        // que lê direto daqui, nunca via a promoção.
+        // Recalcula a prioridade a cada carga para que o painel geral promova tarefas conforme o prazo se
+        // aproxima.
         let ajustadas = tarefas.map(RegraDePrazoDaTarefa.ajustada)
         if ajustadas != tarefas {
             salvar(ajustadas, para: arquivo.id)
@@ -28,9 +25,7 @@ enum TarefasGeraisStore {
         UserDefaults.standard.set(dados, forKey: chave(arquivoID))
     }
 
-    /// Duplica o estado atual das tarefas para uma conversa distinta. IDs e a
-    /// origem precisam ser recriados: a cópia é uma nova conversa e não pode
-    /// compartilhar a identidade nem continuar mostrando o título antigo.
+    /// Duplica o estado atual das tarefas para uma conversa distinta.
     static func duplicar(_ arquivo: Arquivo, para copia: Arquivo) {
         let origemDaCopia = copia.resumo?.titulo ?? copia.titulo
         let tarefasCopiadas = carregar(arquivo).map { tarefa in

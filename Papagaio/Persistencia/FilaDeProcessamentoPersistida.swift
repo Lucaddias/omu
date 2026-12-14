@@ -14,15 +14,9 @@ struct PendenciaDeProcessamento: Codable, Equatable {
     var espera: EsperaDoResumo?
 }
 
-/// A fila de processamento em disco.
-///
-/// A fila da `Biblioteca` vive em memória: fechar o app com itens pendentes,
-/// ou trocar de espaço, deixava as conversas como "pronto para transcrever"
-/// sem aviso. Este arquivo guarda os pedidos — inclusive o que estava em
-/// andamento — para que sejam retomados na próxima abertura do espaço.
-///
-/// O arquivo é pequeno (uma linha por pedido) e só é tocado na `MainActor`,
-/// junto com a fila em memória.
+/// A fila de processamento em disco. Este arquivo guarda os pedidos — inclusive o que estava em andamento
+/// — para que sejam retomados na próxima abertura do espaço. O arquivo é pequeno (uma linha por pedido)
+/// e só é tocado na `MainActor`, junto com a fila em memória.
 struct FilaDeProcessamentoPersistida {
     /// Um processamento que começou duas vezes e não terminou provavelmente
     /// derruba o app; insistir a cada abertura prenderia a pessoa num ciclo.
@@ -58,15 +52,14 @@ struct FilaDeProcessamentoPersistida {
         alterar(id) { $0.tentativas += 1 }
     }
 
-    /// O processamento nem começou (faltam modelos, memória ou disco): o
-    /// pedido continua valendo e a tentativa não conta.
+    /// O processamento nem começou (faltam modelos, memória ou disco): o pedido continua valendo e a
+    /// tentativa não conta.
     func adiar(_ id: ArquivoID) {
         alterar(id) { $0.tentativas = 0 }
     }
 
-    /// A nuvem privada não entregou o resumo por algo que passa sozinho
-    /// (rede, cota, serviço fora). A transcrição já está salva: o pedido
-    /// vira "só o resumo", sem tentativa contada, e espera.
+    /// Preserve a transcrição salva e persista a tentativa apenas do resumo. Publique a transcrição se
+    /// nova para evitar reenvio à equipe.
     func adiarResumo(_ id: ArquivoID, espaco: EspacoID, espera: EsperaDoResumo) {
         var pendencias = todas()
         if let indice = pendencias.firstIndex(where: { $0.id == id.rawValue }) {

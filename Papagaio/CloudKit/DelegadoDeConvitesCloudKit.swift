@@ -10,11 +10,8 @@ extension Notification.Name {
 /// Recebe o convite aberto pelo macOS. A aceitação é feita fora da view para
 /// também funcionar quando o Papagaio ainda não estava aberto.
 final class DelegadoDeConvitesCloudKit: NSObject, NSApplicationDelegate {
-    /// Segura o encerramento enquanto uma gravação é finalizada.
-    ///
-    /// A conversa só é registrada quando a gravação para. ⌘Q, "Encerrar" no
-    /// Dock ou o logout no meio de uma reunião matavam o processo com o áudio
-    /// no disco e nenhum registro apontando para ele.
+    /// A conversa só é registrada quando a gravação para. ⌘Q, "Encerrar" no Dock ou o logout no meio de
+    /// uma reunião matavam o processo com o áudio no disco e nenhum registro apontando para ele.
     @MainActor
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard EncerramentoDoApp.haGravacaoEmCurso else { return .terminateNow }

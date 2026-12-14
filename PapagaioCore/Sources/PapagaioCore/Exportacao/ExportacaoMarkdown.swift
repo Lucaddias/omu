@@ -1,22 +1,15 @@
 import Foundation
 
-/// Representação portátil de uma gravação para exportação.
-///
-/// A geração fica no Core para que o conteúdo exportado seja testável sem
-/// SwiftUI. A escolha do destino e a cópia do anexo pertencem ao app, pois
-/// passam pela autorização do usuário no sandbox.
-/// O que só o app sabe sobre a conversa na hora de exportar: os nomes dados
-/// às vozes, a ficha e o idioma da interface. Tudo isso vive fora do
-/// `Arquivo`; sem estas opções o documento sai com os rótulos de canal, em
-/// português.
+/// A geração fica no Core para que o conteúdo exportado seja testável sem SwiftUI. A escolha do destino e
+/// a cópia do anexo pertencem ao app, pois passam pela autorização do usuário no sandbox. O que só o app
+/// sabe sobre a conversa na hora de exportar: os nomes dados às vozes, a ficha e o idioma da interface.
 public struct OpcoesDeExportacao {
     /// Traduz os rótulos fixos do documento ("Criado em", "Transcrição"…).
     public var traduzir: (String) -> String
-    /// Rótulo acústico ("S1", "eu-S2") → nome exibido. `nil` mantém a
-    /// transcrição por trecho, rotulada só pelo canal.
+    /// Rótulo acústico ("S1", "eu-S2") → nome exibido. `nil` mantém a transcrição por trecho, rotulada
+    /// só pelo canal.
     public var nomeDeVoz: ((String) -> String)?
-    /// Voz guardada para um trecho ou fala que perdeu as palavras numa
-    /// correção manual.
+    /// Voz guardada para um trecho ou fala que perdeu as palavras numa correção manual.
     public var falantePreservado: (UUID) -> String?
     /// Linhas da ficha (participantes, descrição…), já com o rótulo traduzido.
     public var ficha: [(rotulo: String, valor: String)]
@@ -73,10 +66,8 @@ public enum ExportacaoMarkdown {
                 }
             }
 
-            // Próximos passos não vira seção própria: no app eles já entram
-            // como tarefas da conversa, e o documento espelha as seções da
-            // tela (resumo, transcrição, notas, mídia, tarefas). Ter as duas
-            // listas era o mesmo conteúdo escrito duas vezes.
+            // Próximos passos não vira seção própria: no app eles já entram como tarefas da conversa, e
+            // o documento espelha as seções da tela (resumo, transcrição, notas, mídia, tarefas).
         }
 
         if !arquivo.notas.isEmpty {
@@ -105,9 +96,8 @@ public enum ExportacaoMarkdown {
         return linhas.joined(separator: "\n")
     }
 
-    /// Uma linha por fala quando há vozes separadas e o app informou os nomes
-    /// — é o que a pessoa vê na tela, com "Quem é quem?" aplicado. Sem isso,
-    /// uma linha por trecho, rotulada pelo canal.
+    /// Uma linha por fala quando há vozes separadas e o app informou os nomes — é o que a pessoa vê na
+    /// tela, com "Quem é quem?" aplicado. Sem isso, uma linha por trecho, rotulada pelo canal.
     private static func transcricao(de trechos: [Trecho], opcoes: OpcoesDeExportacao) -> [String] {
         func linha(inicio: TimeInterval, canal: String?, voz: String?, texto: String) -> String {
             let rotulo = [tempo(inicio), nomeDoFalante(canal, opcoes.traduzir), voz]
@@ -151,9 +141,8 @@ public enum ExportacaoMarkdown {
     }
 
     private static func duracao(_ segundos: TimeInterval) -> String {
-        // `Int(.nan)` e `Int(.infinity)` encerram o processo. Uma duração
-        // indefinida (mídia sem duração conhecida) não pode fechar o app ao
-        // compartilhar a conversa.
+        // `Int(.nan)` e `Int(.infinity)` encerram o processo. Uma duração indefinida (mídia sem duração
+        // conhecida) não pode fechar o app ao compartilhar a conversa.
         let total = segundos.isFinite ? Int(min(max(0, segundos), 359_999)) : 0
         return String(format: "%d:%02d", total / 60, total % 60)
     }

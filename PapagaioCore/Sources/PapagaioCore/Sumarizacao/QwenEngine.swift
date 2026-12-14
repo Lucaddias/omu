@@ -1,12 +1,9 @@
 import Foundation
 import LlamaRuntime
 
-/// A engine de sumarização do Papagaio. Não existe segunda engine ativa.
-///
-/// Passe único é o padrão: a janela de 32k do Qwen cabe uma reunião inteira de
-/// até ~3 h. Map-reduce só entra acima disso — e é o que permite o resumo
-/// conectar um assunto do início com a retomada dele no fim, que é justamente o
-/// que um modelo de 4k não faz.
+/// A engine de sumarização do Papagaio. Passe único é o padrão: a janela de 32k do Qwen cabe uma
+/// reunião inteira de até ~3 h. Map-reduce só entra acima disso — e é o que permite o resumo conectar
+/// um assunto do início com a retomada dele no fim, que é justamente o que um modelo de 4k não faz.
 public struct QwenEngine: SummarizationEngine {
     private enum ErroDeTraducao: Error, CustomStringConvertible, LocalizedError {
         /// `localizedDescription` é o que chega à tela e às notificações; sem
@@ -36,8 +33,8 @@ public struct QwenEngine: SummarizationEngine {
 
     private let contexto: ContextoLlama
 
-    /// Tamanho do chunk no modo map-reduce. ~8.000 tokens deixa espaço para o
-    /// resumo parcial na mesma janela.
+    /// Tamanho do chunk no modo map-reduce. ~8.000 tokens deixa espaço para o resumo parcial na mesma
+    /// janela.
     public static let tokensPorChunk = 8_000
     /// Um lote de tradução deixa folga para a resposta JSON no contexto e não
     /// depende do teto de 4.096 tokens de uma única geração.
@@ -62,10 +59,8 @@ public struct QwenEngine: SummarizationEngine {
         try await summarizeComCitacoesSugeridas(trechos, idiomaDeSaida: idiomaDeSaida).resumo
     }
 
-    /// O resumo e as citações **como o modelo sugeriu**, antes da validação.
-    ///
-    /// Só a avaliação usa: é o que mede quanto o modelo parafraseia, e por
-    /// que a validação contra a transcrição existe.
+    /// O resumo e as citações como o modelo sugeriu, antes da validação. Só a avaliação usa: é o que
+    /// mede quanto o modelo parafraseia, e por que a validação contra a transcrição existe.
     public func summarizeComCitacoesSugeridas(
         _ trechos: [Trecho],
         idiomaDeSaida: IdiomaDeProcessamento? = nil
@@ -81,10 +76,7 @@ public struct QwenEngine: SummarizationEngine {
             ? try await passeUnico(transcricao, idiomaDeSaida: idiomaDeSaida)
             : try await mapReduce(trechos, idiomaDeSaida: idiomaDeSaida)
 
-        // O modelo sugere; a transcrição decide. Sem esta passagem, o que
-        // chega à tela é a lembrança que o Qwen tem da conversa — texto
-        // parafraseado e `start` estimado, que leva o player para o lugar
-        // errado. Ver `ValidacaoDeCitacoes`.
+        // O modelo sugere; a transcrição decide.
         let resumo = Resumo(
             titulo: bruto.titulo,
             visaoGeral: bruto.visaoGeral,
@@ -95,10 +87,9 @@ public struct QwenEngine: SummarizationEngine {
         return (resumo, bruto.citacoes)
     }
 
-    /// Traduz os textos dos trechos mantendo a linha do tempo e o canal de
-    /// origem. As palavras do Whisper são removidas deliberadamente: depois da
-    /// tradução elas não representam mais o texto mostrado e não podem servir
-    /// de âncora de busca ou reprodução palavra a palavra.
+    /// Traduz os textos dos trechos mantendo a linha do tempo e o canal de origem. As palavras do Whisper
+    /// são removidas deliberadamente: depois da tradução elas não representam mais o texto mostrado e
+    /// não podem servir de âncora de busca ou reprodução palavra a palavra.
     public func traduzir(
         _ trechos: [Trecho],
         para idioma: IdiomaDeProcessamento
@@ -183,12 +174,8 @@ public struct QwenEngine: SummarizationEngine {
         return try await gerarComReprompt(prompt: prompt)
     }
 
-    /// Gera com a gramática e, se mesmo assim o JSON não decodificar, tenta uma
-    /// vez com a instrução de formato reforçada.
-    ///
-    /// A gramática já garante a sintaxe; o reprompt cobre o caso de a saída
-    /// estar sintaticamente válida mas semanticamente incompleta (campo
-    /// faltando por truncamento, por exemplo).
+    /// A gramática já garante a sintaxe; o reprompt cobre o caso de a saída estar sintaticamente válida
+    /// mas semanticamente incompleta (campo faltando por truncamento, por exemplo).
     private func gerarComReprompt(prompt: String) async throws -> Resumo {
         let bruto = try await contexto.completar(
             prompt: prompt,
@@ -204,9 +191,8 @@ public struct QwenEngine: SummarizationEngine {
             maxTokens: 4_096
         )
         guard let resumo = Self.decodificar(corrigido) else {
-            // A gramática foi aceita — o que falhou foi a saída, quase sempre
-            // cortada pelo limite de tokens antes de fechar o JSON.
-            // `gramaticaInvalida` dizia outra coisa ("a gramática foi recusada").
+            // A gramática foi aceita — o que falhou foi a saída, quase sempre cortada pelo limite de
+            // tokens antes de fechar o JSON.
             throw ErroDeResumo.resumoIncompleto
         }
         return resumo
@@ -222,8 +208,7 @@ public struct QwenEngine: SummarizationEngine {
 
         var parciais: [String] = []
         for chunk in chunks {
-            // Sessão nova por chunk — o `completar` limpa a memória do contexto
-            // ao final de cada chamada.
+            // Sessão nova por chunk — o `completar` limpa a memória do contexto ao final de cada chamada.
             let parcial = try await contexto.completar(
                 prompt: Self.promptParcial(Self.formatar(chunk), idiomaDeSaida: idiomaDeSaida),
                 gramatica: nil,
@@ -276,9 +261,8 @@ public struct QwenEngine: SummarizationEngine {
         }.joined(separator: "\n")
     }
 
-    /// Moldura ChatML do Qwen3.5 em volta das instruções compartilhadas
-    /// (`PromptsDoResumo`). O bloco `<think>` vazio desativa o raciocínio
-    /// antes do JSON estruturado.
+    /// Moldura ChatML do Qwen3.5 em volta das instruções compartilhadas (`PromptsDoResumo`). O bloco
+    /// `<think>` vazio desativa o raciocínio antes do JSON estruturado.
     private static func chatML(_ mensagens: PromptsDoResumo.Mensagens) -> String {
         """
         <|im_start|>system
@@ -360,9 +344,8 @@ public struct QwenEngine: SummarizationEngine {
     // MARK: - Decodificação
 
     static func decodificar(_ bruto: String) -> Resumo? {
-        // O modelo pode emitir texto antes/depois do objeto mesmo com gramática
-        // (por exemplo, se a gramática não foi aplicada). Recorta do primeiro
-        // `{` ao último `}`.
+        // O modelo pode emitir texto antes/depois do objeto mesmo com gramática (por exemplo, se a
+        // gramática não foi aplicada). Recorta do primeiro `{` ao último `}`.
         guard let inicio = bruto.firstIndex(of: "{"),
               let fim = bruto.lastIndex(of: "}"), inicio < fim
         else { return nil }
@@ -395,13 +378,11 @@ extension ContextoLlama: CicloDeVidaDeModelos.Residente {
     public nonisolated var identificador: String { QwenEngine.identificador }
 }
 
-/// Falhas do resumo que não são do runtime: dizem o que aconteceu com o
-/// conteúdo, na língua de quem usa.
+/// Falhas do resumo que não são do runtime: dizem o que aconteceu com o conteúdo, na língua de quem usa.
 public enum ErroDeResumo: Error, Equatable, CustomStringConvertible, LocalizedError {
     /// Não há fala para resumir.
     case transcricaoVazia
-    /// O modelo respondeu, mas a saída não fechou num resumo válido nem
-    /// depois da segunda tentativa.
+    /// O modelo respondeu, mas a saída não fechou num resumo válido nem depois da segunda tentativa.
     case resumoIncompleto
 
     public var description: String {

@@ -1,13 +1,9 @@
 import AppKit
 import Foundation
 
-/// Acrescenta "Salvar em…" ao painel de compartilhamento do macOS.
-///
-/// O painel do sistema lista apps e serviços — Mail, Mensagens, AirDrop — mas
-/// não oferece gravar num diretório. Como o `NSSharingServicePicker` aceita
-/// serviços próprios, entra aqui um que abre o painel de salvar. Assim
-/// "compartilhar" e "salvar no disco" ficam no mesmo lugar, que é onde a
-/// pessoa procura.
+/// Acrescenta "Salvar em…" ao painel de compartilhamento do macOS. O painel do sistema lista apps e
+/// serviços — Mail, Mensagens, AirDrop — mas não oferece gravar num diretório. Como o
+/// `NSSharingServicePicker` aceita serviços próprios, entra aqui um que abre o painel de salvar.
 final class OpcoesDeCompartilhamento: NSObject, NSSharingServicePickerDelegate, NSSharingServiceDelegate {
     private let arquivos: [URL]
     private weak var servicoSalvar: NSSharingService?

@@ -1,11 +1,9 @@
 import Foundation
 import PapagaioCore
 
-/// Uma pasta apagada, com tudo o que é preciso para trazê-la de volta.
-///
-/// Guarda os **ids das conversas** que estavam nela, e não as conversas: pasta
-/// é um rótulo, e apagá-la nunca move nem apaga áudio. Restaurar é recolocar o
-/// rótulo em quem o tinha.
+/// Uma pasta apagada, com tudo o que é preciso para trazê-la de volta. Guarda os ids das conversas que
+/// estavam nela, e não as conversas: pasta é um rótulo, e apagá-la nunca move nem apaga áudio. Restaurar
+/// é recolocar o rótulo em quem o tinha.
 struct PastaNaLixeira: Identifiable, Codable, Equatable {
     let id: UUID
     let nome: String
@@ -28,8 +26,8 @@ struct PastaNaLixeira: Identifiable, Codable, Equatable {
     }
 }
 
-/// A lixeira das pastas, no mesmo contrato das outras: listar, mandar para lá,
-/// restaurar, apagar de vez, esvaziar.
+/// A lixeira das pastas, no mesmo contrato das outras: listar, mandar para lá, restaurar, apagar de vez,
+/// esvaziar.
 enum LixeiraDePastas {
     private static let chave = "pastasNaLixeira"
 
@@ -46,20 +44,16 @@ enum LixeiraDePastas {
         salvar(atuais)
     }
 
-    /// Recria a pasta sem retirar seu retrato da lixeira. É usado durante uma
-    /// restauração parcial: se uma conversa falhar, o vínculo continua
-    /// disponível para a próxima tentativa.
+    /// Recria a pasta sem retirar seu retrato da lixeira. É usado durante uma restauração parcial: se uma
+    /// conversa falhar, o vínculo continua disponível para a próxima tentativa.
     @MainActor
     static func recriar(_ item: PastaNaLixeira) {
         PreferenciasVisuaisDoArquivo.criarPasta(item.nome)
         AparenciaDasPastas.restaurar(item.aparencia, para: item.nome)
     }
 
-    /// Recoloca o rótulo da pasta numa conversa que acabou de sair da lixeira.
-    ///
-    /// Conversa que já foi para outra pasta nesse meio-tempo **fica onde
-    /// está**: a escolha mais recente da pessoa vale mais do que o estado de
-    /// antes da exclusão.
+    /// Conversa que já foi para outra pasta nesse meio-tempo fica onde está: a escolha mais recente da
+    /// pessoa vale mais do que o estado de antes da exclusão.
     @MainActor
     static func devolverRotulo(_ nome: String, para id: ArquivoID) {
         guard PreferenciasVisuaisDoArquivo.pasta(id) == nil else { return }
@@ -70,11 +64,8 @@ enum LixeiraDePastas {
         salvar(itens().filter { $0.id != item.id })
     }
 
-    /// Tira uma conversa da pasta apagada sem restaurar a pasta.
-    ///
-    /// Usado quando a pessoa restaura só um arquivo de dentro dela: a pasta
-    /// segue na lixeira, mas deixa de reclamar aquele arquivo — senão
-    /// restaurá-la depois tentaria trazer de volta algo que já voltou.
+    /// Usado quando a pessoa restaura só um arquivo de dentro dela: a pasta segue na lixeira, mas deixa de
+    /// reclamar aquele arquivo — senão restaurá-la depois tentaria trazer de volta algo que já voltou.
     static func desvincular(_ id: ArquivoID) {
         let atuais = itens().map { item -> PastaNaLixeira in
             guard item.conversas.contains(id.rawValue) else { return item }

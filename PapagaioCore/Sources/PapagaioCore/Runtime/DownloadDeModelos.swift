@@ -41,12 +41,9 @@ public enum ErroDownload: Error, CustomStringConvertible, LocalizedError {
     }
 }
 
-/// Baixa os pesos GGUF, com retomada em queda de conexão e verificação de
-/// SHA-256 por artefato.
-///
-/// **Os pesos nunca vão no bundle** — são dados baixados depois da instalação.
-/// É o que mantém o app dentro da guideline 2.5.2 da App Store (R-6) e o que
-/// permite um `.app` de tamanho normal para modelos grandes.
+/// Baixa os pesos GGUF, com retomada em queda de conexão e verificação de SHA-256 por artefato. Os pesos
+/// nunca vão no bundle — são dados baixados depois da instalação. É o que mantém o app dentro da
+/// guideline 2.5.2 da App Store (R-6) e o que permite um `.app` de tamanho normal para modelos grandes.
 public actor DownloadDeModelos {
     // Compartilhada entre instâncias: dois baixadores podem apontar à mesma pasta.
     private static let fila = FilaEstrita()
@@ -58,12 +55,7 @@ public actor DownloadDeModelos {
         self.sessao = sessao
     }
 
-    /// Baixa um peso, retomando de onde parou se houver arquivo parcial.
-    ///
-    /// A retomada usa `Range:` HTTP sobre um arquivo `.parcial` no disco, e não
-    /// `URLSessionDownloadTask.cancel(byProducingResumeData:)`: o resume data da
-    /// Apple não sobrevive a um encerramento do app, e um modelo de vários GB é grande demais
-    /// para recomeçar do zero por causa disso.
+    /// Retoma via Range HTTP e arquivo parcial em disco para sobreviver ao encerramento do app.
     public func baixar(
         _ peso: PesoDeModelo,
         aoProgredir: @escaping @Sendable (ProgressoDownload) -> Void = { _ in }
@@ -91,10 +83,8 @@ public actor DownloadDeModelos {
                 aoProgredir(ProgressoDownload(peso: peso, bytesRecebidos: peso.bytes, bytesTotais: peso.bytes))
                 return destino
             } catch let erro as ErroDownload {
-                // Cópia truncada ou revisão antiga com o mesmo nome: deixá-la
-                // ali fazia "Baixar" falhar para sempre, até alguém apagar o
-                // arquivo à mão dentro do container. Sai o arquivo ruim e o
-                // download segue do começo.
+                // Cópia truncada ou revisão antiga com o mesmo nome: deixá-la ali fazia "Baixar" falhar
+                // para sempre, até alguém apagar o arquivo à mão dentro do container.
                 switch erro {
                 case .checksumInvalido, .tamanhoInvalido:
                     try FileManager.default.removeItem(at: destino)
@@ -133,10 +123,7 @@ public actor DownloadDeModelos {
             requisicao.setValue("bytes=\(jaBaixado)-", forHTTPHeaderField: "Range")
         }
 
-        // O corpo chega em blocos, pelo delegate. `sessao.bytes(for:)` entrega
-        // um byte por iteração: nos 9 GB dos pesos eram ~9 bilhões de voltas
-        // de laço, com CPU alta e um teto de velocidade bem abaixo do que
-        // uma conexão rápida permite.
+        // Recebe blocos pelo delegate para evitar uma iteração por byte em downloads de vários gigabytes.
         let receptor = ReceptorDeBlocos()
         let sessaoDeBlocos = URLSession(
             configuration: sessao.configuration, delegate: receptor, delegateQueue: nil
@@ -154,8 +141,8 @@ public actor DownloadDeModelos {
                 )
             } catch {
                 tarefa.cancel()
-                // O cancelamento da tarefa chega como `URLError(.cancelled)`;
-                // para quem chama, cancelar é cancelar.
+                // O cancelamento da tarefa chega como `URLError(.cancelled)`; para quem chama, cancelar é
+                // cancelar.
                 if Task.isCancelled { throw CancellationError() }
                 throw error
             }
@@ -280,12 +267,9 @@ public actor DownloadDeModelos {
     }
 }
 
-/// Entrega a resposta e o corpo de um download em blocos, na ordem em que a
-/// rede os traz.
-///
-/// O fluxo não tem limite próprio, então quem controla a memória é este
-/// receptor: se o disco ficar para trás, a tarefa é suspensa até o
-/// consumidor avisar (`consumiu`) que escreveu o que já tinha recebido.
+/// Entrega a resposta e o corpo de um download em blocos, na ordem em que a rede os traz. O fluxo não tem
+/// limite próprio, então quem controla a memória é este receptor: se o disco ficar para trás, a tarefa
+/// é suspensa até o consumidor avisar (`consumiu`) que escreveu o que já tinha recebido.
 private final class ReceptorDeBlocos: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     enum Evento: Sendable {
         case resposta(URLResponse)

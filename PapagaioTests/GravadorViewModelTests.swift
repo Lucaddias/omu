@@ -3,9 +3,8 @@ import PapagaioCore
 import Testing
 @testable import Papagaio
 
-// Regras do gravador que não dependem de microfone: o que é aceito em cada
-// estado e o que nunca pode derrubar uma gravação em curso. O estado inicial é
-// injetado; nenhuma sessão de áudio real é aberta.
+// Regras do gravador que não dependem de microfone: o que é aceito em cada estado e o que nunca pode
+// derrubar uma gravação em curso. O estado inicial é injetado; nenhuma sessão de áudio real é aberta.
 
 @MainActor
 private func gravadorDeTeste(_ estado: GravadorViewModel.Estado) throws -> (GravadorViewModel, URL) {
@@ -14,7 +13,6 @@ private func gravadorDeTeste(_ estado: GravadorViewModel.Estado) throws -> (Grav
     return (GravadorViewModel(armazenamento: Armazenamento(raiz: raiz), estadoInicial: estado), raiz)
 }
 
-// GV-05
 @MainActor
 @Test("Notas e marcadores são aceitos com a gravação pausada")
 func notasDuranteAPausa() throws {
@@ -44,7 +42,6 @@ func notasForaDaGravacao() throws {
     #expect(gravador.rascunhoDaNota == "solta")
 }
 
-// B-03
 @MainActor
 @Test("Importar durante a gravação é recusado sem mexer no estado dela", arguments: [
     GravadorViewModel.Estado.gravando, .pausado,
@@ -83,7 +80,6 @@ func importacaoQueFalha() async throws {
     #expect(!gravador.importando)
 }
 
-// GV-04
 @MainActor
 @Test("Cancelar com confirmação só descarta quando a pessoa confirma")
 func cancelamentoPedeConfirmacao() async throws {

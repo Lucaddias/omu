@@ -4,24 +4,12 @@ struct LinhaDeTarefaDaConversa: View {
     let tarefa: TarefaDaConversa
     let aoAlternarConclusao: () -> Void
     let aoEditar: () -> Void
-    /// Escondida uma a uma, independente da seção — ver `SecaoDeTarefas` e
-    /// `TarefasOcultasStore`.
+    /// Escondida uma a uma, independente da seção — ver `SecaoDeTarefas` e `TarefasOcultasStore`.
     let oculta: Bool
     let aoOcultar: () -> Void
 
-    /// Largura medida da própria linha — e não mais `ViewThatFits` decidindo
-    /// sozinho entre `conteudoHorizontal` e `conteudoCompacto`.
-    ///
-    /// `tituloDaTarefa` tem `maxWidth: .infinity` (precisa, para esticar
-    /// quando sobra espaço) — e é exatamente isso que confundia o
-    /// `ViewThatFits`: pedido para testar se `conteudoHorizontal` cabe, ele
-    /// media o texto do título sem quebrar linha, não no mínimo de 160pt que
-    /// a `.frame` permite. Um título comprido ("Configurar o fluxo de
-    /// compilação...") fazia essa largura "ideal" estourar qualquer janela,
-    /// e a linha caía pro layout empilhado mesmo numa tela bem larga — com
-    /// as duas linhas vizinhas (títulos mais curtos) continuando na
-    /// horizontal ao lado dela. Resultado: uma linha bem mais alta que as
-    /// outras, sem motivo real de espaço.
+    /// Meça a linha disponível. ViewThatFits mede o título sem quebra, acima do mínimo de 160 pt, e pode
+    /// empilhar uma linha que cabe na horizontal.
     @State private var larguraDaLinha: CGFloat?
 
     private var concluida: Bool { tarefa.status == .concluida }
@@ -29,21 +17,13 @@ struct LinhaDeTarefaDaConversa: View {
         tarefa.prazo?.formatted(.dateTime.day().month().year()) ?? "Sem deadline".localized
     }
 
-    /// Comparando dia com dia, não hora com hora — mesmo critério de
-    /// `CartaoDeTarefaGeral.atrasada`. Sem seção própria (ver o motivo em
-    /// `TarefasDaConversaView`), mas continua marcada aqui na própria
-    /// linha, na coluna que normalmente mostra o status.
+    /// Comparando dia com dia, não hora com hora — mesmo critério de `CartaoDeTarefaGeral.atrasada`.
     private var atrasada: Bool {
         guard let prazo = tarefa.prazo, !concluida, !tarefa.atrasoFoiReconhecido else { return false }
         return Calendar.current.startOfDay(for: prazo) < Calendar.current.startOfDay(for: Date())
     }
 
-    /// Soma dos mínimos de `conteudoHorizontal`: botão (22) + título (160) +
-    /// 4 separadores (1pt cada) + 4 colunas de metadado (96+130+96+104) +
-    /// botão de ocultar (34) + botão de editar (34) + os espaços
-    /// `Espaco.medio`/`Espaco.minimo` entre os itens vizinhos. Abaixo disso,
-    /// `conteudoHorizontal` de verdade não cabe — não é só o título
-    /// encolhendo, é tudo espremido.
+    /// Abaixo disso, `conteudoHorizontal` não cabe — não é só o título encolhendo, é tudo espremido.
     private static let larguraMinimaHorizontal: CGFloat = 830
 
     var body: some View {
@@ -144,10 +124,7 @@ struct LinhaDeTarefaDaConversa: View {
         }
     }
 
-    /// "Atrasada" no lugar do status literal quando o prazo já passou — a
-    /// pessoa continua sabendo que a tarefa está "Não iniciado" ou "Em
-    /// andamento" por baixo (é isso que muda ao arrastar entre seções),
-    /// mas o que precisa saltar aos olhos aqui é que ela está vencida.
+    /// O selo destaca o atraso, preservando o status original usado ao arrastar entre seções.
     private var seloDeStatus: some View {
         Group {
             if atrasada {

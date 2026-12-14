@@ -1,20 +1,7 @@
 import Foundation
 
-/// Reclassifica, uma única vez, as tarefas "Em andamento" gravadas antes de
-/// existir a coluna "Não iniciado".
-///
-/// Até esta versão só havia dois estados, e toda tarefa nascia em "Em
-/// andamento" — inclusive as que ninguém tinha sequer aberto ainda. Era o
-/// "resto" do sistema antigo, não um sinal de que alguém começou a trabalhar
-/// nela. Com "Não iniciado" existindo agora como estado de nascença, deixar
-/// essas tarefas onde estavam faria todo o histórico da pessoa aparecer como
-/// se já estivesse em progresso — exatamente o que a coluna nova existe para
-/// não fingir.
-///
-/// Só toca em "Em andamento": tarefas concluídas continuam concluídas, e
-/// qualquer tarefa que a própria pessoa mover para "Em andamento" depois desta
-/// migração — inclusive de volta — não é mexida de novo, porque isto roda uma
-/// vez só.
+/// A migração única corrige “Em andamento”, que era o padrão até existir “Não iniciado”.
+/// Preserva concluídas e movimentações feitas depois da migração.
 enum MigracaoDeStatusDeTarefas {
     private static let chaveDeControle = "migracaoStatusTarefaNaoIniciado.v1"
     private static let prefixoDeChave = "tarefasDaConversa."

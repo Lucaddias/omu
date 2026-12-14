@@ -53,9 +53,8 @@ enum DossieDaConversa {
         ExportacaoMarkdown.nomeDeArquivo(para: arquivo)
     }
 
-    /// Escreve o fallback Markdown numa raiz temporária exclusiva, para que o
-    /// mesmo ciclo de vida dos ZIPs consiga descartá-lo depois do
-    /// compartilhamento.
+    /// Escreve o fallback Markdown numa raiz temporária exclusiva, para que o mesmo ciclo de vida dos ZIPs
+    /// consiga descartá-lo depois do compartilhamento.
     static func markdownTemporario(arquivo: Arquivo) throws -> URL {
         let fm = FileManager.default
         let raiz = fm.temporaryDirectory
@@ -71,12 +70,8 @@ enum DossieDaConversa {
         }
     }
 
-    /// Monta um `.zip` com o documento e o áudio da conversa.
-    ///
-    /// Zip, e não pasta: pasta solta não se anexa em e-mail nem em mensagem.
-    /// A compactação sai do `NSFileCoordinator` com a opção `.forUploading`,
-    /// que é a mesma coisa que o Finder faz em "Comprimir" — sem dependência
-    /// externa e sem escrever um compactador à mão.
+    /// Monta um `.zip` com o documento e o áudio da conversa. Zip, e não pasta: pasta solta não se anexa
+    /// em e-mail nem em mensagem.
     static func pacoteComAudio(arquivo: Arquivo, audioPrincipal: URL) throws -> URL {
         let base = nomeDeArquivo(para: arquivo).replacingOccurrences(of: ".md", with: "")
         let fm = FileManager.default
@@ -85,16 +80,15 @@ enum DossieDaConversa {
         let pasta = raizDoPacote
             .appendingPathComponent(base, isDirectory: true)
         try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
-        // O zip de saída é independente da pasta montada aqui. Esta cópia
-        // intermediária pode conter horas de áudio e antes ficava no tmp a
-        // cada exportação, mesmo quando tudo dava certo.
+        // O zip de saída é independente da pasta montada aqui. Esta cópia intermediária pode conter horas
+        // de áudio e antes ficava no tmp a cada exportação, mesmo quando tudo dava certo.
         defer { try? fm.removeItem(at: raizDoPacote) }
 
         try gerar(arquivo: arquivo)
             .write(to: pasta.appendingPathComponent("\(base).md"), atomically: true, encoding: .utf8)
 
-        // O canal do sistema viaja junto quando existe: sem ele, uma gravação
-        // de dois canais chegaria pela metade.
+        // O canal do sistema viaja junto quando existe: sem ele, uma gravação de dois canais chegaria pela
+        // metade.
         let candidatos = [
             audioPrincipal,
             audioPrincipal.deletingLastPathComponent().appendingPathComponent(Armazenamento.Nome.sistema),
@@ -110,9 +104,8 @@ enum DossieDaConversa {
             )
         }
 
-        // Duas variáveis de erro, e não uma: `&erroDoCoordenador` já está em
-        // acesso exclusivo durante a chamada, então escrever nela de dentro do
-        // bloco seria acesso sobreposto — o compilador barra.
+        // Duas variáveis de erro, e não uma: `&erroDoCoordenador` já está em acesso exclusivo durante a
+        // chamada, então escrever nela de dentro do bloco seria acesso sobreposto — o compilador barra.
         var erroDoCoordenador: NSError?
         var erroDaCopia: Error?
         var destino: URL?
@@ -151,13 +144,8 @@ enum DossieDaConversa {
         return destino
     }
 
-    /// Uma pasta com **tudo** de cada conversa: documento, áudios e anexos.
-    ///
-    /// Compartilhar uma pasta é compartilhar o projeto inteiro — mandar só os
-    /// documentos deixaria de fora justamente as fotos, os PDFs e o áudio que
-    /// alguém anexou ali de propósito. Uma subpasta por conversa, com o nome
-    /// dela, porque dez arquivos `microfone.wav` no mesmo nível não se
-    /// distinguem.
+    /// Uma pasta com tudo de cada conversa: documento, áudios e anexos. Uma subpasta por conversa, com o
+    /// nome dela, porque dez arquivos `microfone.wav` no mesmo nível não se distinguem.
     static func pastaComTudo(
         nome: String,
         conversas: [(arquivo: Arquivo, audio: URL)]
@@ -181,8 +169,8 @@ enum DossieDaConversa {
                     encoding: .utf8
                 )
 
-                // Os dois canais quando existem: uma gravação de microfone e
-                // sistema chegaria pela metade só com o principal.
+                // Os dois canais quando existem: uma gravação de microfone e sistema chegaria pela metade
+                // só com o principal.
                 let audios = [
                     audio,
                     audio.deletingLastPathComponent().appendingPathComponent(Armazenamento.Nome.sistema),
@@ -220,9 +208,8 @@ enum DossieDaConversa {
         }
     }
 
-    /// Descarta a raiz temporária criada por `pastaComTudo`. A validação
-    /// impede que uma URL externa ou a própria pasta temporária do sistema
-    /// seja removida por engano.
+    /// Descarta a raiz temporária criada por `pastaComTudo`. A validação impede que uma URL externa ou a
+    /// própria pasta temporária do sistema seja removida por engano.
     static func descartarPastaTemporaria(_ pasta: URL) {
         let fm = FileManager.default
         let temporario = fm.temporaryDirectory.standardizedFileURL
@@ -234,10 +221,8 @@ enum DossieDaConversa {
         try? fm.removeItem(at: raizDoPacote)
     }
 
-    /// Descarta o zip temporário produzido para uma exportação direta. O
-    /// arquivo só é seguro de remover depois que a cópia para o destino da
-    /// pessoa terminou; compartilhamentos continuam responsáveis por mantê-lo
-    /// enquanto o serviço do macOS o consome.
+    /// O arquivo só é seguro de remover depois que a cópia para o destino da pessoa terminou;
+    /// compartilhamentos continuam responsáveis por mantê-lo enquanto o serviço do macOS o consome.
     static func descartarArquivoTemporario(_ arquivo: URL) {
         let fm = FileManager.default
         let temporario = fm.temporaryDirectory.standardizedFileURL
@@ -249,9 +234,8 @@ enum DossieDaConversa {
         try? fm.removeItem(at: raizDoPacote)
     }
 
-    /// Compacta uma pasta, do mesmo jeito que o "Comprimir" do Finder.
-    ///
-    /// Zip porque pasta solta não se anexa em e-mail nem em mensagem.
+    /// Compacta uma pasta, do mesmo jeito que o "Comprimir" do Finder. Zip porque pasta solta não se anexa
+    /// em e-mail nem em mensagem.
     static func zipar(_ pasta: URL) throws -> URL {
         let fm = FileManager.default
         let nomeDoArquivo = pasta.lastPathComponent

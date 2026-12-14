@@ -25,11 +25,9 @@ public enum ErroMCP: LocalizedError, Equatable {
     }
 }
 
-/// Árvore de valor JSON tipada e `Sendable` — a resposta crua de um tool MCP.
-///
-/// `JSONSerialization` devolve `Any`, que não atravessa fronteiras de actor
-/// em Swift 6. Tudo que atravessa (respostas do servidor, argumentos de
-/// tools) usa esta árvore; o `MapeadorGranola` a converte para o domínio.
+/// Árvore de valor JSON tipada e `Sendable` — a resposta crua de um tool MCP. `JSONSerialization` devolve
+/// `Any`, que não atravessa fronteiras de actor em Swift 6. Tudo que atravessa (respostas do servidor,
+/// argumentos de tools) usa esta árvore; o `MapeadorGranola` a converte para o domínio.
 public enum ValorJSON: Sendable, Equatable {
     case objeto([String: ValorJSON])
     case lista([ValorJSON])
@@ -98,24 +96,9 @@ extension [String: ValorJSON] {
     }
 }
 
-/// Cliente mínimo do Model Context Protocol sobre **Streamable HTTP**
-/// (spec 2025-03-26): `initialize` + `tools/call`, JSON-RPC 2.0.
-///
-/// Tudo que o Granola (e qualquer servidor MCP futuro) precisa aqui é chamar
-/// um tool e receber o `result` decodificado. Feito à mão de propósito: o
-/// projeto não tem dependências externas, e o subset é pequeno o bastante
-/// para caber em um arquivo.
-///
-/// Fluxo por debaixo dos panos:
-/// 1. `GET /` — entrega o `Mcp-Session-Id` (quando o servidor usa);
-/// 2. `POST initialize` — negocia a versão do protocolo;
-/// 3. `POST tools/call` — o trabalho real, reenviado uma vez após 401.
-///
-/// O token de autorização vem da closure `fornecerToken` (a `SessaoOAuth`),
-/// chamada a cada requisição. Em 401/403 a requisição é repetida **uma**
-/// vez com `forcarRenovacao: true` — o fornecedor renova (ou re-executa o
-/// fluxo OAuth) e a chamada sobrevive sozinha. Se o renovado também falhar,
-/// o erro `naoAutenticado` sobe para o chamador.
+/// Streamable HTTP 2025-03-26 com JSON-RPC 2.0: GET obtém a sessão opcional, initialize negocia a versão e
+/// tools/call executa a ferramenta. O fornecedor entrega o token por requisição. Em 401/403, renova uma vez
+/// e propaga naoAutenticado se falhar novamente.
 public actor ClienteMCP {
     /// Versão do protocolo negociada no `initialize`.
     nonisolated public static let versaoDoProtocolo = "2025-03-26"
@@ -190,9 +173,8 @@ public actor ClienteMCP {
                 parametros: ["name": metodo, "arguments": parametros]
             )
         } catch ErroMCP.naoAutenticado where tentativa == 0 {
-            // Token revogado no servidor (401/403): renova forçando e repete
-            // uma vez. Se a renovação desencadear o fluxo OAuth completo,
-            // esta chamada sobrevive ao período de autorização.
+            // Token revogado no servidor (401/403): renova forçando e repete uma vez. Se a renovação
+            // desencadear o fluxo OAuth completo, esta chamada sobrevive ao período de autorização.
             _ = try await fornecerToken(true)
             return try await chamarUmaVez(metodo: metodo, parametros: parametros, tentativa: 1)
         }
@@ -207,9 +189,8 @@ public actor ClienteMCP {
         }
         if let saida = raiz["content"] as? [[String: Any]],
            saida.contains(where: { $0["type"] as? String == "text" }) {
-            // Servidores que entregam o resultado como conteúdo textual puro
-            // (typeless) — o Granola devolve JSON estruturado, mas aceitar o
-            // texto mantém o cliente utilizável com qualquer servidor.
+            // Aceita conteúdo textual sem tipo para interoperar com servidores que não retornam JSON
+            // estruturado.
             let texto = saida.compactMap { $0["text"] as? String }.joined(separator: "\n")
             if let bruto = texto.data(using: .utf8),
                let decodificado = try? JSONSerialization.jsonObject(with: bruto),
@@ -226,10 +207,7 @@ public actor ClienteMCP {
         return arvore
     }
 
-    /// Envia um pedido JSON-RPC e devolve o `result` cru (sem envelope).
-    ///
-    /// Aceita respostas JSON puras e `text/event-stream` (linhas `data:`);
-    /// o streamable HTTP do MCP entrega as duas formas conforme o servidor.
+    /// Retorna o result do JSON-RPC e aceita os dois formatos do transporte MCP, JSON e text/event-stream.
     private func enviar(metodo: String, parametros: [String: Any]) async throws -> Any {
         let token = try await fornecerToken(false)
         let id = UUID().uuidString

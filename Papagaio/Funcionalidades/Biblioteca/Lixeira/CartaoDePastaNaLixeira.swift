@@ -1,15 +1,12 @@
 import PapagaioCore
 import SwiftUI
 
-/// Uma pasta apagada, no mesmo formato dos outros itens da lixeira.
-///
-/// A descrição insiste num ponto que o resto da tela pode sugerir errado: aqui
-/// não há arquivo nenhum guardado. Pasta é rótulo, as conversas continuam na
-/// biblioteca, e restaurar apenas recoloca o rótulo em quem o tinha.
+/// Uma pasta apagada, no mesmo formato dos outros itens da lixeira. A descrição insiste num ponto que o
+/// resto da tela pode sugerir errado: aqui não há arquivo nenhum guardado. Pasta é rótulo, as conversas
+/// continuam na biblioteca, e restaurar apenas recoloca o rótulo em quem o tinha.
 struct CartaoDePastaNaLixeira: View {
     let item: PastaNaLixeira
-    /// As conversas que foram para a lixeira junto com a pasta, na ordem em
-    /// que estavam nela.
+    /// As conversas que foram para a lixeira junto com a pasta, na ordem em que estavam nela.
     let conversas: [Arquivo]
     let aoRestaurar: () -> Void
     let aoRestaurarConversa: (Arquivo) -> Void
@@ -91,17 +88,13 @@ struct CartaoDePastaNaLixeira: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            // A lista existe para dar a escolha por arquivo. Sem ela, restaurar
-            // seria tudo ou nada — e quem apagou uma pasta de doze conversas
-            // muitas vezes quer só uma de volta.
+            // A lista existe para dar a escolha por arquivo. Sem ela, restaurar seria tudo ou nada — e quem
+            // apagou uma pasta de doze conversas muitas vezes quer só uma de volta.
             if !conversas.isEmpty {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(conversas) { arquivo in
-                            // Sem `.lineLimit`: um título comprido só deixa
-                            // esta linha da lista mais alta — a `ScrollView`
-                            // em volta já rola verticalmente de qualquer
-                            // jeito, então não precisa cortar com "...".
+                            // Deixe o título quebrar em várias linhas. A lista já rola verticalmente.
                             HStack(spacing: PapagaioTema.Espaco.curto) {
                                 Text(arquivo.resumo?.titulo ?? arquivo.titulo)
                                     .font(.callout)

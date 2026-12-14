@@ -26,12 +26,11 @@ struct GradeDePastas: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-            // Sem o título "Pastas": o filtro logo acima já está marcado como
-            // Pastas, e repetir a palavra a 40pt de distância não informa nada.
-            // O botão herda a posição dele, à esquerda, onde a leitura começa.
+            // Sem o título "Pastas": o filtro logo acima já está marcado como Pastas, e repetir a palavra
+            // a 40pt de distância não informa nada.
             if !ocultarCriacao {
-                // Mesma linha de sempre, só que o botão foi para a direita —
-                // o `Spacer` agora vem antes dele, não depois.
+                // Mesma linha de sempre, só que o botão foi para a direita — o `Spacer` agora vem antes
+                // dele, não depois.
                 HStack {
                     Spacer()
 
@@ -51,9 +50,8 @@ struct GradeDePastas: View {
                 .frame(minHeight: 220)
                 .cartaoPapagaio()
             } else {
-                // Colunas mais estreitas e espaçamento menor: são fileiras de
-                // 56pt, não cartões — com a grade antiga sobrariam vãos
-                // enormes entre elas.
+                // Colunas mais estreitas e espaçamento menor: são fileiras de 56pt, não cartões — com a
+                // grade antiga sobrariam vãos enormes entre elas.
                 let colunas = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: PapagaioTema.Espaco.medio, alignment: .top)]
 
                 LazyVGrid(columns: colunas, spacing: PapagaioTema.Espaco.curto) {
@@ -96,11 +94,7 @@ struct CartaoDePasta: View {
     @State private var menuAberto = false
     @State private var ajuste: AjusteDeImagem = .preencher
 
-    // Mesma escolha dos cartões de conversa: "Com capa" pinta a fileira
-    // inteira na cor da pasta; "Compacto" usa a superfície neutra do cartão
-    // compacto, com a cor só na tarja da esquerda — a identidade das pastas
-    // acompanha a dos cartões, e não fica descombinando quando a pessoa troca
-    // o modelo em Configurações.
+    // As pastas seguem o modelo de cartão escolhido para as conversas, com cor de capa ou tarja lateral.
     @AppStorage(ModeloDeCartao.chave) private var modeloBruto = ModeloDeCartao.padrao.rawValue
 
     private var modelo: ModeloDeCartao {
@@ -112,20 +106,14 @@ struct CartaoDePasta: View {
         return AparenciaDasPastas.imagem(de: pasta.nome)
     }
 
-    /// A cor do texto da fileira no modelo "Com capa".
-    ///
-    /// Sem cor, a fileira é a própria superfície do tema — que já é escura no
-    /// modo escuro. `textoLegivel` mede uma cor fixa e não enxerga a troca de
-    /// aparência; aqui o certo é a cor de texto do tema.
+    /// A cor do texto da fileira no modelo "Com capa". `textoLegivel` mede uma cor fixa e não enxerga a
+    /// troca de aparência; aqui o certo é a cor de texto do tema.
     private var corDoTexto: Color {
         semCor ? PapagaioTema.texto : cor.textoLegivel
     }
 
-    /// A cor do nome da pasta, nos dois modelos.
-    ///
-    /// "Com capa" com imagem é sempre branco (o véu escuro garante o
-    /// contraste); sem imagem, segue `corDoTexto`. No compacto o fundo é
-    /// neutro — mesma cor de texto de qualquer outro cartão desse modelo.
+    /// A cor do nome da pasta, nos dois modelos. "Com capa" com imagem é sempre branco (o véu escuro
+    /// garante o contraste); sem imagem, segue `corDoTexto`.
     private var corDoTextoPrincipal: Color {
         guard modelo == .comCapa else { return PapagaioTema.texto }
         return imagem == nil ? corDoTexto : .white
@@ -136,9 +124,8 @@ struct CartaoDePasta: View {
         return (imagem == nil ? corDoTexto : .white).opacity(0.8)
     }
 
-    /// A borda da fileira: no compacto ela é a mesma moldura sutil dos
-    /// cartões de conversa desse modelo, e não a lógica de "sem cor e sem
-    /// imagem" que só faz sentido quando o fundo é a cor da pasta.
+    /// A borda da fileira: no compacto ela é a mesma moldura sutil dos cartões de conversa desse modelo, e
+    /// não a lógica de "sem cor e sem imagem" que só faz sentido quando o fundo é a cor da pasta.
     private var corDaBorda: Color {
         if selecionado {
             return modelo == .comCapa ? corDoTexto.opacity(0.7) : PapagaioTema.destaque
@@ -151,17 +138,11 @@ struct CartaoDePasta: View {
 
     var body: some View {
         Button(action: acao) {
-            // Uma fileira, e não um cartão alto.
-            //
-            // Pasta é um rótulo: nome, cor e um menu. O cartão grande dedicava
-            // 168pt de altura a mostrar duas linhas de texto, e a grade de
-            // vinte pastas virava três telas de rolagem. Na fileira cabem
-            // quatro por linha e a lista inteira fica visível de uma vez —
-            // que é o que se quer de um índice.
+            // Uma fileira, e não um cartão alto. O cartão grande dedicava 168pt de altura a mostrar duas
+            // linhas de texto, e a grade de vinte pastas virava três telas de rolagem.
             HStack(spacing: PapagaioTema.Espaco.medio) {
-                // No modelo compacto a cor já mora na tarja da esquerda — o
-                // quadradinho repetiria a mesma informação duas vezes na
-                // mesma fileira.
+                // No modelo compacto a cor já mora na tarja da esquerda — o quadradinho repetiria a mesma
+                // informação duas vezes na mesma fileira.
                 if modelo == .comCapa {
                     marca
                 }
@@ -169,19 +150,15 @@ struct CartaoDePasta: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(pasta.nome)
                         .font(.callout.weight(.semibold))
-                        // Com imagem no fundo, o texto é sempre claro: o véu
-                        // escuro garante o contraste, e a cor da pasta não diz
-                        // mais nada sobre o que está atrás do nome. No modelo
-                        // compacto o fundo é neutro, então o texto usa a cor
-                        // de texto do tema, como qualquer outro cartão dele.
+                        // Com imagem no fundo, o texto é sempre claro: o véu escuro garante o contraste, e
+                        // a cor da pasta não diz mais nada sobre o que está atrás do nome.
                         .foregroundStyle(corDoTextoPrincipal)
                         .lineLimit(1)
                     .minimumScaleFactor(0.82)
                         .truncationMode(.tail)
 
-                    // A contagem de volta à face da fileira: escondida só no
-                    // hover, ela obrigava a apontar o mouse em cada pasta para
-                    // responder "vale a pena abrir esta?".
+                    // A contagem de volta à face da fileira: escondida só no hover, ela obrigava a apontar
+                    // o mouse em cada pasta para responder "vale a pena abrir esta?".
                     Text(textoDaQuantidade)
                         .font(.caption)
                         .foregroundStyle(corDoTextoSecundario)
@@ -194,22 +171,13 @@ struct CartaoDePasta: View {
                 menuDaPasta
             }
             .padding(.horizontal, PapagaioTema.Espaco.medio)
-            // No compacto, a tarja mora na borda esquerda do cartão — o mesmo
-            // recuo extra que o cartão de conversa dá ao título, para o texto
-            // não encostar nela.
+            // No compacto, a tarja mora na borda esquerda do cartão — o mesmo recuo extra que o cartão de
+            // conversa dá ao título, para o texto não encostar nela.
             .padding(.leading, modelo == .compacto ? PapagaioTema.Espaco.curto : 0)
             .frame(height: 56)
             .frame(maxWidth: .infinity)
-            // A fileira **é** a cor da pasta no modelo "Com capa"; no
-            // compacto ela é a mesma superfície neutra do cartão de conversa
-            // compacto — a cor sobra para a tarja.
-            //
-            // Com a cor presa ao quadradinho de 34pt, era preciso caçar o
-            // ícone para saber de quem era a linha; pintada, a pasta se
-            // reconhece de longe, que é o motivo de existir cor aqui.
-            // `background { }` com `clipShape`, e não `background(_:in:)`: a
-            // versão com forma só aceita `ShapeStyle`, e aqui o fundo pode ser
-            // uma imagem — que é uma View.
+            // A cor identifica a pasta na fileira com capa ou na tarja compacta. Recorte o background com
+            // clipShape porque a imagem é View, não ShapeStyle.
             .background {
                 if modelo == .comCapa {
                     fundo
@@ -217,15 +185,8 @@ struct CartaoDePasta: View {
                     PapagaioTema.superficie
                 }
             }
-            // A tarja **antes** do `.clipShape`, e não depois.
-            //
-            // Depois dele, a tarja é um retângulo reto por cima de um
-            // cartão já arredondado — ela ultrapassa os cantos em vez de
-            // acompanhá-los, e parece uma linha colada por cima, e não uma
-            // borda que pertence ao cartão. Antes do corte, ela é recortada
-            // junto com o resto: os cantos dela arredondam com os do
-            // cartão, exatamente como já acontece na tarja dos cartões de
-            // conversa e nos cartões de tarefa.
+            // Posicione a tarja antes de clipShape para que o recorte arredonde os cantos junto com o
+            // cartão.
             .overlay(alignment: .leading) {
                 if modelo == .compacto {
                     Rectangle().fill(cor).frame(width: 4)
@@ -242,9 +203,7 @@ struct CartaoDePasta: View {
         }
         .buttonStyle(.plain)
         .help("\(pasta.nome) · \(textoDaQuantidade)")
-        // Botão direito, e não mais um ícone no cartão: personalizar é raro
-        // perto de abrir, e um segundo alvo clicável dentro de um cartão que
-        // inteiro já é um botão confunde quem só quer entrar na pasta.
+        // O menu de contexto oferece personalização sem adicionar outro botão dentro do cartão.
         .contextMenu {
             Button("Editar…".localized, systemImage: "pencil") {
                 escolhendoAparencia = true
@@ -262,9 +221,8 @@ struct CartaoDePasta: View {
             Button("Apagar pasta".localized, role: .destructive, action: aoApagar)
             Button("Cancelar".localized, role: .cancel) {}
         } message: {
-            // O texto diz o que `PastasDaBiblioteca.apagar` faz de fato: as
-            // conversas vão para a lixeira com a pasta. A versão anterior
-            // prometia o contrário ("continuam na biblioteca").
+            // O texto diz o que `PastasDaBiblioteca.apagar` faz : as conversas vão para a lixeira com a
+            // pasta. A versão anterior prometia o contrário ("continuam na biblioteca").
             Text(
                 pasta.quantidade == 0
                     ? "A pasta está vazia. Nenhuma conversa será removida.".localized
@@ -288,10 +246,6 @@ struct CartaoDePasta: View {
     }
 
     /// Os três pontos da direita, com tudo o que dá para fazer com a pasta.
-    ///
-    /// Um menu no lugar de ícones soltos: favoritar, baixar, renomear,
-    /// compartilhar, cor e imagem e lixeira não caberiam numa fileira de 56pt,
-    /// e três pontos é o mesmo gesto que o cartão de conversa já pede.
     private var menuDaPasta: some View {
             Button {
                 menuAberto = true
@@ -320,15 +274,14 @@ struct CartaoDePasta: View {
                         menuAberto = false
                         DispatchQueue.main.async { aoBaixar() }
                     }
-                    // Um "Editar" só: o popover que ele abre já tem o nome, a
-                    // cor e a imagem. Dois itens abrindo exatamente a mesma
-                    // tela obrigavam a escolher entre eles sem diferença.
+                    // Um "Editar" só: o popover que ele abre já tem o nome, a cor e a imagem. Dois itens
+                    // abrindo exatamente a mesma tela obrigavam a escolher entre eles sem diferença.
                     ItemDoMenuDeArquivo(simbolo: "pencil", titulo: "Editar".localized) {
                         menuAberto = false
                         DispatchQueue.main.async { escolhendoAparencia = true }
                     }
-                    // Separador entre "o que faço com o arquivo" e "com quem
-                    // compartilho", como no menu do Drive.
+                    // Separador entre "o que faço com o arquivo" e "com quem compartilho", como no menu do
+                    // Drive.
                     SeparadorPapagaio()
                         .padding(.horizontal, PapagaioTema.Espaco.medio)
                         .padding(.vertical, PapagaioTema.Espaco.minimo)
@@ -355,12 +308,7 @@ struct CartaoDePasta: View {
             }
     }
 
-    /// A imagem, quando há; senão, a cor da pasta.
-    /// A imagem quando há; senão, a cor.
-    ///
-    /// Ela aparece nos dois lugares de propósito: no fundo, para a fileira ser
-    /// reconhecível de longe como qualquer outra; e no quadradinho, limpa, sem
-    /// o véu que o fundo precisa para o nome sobreviver por cima.
+    /// A imagem, quando há; senão, a cor da pasta. A imagem quando há; senão, a cor.
     @ViewBuilder
     private var fundo: some View {
         if let imagem {
@@ -370,12 +318,8 @@ struct CartaoDePasta: View {
         }
     }
 
-    /// O quadradinho da esquerda: a imagem da pasta, quando há.
-    ///
-    /// Fica sempre visível — inclusive com imagem. Deixar a foto só no fundo
-    /// da fileira, atrás do véu escuro que o texto exige, é o mesmo que não
-    /// ter foto: ela vira uma textura irreconhecível. No quadradinho ela
-    /// aparece limpa, e o fundo continua sendo a cor da pasta.
+    /// O quadradinho da esquerda: a imagem da pasta, quando há. Fica sempre visível — inclusive com
+    /// imagem. No quadradinho ela aparece limpa, e o fundo continua sendo a cor da pasta.
     private var marca: some View {
         ZStack {
             if let imagem {
@@ -386,9 +330,8 @@ struct CartaoDePasta: View {
                     comVeu: false
                 )
             } else {
-                // Sobre a cor da fileira, o quadradinho é um véu do próprio
-                // texto: cor sobre cor sumiria, e branco fixo brigaria com as
-                // cores claras.
+                // Sobre a cor da fileira, o quadradinho é um véu do próprio texto: cor sobre cor sumiria,
+                // e branco fixo brigaria com as cores claras.
                 corDoTexto.opacity(0.18)
 
                 Image(systemName: "folder.fill")
@@ -398,9 +341,8 @@ struct CartaoDePasta: View {
         }
         .frame(width: 38, height: 38)
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        // A estrela vira um selo no canto do ícone: na fileira não há linha de
-        // rodapé onde ela caberia, e favoritar é frequente demais para virar
-        // item de menu.
+        // A estrela vira um selo no canto do ícone: na fileira não há linha de rodapé onde ela caberia, e
+        // favoritar é frequente demais para virar item de menu.
         .overlay(alignment: .topTrailing) {
             if favorita {
                 Image(systemName: "star.fill")
@@ -426,12 +368,7 @@ struct CartaoDePasta: View {
     }
 }
 
-/// A faixa que aparece no lugar da grade quando uma pasta está aberta.
-///
-/// Sem ela, entrar numa pasta era uma viagem sem sinalização: a grade sumia,
-/// as conversas trocavam e nada na tela dizia onde você estava nem como sair.
-/// A única saída era clicar de novo em "Pastas" — o que ninguém adivinha,
-/// porque essa pastilha parece já estar selecionada.
+/// O cabeçalho identifica a pasta aberta e oferece uma saída visível.
 struct CabecalhoDaPastaAberta: View {
     let nome: String
     let quantidade: Int
@@ -447,12 +384,7 @@ struct CabecalhoDaPastaAberta: View {
         return AparenciaDasPastas.imagem(de: nome)
     }
 
-    /// O que identifica a pasta aqui: a imagem dela, se houver; senão o ícone.
-    ///
-    /// A imagem vem antes da cor porque quem escolheu foto trocou a cor por
-    /// ela — e sem isto uma pasta sem cor chegava neste cabeçalho como um
-    /// ícone cinza-claro sobre fundo claro, que é o mesmo que não ter marca
-    /// nenhuma. É a mesma regra da fileira da grade e da pastilha do cartão.
+    /// A foto escolhida identifica a pasta e prevalece sobre o ícone, que pode ficar pouco visível sem cor.
     @ViewBuilder
     private var marca: some View {
         if let imagem {
@@ -467,30 +399,23 @@ struct CabecalhoDaPastaAberta: View {
         } else {
             Image(systemName: "folder.fill")
                 .font(.system(size: 15, weight: .semibold))
-                // Sem cor, o ícone é a própria superfície do tema e sumiria
-                // contra o fundo: aí ele vira texto secundário, como qualquer
-                // outro ícone neutro do app.
+                // Sem cor, o ícone é a própria superfície do tema e sumiria contra o fundo: aí ele vira
+                // texto secundário, como qualquer outro ícone neutro do app.
                 .foregroundStyle(semCor ? PapagaioTema.textoSecundario : cor)
         }
     }
 
     var body: some View {
         HStack(spacing: PapagaioTema.Espaco.medio) {
-            // Seta à esquerda, como em qualquer navegação: é o gesto que a
-            // pessoa já tem no dedo antes de aprender esta tela.
+            // Seta à esquerda, como em qualquer navegação: é o gesto que a pessoa já tem no dedo antes
+            // de aprender esta tela.
             Button(action: aoVoltar) {
                 Label("Pastas".localized, systemImage: "chevron.left")
                     .font(.callout.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                    // Na cor da pasta aberta, e não mais fixo no coral da
-                    // marca — o mesmo acento que já identifica essa pasta no
-                    // ícone e na fileira da grade. A cor **crua**, e não
-                    // `textoLegivel`: essa variante é pensada pra texto em
-                    // cima da cor sólida, não pra ler sobre o fundo quase
-                    // escuro que a cápsula tem aqui (foi o que ficou ilegível
-                    // com amarelo — `textoLegivel` de amarelo é escuro, e
-                    // escuro sobre um fundo já escuro some).
+                    // Use a cor da pasta sobre a cápsula escura. textoLegivel calcula contraste para texto
+                    // sobre a própria cor sólida.
                     .foregroundStyle(semCor ? PapagaioTema.destaqueEscuro : cor)
                     .padding(.horizontal, PapagaioTema.Espaco.medio)
                     .frame(height: PapagaioTema.Altura.compacta)
@@ -530,10 +455,9 @@ struct CabecalhoDaPastaAberta: View {
     }
 }
 
-/// Cor e imagem de uma pasta, num popover ancorado ao próprio cartão.
-///
-/// Popover e não folha: é uma escolha pequena, e ver o cartão mudar atrás
-/// enquanto se escolhe vale mais do que qualquer prévia dentro de um modal.
+/// Cor e imagem de uma pasta, num popover ancorado ao próprio cartão. Popover e não folha: é uma escolha
+/// pequena, e ver o cartão mudar atrás enquanto se escolhe vale mais do que qualquer prévia dentro de um
+/// modal.
 struct AparenciaDaPastaPopover: View {
     let pasta: String
     @Binding var cor: Color
@@ -549,9 +473,8 @@ struct AparenciaDaPastaPopover: View {
 
     private let colunas = [GridItem(.adaptive(minimum: 30), spacing: PapagaioTema.Espaco.curto)]
 
-    /// Mesma leitura de `GradeDePastas`/`CartaoDePasta`: o modelo compacto
-    /// não tem faixa (só a tarja lateral), então a seção "Imagem" não tem
-    /// onde o resultado apareceria.
+    /// Mesma leitura de `GradeDePastas`/`CartaoDePasta`: o modelo compacto não tem faixa (só a tarja
+    /// lateral), então a seção "Imagem" não tem onde o resultado apareceria.
     @AppStorage(ModeloDeCartao.chave) private var modeloBruto = ModeloDeCartao.padrao.rawValue
     private var modelo: ModeloDeCartao {
         ModeloDeCartao(rawValue: modeloBruto) ?? .padrao
@@ -610,9 +533,8 @@ struct AparenciaDaPastaPopover: View {
                 }
             }
 
-            // Mesmos três caminhos do cartão de conversa: paleta para resolver
-            // num clique, roda do sistema (com conta-gotas) para escolher no
-            // olho, e hexadecimal para casar com a cor exata de uma marca.
+            // Mesmos três caminhos do cartão de conversa: paleta para resolver num clique, roda do sistema
+            // (com conta-gotas) para escolher no olho, e hexadecimal para casar com a cor exata de uma marca.
             HStack(spacing: PapagaioTema.Espaco.curto) {
                 ColorPicker("", selection: Binding(
                     get: { cor },
@@ -693,8 +615,8 @@ struct AparenciaDaPastaPopover: View {
         hexDigitado = nova.hexadecimal ?? ""
     }
 
-    /// Texto inválido não apaga a cor: volta a mostrar a atual, senão a pasta
-    /// piscaria a cada caractere incompleto.
+    /// Texto inválido não apaga a cor: volta a mostrar a atual, senão a pasta piscaria a cada caractere
+    /// incompleto.
     private func aplicarHexDigitado() {
         guard let nova = Color(hexadecimal: hexDigitado) else {
             hexDigitado = cor.hexadecimal ?? ""

@@ -1,9 +1,8 @@
 import Foundation
 import Security
 
-/// Guarda segredos (token de acesso, refresh, registro do cliente) no
-/// Keychain — o único lugar do macOS onde credenciais sobrevivem a
-/// reinicializações sem ficarem em texto puro no disco.
+/// Guarda segredos (token de acesso, refresh, registro do cliente) no Keychain — o único lugar do macOS
+/// onde credenciais sobrevivem a reinicializações sem ficarem em texto puro no disco.
 public struct CofreDeTokens: Sendable {
     public let servico: String
 
@@ -43,11 +42,9 @@ public struct CofreDeTokens: Sendable {
         return dados
     }
 
-    /// Quais destas contas têm item guardado — sem ler o segredo.
-    ///
-    /// Pede só atributos, nunca `kSecReturnData`: o macOS só pede a senha do
-    /// Keychain quando precisa decifrar o valor. Uma checagem de "tem
-    /// credencial?" no launch não deve disparar prompt nenhum.
+    /// Quais destas contas têm item guardado — sem ler o segredo. Pede só atributos, nunca
+    /// `kSecReturnData`: o macOS só pede a senha do Keychain quando precisa decifrar o valor. Uma checagem
+    /// de "tem credencial?" no launch não deve disparar prompt nenhum.
     public func contasExistentes(entre contas: Set<String>) -> Set<String> {
         let consulta: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -85,11 +82,9 @@ public enum ErroDoCofre: LocalizedError, Equatable {
     }
 }
 
-/// Quem apresenta o navegador de autorização ao usuário.
-///
-/// O app usa `ASWebAuthenticationSession`; a CLI de avaliação usa um
-/// prompt (URL impressa + código colado). Só o fluxo de autorização difere —
-/// DCR, PKCE e troca de token são os mesmos.
+/// Quem apresenta o navegador de autorização ao usuário. O app usa `ASWebAuthenticationSession`; a CLI de
+/// avaliação usa um prompt (URL impressa + código colado). Só o fluxo de autorização difere — DCR,
+/// PKCE e troca de token são os mesmos.
 public protocol ApresentadorDeAutorizacaoOAuth: Sendable {
     /// Abre a URL de autorização e devolve o código de autorização
     /// (`authorization_code`) ou lança `ErroOAuth.autorizacaoNegada`.

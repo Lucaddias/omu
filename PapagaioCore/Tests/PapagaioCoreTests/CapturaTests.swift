@@ -4,15 +4,8 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-// Testes do Passo 2, atualizados para o backend do Eko. Cobrem o que dá para
-// verificar sem microfone, sem permissão de TCC e sem uma reunião real: o
-// medidor de nível, os caminhos sob sandbox, os formatos de gravação e a
-// importação de arquivo.
-//
-// O que NÃO dá para testar aqui está listado no relatório do passo: gravação
-// de chamada real, subida do `SystemAudioTap`, inteligibilidade das duas
-// vozes e ausência de alocação nos blocos de tap (isso é Instruments, não
-// teste unitário).
+// Estes testes dispensam microfone e permissão de TCC. O SystemAudioTap
+// exige uma chamada real, e as alocações no callback são verificadas no Instruments.
 
 // MARK: - Nível
 
@@ -165,9 +158,8 @@ func duracaoMinima() {
     #expect(SessaoGravacao.duracaoFinal(observada: 0.4, doArquivo: 0.4) < SessaoGravacao.duracaoMinima)
 }
 
-// C-01: quando o sistema encerra o `AVAudioRecorder` sozinho, `currentTime`
-// volta a 0. Decidir o descarte por esse 0 apagava a pasta inteira, mesmo com
-// minutos de áudio já gravados.
+// C-01: quando o sistema encerra o `AVAudioRecorder` sozinho, `currentTime` volta a 0. Decidir o descarte por
+// esse 0 apagava a pasta inteira, mesmo com minutos de áudio já gravados.
 @Test("Gravação interrompida pelo sistema mantém a duração real em vez de virar zero")
 func duracaoDeGravacaoInterrompida() {
     // Gravador já parado (reporta 0), mas o arquivo tem 5 minutos.
@@ -209,8 +201,7 @@ func duracaoLidaDoArquivoDoMicrofone() throws {
     #expect(SessaoGravacao.duracaoDoMicrofone(em: temporaria.appendingPathComponent("ausente.wav")) == nil)
 }
 
-// C-09/B-01: caminho persistido vazio ou com travessia não pode virar alvo de
-// cópia ou exclusão.
+// C-09/B-01: caminho persistido vazio ou com travessia não pode virar alvo de cópia ou exclusão.
 @Test("resolverSeguro recusa caminho vazio, absoluto e com travessia")
 func armazenamentoResolveSoDentroDaRaiz() throws {
     let temporaria = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)

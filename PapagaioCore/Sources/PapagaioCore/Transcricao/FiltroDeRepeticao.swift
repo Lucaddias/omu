@@ -1,14 +1,12 @@
 import Foundation
 
-/// Remove repetições consecutivas que são um artefato conhecido do Whisper em
-/// silêncio, ruído constante ou trechos muito longos. É deliberadamente
-/// conservador: não tenta reescrever texto, apenas remove cópias equivalentes
-/// que se repetem sem fala diferente entre elas.
+/// Remove repetições consecutivas que são um artefato conhecido do Whisper em silêncio, ruído constante
+/// ou trechos muito longos. É deliberadamente conservador: não tenta reescrever texto, apenas remove
+/// cópias equivalentes que se repetem sem fala diferente entre elas.
 public enum FiltroDeRepeticao {
-    /// Limpa primeiro uma frase repetida dentro do mesmo segmento e, depois,
-    /// colapsa uma sequência de três ou mais segmentos iguais do mesmo falante.
-    /// Duas frases iguais são preservadas porque podem ser uma repetição real da
-    /// conversa (por exemplo, confirmação ou pedido de esclarecimento).
+    /// Limpa primeiro uma frase repetida dentro do mesmo segmento e, depois, colapsa uma sequência de três
+    /// ou mais segmentos iguais do mesmo falante. Duas frases iguais são preservadas porque podem ser uma
+    /// repetição real da conversa (por exemplo, confirmação ou pedido de esclarecimento).
     public static func remover(_ trechos: [Trecho]) -> [Trecho] {
         let limpos = trechos.compactMap(limpar)
         guard !limpos.isEmpty else { return [] }
@@ -62,10 +60,7 @@ public enum FiltroDeRepeticao {
             anterior = chave
         }
 
-        // Nada saiu: o trecho volta exatamente como veio — inclusive as
-        // palavras com timestamp. Antes o `Trecho` era reconstruído sem elas
-        // em todo caso, e qualquer uso do filtro no pipeline matava a
-        // navegação palavra a palavra de graça.
+        // Nada saiu: o trecho volta exatamente como veio — inclusive as palavras com timestamp.
         if !removeuAlguma {
             return trecho
         }
@@ -76,15 +71,8 @@ public enum FiltroDeRepeticao {
         return trecho.com(texto: texto, palavras: palavrasSobreviventes(de: trecho))
     }
 
-    /// As palavras das frases que ficaram. A decisão de manter/sair é
-    /// **repetida por posição** (a mesma regra do `limpar`: frase igual à
-    /// anterior sai) — casar por texto não serve, porque a cópia repetida é
-    /// idêntica à original. Depois as palavras são despachadas para as frases
-    /// na ordem cronológica, consumindo os tokens de cada uma: nenhuma âncora
-    /// de tempo aponta para fala removida.
-    ///
-    /// Quando o casamento não fecha (palavras divergem do texto), devolve
-    /// vazio: melhor sem timestamps do que timestamps mentirosos.
+    /// Reaplique o descarte por posição, pois a repetição tem texto idêntico. Retorne vazio se palavras
+    /// e texto divergirem para não inventar timestamps.
     private static func palavrasSobreviventes(de trecho: Trecho) -> [Palavra] {
         guard !trecho.palavras.isEmpty else { return [] }
 

@@ -189,8 +189,7 @@ func downloadValidaDestinoExistente() async throws {
     let teste = try DownloadDeTeste()
     defer { teste.limpar() }
     try Data(repeating: 0, count: teste.conteudo.count).write(to: teste.destino)
-    // O servidor recusa o download que vem depois — e o arquivo ruim nunca
-    // é devolvido como modelo pronto.
+    // O servidor recusa o download que vem depois — e o arquivo ruim nunca é devolvido como modelo pronto.
     teste.responder(status: 500, dados: Data())
     await #expect(throws: ErroDownload.self) {
         _ = try await DownloadDeModelos(pastaDeModelos: teste.pasta, sessao: teste.sessao).baixar(teste.peso)

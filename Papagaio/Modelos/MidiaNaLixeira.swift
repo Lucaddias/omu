@@ -1,11 +1,9 @@
 import Foundation
 import PapagaioCore
 
-/// Anexo removido da aba Mídia de uma conversa.
-///
-/// O arquivo não é apagado: sai da pasta `Midia/` e vai para `MidiaNaLixeira/`
-/// dentro da mesma conversa, de onde pode voltar. Guardamos o caminho de origem
-/// justamente para a restauração saber onde devolvê-lo.
+/// Anexo removido da aba Mídia de uma conversa. O arquivo não é apagado: sai da pasta `Midia/` e vai para
+/// `MidiaNaLixeira/` dentro da mesma conversa, de onde pode voltar. Guardamos o caminho de origem justamente
+/// para a restauração saber onde devolvê-lo.
 struct MidiaNaLixeira: Identifiable, Codable, Equatable {
     let id: UUID
     let arquivoID: ArquivoID

@@ -23,10 +23,8 @@ func atalhoDoPlayerRespeitaFocoDeTexto() {
 
 // MARK: - Estado tipado
 
-// `EstadoDoArquivo` nasceu para acabar com duas classificações incompatíveis da
-// mesma string: o cartão decidia a cor por lista negativa de literais, e o
-// detalhe por `contains("erro")`. O mesmo arquivo aparecia vermelho num lugar e
-// neutro no outro.
+// `EstadoDoArquivo` nasceu para acabar com duas classificações incompatíveis da mesma string: o cartão
+// decidia a cor por lista negativa de literais, e o detalhe por `contains("erro")`.
 
 @Test("Cada estado tem exatamente um estilo, sem depender do texto")
 func estiloPorEstado() {
@@ -40,9 +38,8 @@ func estiloPorEstado() {
 
 @Test("Uma falha sem a palavra erro continua sendo tratada como falha")
 func falhaSemAPalavraErro() {
-    // Este era o caso que quebrava: "Nenhuma fala reconhecida neste áudio."
-    // não contém "erro" nem "falhou", então o detalhe pintava de neutro
-    // enquanto o cartão pintava de vermelho.
+    // Este era o caso que quebrava: "Nenhuma fala reconhecida neste áudio." não contém "erro" nem
+    // "falhou", então o detalhe pintava de neutro enquanto o cartão pintava de vermelho.
     let estado = EstadoDoArquivo.falhou("Nenhuma fala reconhecida neste áudio.")
 
     #expect(estado.estilo == .erro)
@@ -138,9 +135,6 @@ func identidadeDaFalaPreservaCanal() {
 
 @Test("Os tokens de cor mudam entre claro e escuro")
 func temaTemDuasAparencias() {
-    // Antes eram cores fixas claras e a `ContentView` forçava
-    // `.preferredColorScheme(.light)`: quem usa o Mac no escuro recebia uma
-    // janela branca no meio do sistema.
     let claro = NSAppearance(named: .aqua)
     let escuro = NSAppearance(named: .darkAqua)
 

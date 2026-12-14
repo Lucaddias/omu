@@ -1,26 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// A textura fixa da faixa do cartão: um degradê diagonal e um grão fino.
-///
-/// A faixa era um retângulo chapado. Chapado ela lê como área preenchida —
-/// espaço que sobrou e foi pintado — e não como superfície. O degradê dá a ela
-/// uma direção de luz, e o grão dá matéria; juntos fazem a diferença entre um
-/// bloco de cor e uma capa.
-///
-/// É a mesma textura em todo cartão, e de propósito: ela não é decoração de
-/// cada conversa, é o acabamento do componente. Cada cartão continua se
-/// distinguindo pela cor, que é o dado; a textura é o que eles têm em comum.
-///
-/// Some sobre imagem? Não: fica por cima dela também. Uma foto com o mesmo
-/// tratamento de luz das faixas coloridas pertence à mesma grade — sem isso, o
-/// cartão com capa parecia recortado de outro app e colado ali.
+/// Degradê diagonal e grão formam o acabamento comum de faixas e capas. A cor identifica cada conversa.
 struct TexturaDaFaixa: View {
     var body: some View {
         ZStack {
-            // Claro no alto à esquerda, escuro embaixo à direita: é a direção
-            // que o olho lê como luz vinda de cima, a mesma de qualquer
-            // superfície iluminada. Invertida, a faixa parece um buraco.
+            // Claro no alto à esquerda, escuro embaixo à direita: é a direção que o olho lê como luz
+            // vinda de cima, a mesma de qualquer superfície iluminada. Invertida, a faixa parece um buraco.
             LinearGradient(
                 colors: [
                     .white.opacity(0.14),
@@ -33,22 +19,16 @@ struct TexturaDaFaixa: View {
 
             Image(nsImage: Self.grao)
                 .resizable(resizingMode: .tile)
-                // `overlay` clareia o que é claro e escurece o que é escuro,
-                // mantendo a matiz: o grão vira textura da cor em vez de uma
-                // sujeira cinza por cima dela.
+                // `overlay` clareia o que é claro e escurece o que é escuro, mantendo a matiz: o grão vira
+                // textura da cor em vez de uma sujeira cinza por cima dela.
                 .blendMode(.overlay)
                 .opacity(0.22)
         }
-        // A textura é acabamento: não pode roubar clique de nada que esteja
-        // atrás dela.
+        // A textura é acabamento: não pode roubar clique de nada que esteja atrás dela.
         .allowsHitTesting(false)
     }
 
-    /// Um ladrilho de ruído, gerado uma única vez.
-    ///
-    /// 64x64 é pequeno o bastante para o desenho ser barato e grande o bastante
-    /// para a repetição não formar padrão visível — em 16x16 a grade do
-    /// ladrilho aparece como xadrez.
+    /// O ladrilho de ruído de 64 × 64 é gerado uma vez e evita o padrão visível de uma textura menor.
     private static let grao: NSImage = {
         let lado = 64
         let imagem = NSImage(size: NSSize(width: lado, height: lado))

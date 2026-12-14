@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Uma seção do quadro de tarefas de uma conversa — mesmo desenho da coluna
-/// do Painel de Tarefas geral (`ColunaDeTarefasGerais`), incluindo a tag do
-/// cabeçalho com contagem e o botão de olho pra recolher a lista de
-/// cartões sem perder o alvo de soltura.
+/// Uma seção do quadro de tarefas de uma conversa — mesmo desenho da coluna do Painel de Tarefas geral
+/// (`ColunaDeTarefasGerais`), incluindo a tag do cabeçalho com contagem e o botão de olho pra recolher a
+/// lista de cartões sem perder o alvo de soltura.
 struct SecaoDeTarefas: View {
     let titulo: String
     let cor: Color
@@ -12,14 +11,12 @@ struct SecaoDeTarefas: View {
     let aoAlternarConclusao: (TarefaDaConversa) -> Void
     let aoEditar: (TarefaDaConversa) -> Void
     let aoMover: (UUID, DestinoDeTarefa) -> Void
-    /// Quais tarefas (pelo `uuidString`) a pessoa escondeu individualmente
-    /// — independente da seção estar oculta ou não. Ver `CartaoDeTarefaGeral`
-    /// e `TarefasOcultasStore` no Painel de Tarefas geral.
+    /// Quais tarefas (pelo `uuidString`) a pessoa escondeu individualmente — independente da seção estar
+    /// oculta ou não. Ver `CartaoDeTarefaGeral` e `TarefasOcultasStore` no Painel de Tarefas geral.
     let tarefasOcultas: Set<String>
     let aoOcultarTarefa: (TarefaDaConversa) -> Void
-    /// Se a lista de cartões desta seção está recolhida. A tag do
-    /// cabeçalho continua sempre visível (com a contagem) — só o conteúdo
-    /// abaixo dela some.
+    /// Se a lista de cartões desta seção está recolhida. A tag do cabeçalho continua sempre visível
+    /// (com a contagem) — só o conteúdo abaixo dela some.
     let oculta: Bool
     let aoAlternarOcultar: () -> Void
     @State private var recebendoDrop = false
@@ -62,9 +59,8 @@ struct SecaoDeTarefas: View {
             .padding(.leading, PapagaioTema.Espaco.curto)
 
             if oculta {
-                // Recolhida, mas continua soltável: mesma faixa fina do
-                // Painel de Tarefas geral, coerente com o `.dropDestination`
-                // que envolve a seção inteira (ver o fim do arquivo).
+                // Recolhida, mas continua soltável: mesma faixa fina do Painel de Tarefas geral, coerente
+                // com o `.dropDestination` que envolve a seção inteira.
                 Text("Seção recolhida — pode soltar aqui.".localized)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(PapagaioTema.textoSecundario)

@@ -1,9 +1,7 @@
 import Foundation
 
-/// Uma palavra dentro de uma fala, com a âncora no trecho de origem.
-///
-/// A fala atravessa trechos (a voz não respeita a janela de 40 s da
-/// `Segmentacao`) — para o player continuar navegando, cada palavra guarda o
+/// Uma palavra dentro de uma fala, com a âncora no trecho de origem. A fala atravessa trechos (a voz não
+/// respeita a janela de 40 s da `Segmentacao`) — para o player continuar navegando, cada palavra guarda o
 /// trecho e o índice de onde veio.
 public struct PalavraDeFala: Sendable, Equatable {
     public let palavra: Palavra
@@ -17,21 +15,17 @@ public struct PalavraDeFala: Sendable, Equatable {
     }
 }
 
-/// Uma fala: o maior encadeamento contínuo de palavras do mesmo falante
-/// acústico, na ordem cronológica da conversa.
-///
-/// Regra dos dois rótulos: `speaker` (canal de origem) continua separado de
-/// `falanteAcustico` (voz). `speaker` só é preenchido quando a fala inteira
-/// veio de um único canal — misturou microfone e sistema, fica `nil`.
+/// Uma fala: o maior encadeamento contínuo de palavras do mesmo falante acústico, na ordem cronológica da
+/// conversa. `speaker` só é preenchido quando a fala inteira veio de um único canal — misturou microfone
+/// e sistema, fica `nil`.
 public struct FalaDeFalante: Sendable, Identifiable, Equatable {
     public let id: UUID
     public let falanteAcustico: String?
     public let inicio: TimeInterval
     public let fim: TimeInterval
     public let palavras: [PalavraDeFala]
-    /// Texto corrido: palavras unidas, ou o texto do trecho sem palavras
-    /// (editado à mão ou gravado antes da diarização) — sem isto a fala
-    /// desapareceria da interface.
+    /// Texto corrido: palavras unidas, ou o texto do trecho sem palavras (editado à mão ou gravado antes da
+    /// diarização) — sem isto a fala desapareceria da interface.
     public let texto: String
     public let speaker: String?
     /// Trechos de origem, únicos e na ordem em que aparecem na fala.
@@ -61,16 +55,9 @@ public struct FalaDeFalante: Sendable, Identifiable, Equatable {
     }
 }
 
-/// Agrupa a transcrição em falas por falante acústico.
-///
-/// Uma fala é o maior encadeamento de palavras consecutivas com o mesmo
-/// `Palavra.falanteAcustico`, na ordem cronológica da conversa — o trecho é só
-/// a janela de leitura e não corta a fala. Palavras sem falante (empate
-/// técnico da diarização) formam fala própria: não se fundem com ninguém.
-///
-/// - Returns: `nil` quando nenhuma palavra tem `falanteAcustico` (sem
-///   diarização) — a interface volta aos blocos de trecho.
-/// - Precondition: `trechos` ordenado por `start`, contrato da `Segmentacao`.
+/// Agrupe palavras consecutivas da mesma voz por ordem de start, inclusive entre trechos. Voz desconhecida
+/// forma fala própria. Retorne nil quando nenhuma palavra tiver atribuição, para a interface usar os
+/// trechos.
 public enum FalasDaConversa {
     public static func agrupar(_ trechos: [Trecho]) -> [FalaDeFalante]? {
         let temDiarizacao = trechos.contains { trecho in

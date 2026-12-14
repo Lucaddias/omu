@@ -34,9 +34,8 @@ func decodificadorReamostra() async throws {
         commonFormat: .pcmFormatFloat32, sampleRate: taxa, channels: 1, interleaved: false
     )!
     let destino = pasta.appendingPathComponent("tom.wav")
-    // O `AVAudioFile` de escrita precisa ser liberado antes da leitura: ele só
-    // finaliza o arquivo no `deinit`. Ler com ele ainda vivo devolve um arquivo
-    // truncado, sem erro nenhum.
+    // O `AVAudioFile` de escrita precisa ser liberado antes da leitura: ele só finaliza o arquivo no
+    // `deinit`. Ler com ele ainda vivo devolve um arquivo truncado, sem erro nenhum.
     do {
         let arquivo = try AVAudioFile(forWriting: destino, settings: formato.settings)
         let quadros = AVAudioFrameCount(taxa * 2)
@@ -399,8 +398,8 @@ func cancelamentoProdutorConsumidorNaoVazaFilaDoSilero() async throws {
             capacidadeDaFila: 1
         ) { janela, idiomaAtual in
             await estado.registrarJanela(inicio: janela.inicio, idioma: idiomaAtual)
-            // Segura o consumidor até a tarefa ser cancelada, forçando o produtor
-            // a encher a fila e suspender por backpressure.
+            // Segura o consumidor até a tarefa ser cancelada, forçando o produtor a encher a fila e
+            // suspender por backpressure.
             try await Task.sleep(for: .seconds(30))
             return ([], "pt")
         }
@@ -415,8 +414,7 @@ func cancelamentoProdutorConsumidorNaoVazaFilaDoSilero() async throws {
         _ = try await tarefa.value
     }
 
-    // Se `sessao.cancelar()` não tiver liberado `filaDoSilero`, a chamada abaixo
-    // travaria indefinidamente.
+    // Se `sessao.cancelar()` não tiver liberado `filaDoSilero`, a chamada abaixo travaria indefinidamente.
     let janelas = try await DetectorDeAtividadeDeVoz.janelasDeFala(nas: amostrasBase)
     #expect(!janelas.isEmpty)
 }
@@ -479,8 +477,8 @@ func produtorConsumidorPreservaOrdemEIdioma() async throws {
 
 // MARK: - Transcrição real
 
-/// Testes com o Whisper real. A execução serial evita a disputa por
-/// memória da GPU entre contextos independentes.
+/// Testes com o Whisper real. A execução serial evita a disputa por memória da GPU entre contextos
+/// independentes.
 @Suite(.serialized)
 struct TestesComModeloWhisper {
     @Test("WhisperEngine transcreve áudio real em PT-BR, in-process",
@@ -509,9 +507,8 @@ struct TestesComModeloWhisper {
         // Números são o que mais quebra em ASR — este é o teste que importa.
         #expect(tudo.contains("1.730") || tudo.contains("1730"))
 
-        // Palavras com timestamps próprios acompanham cada trecho: todas têm
-        // texto, tempos válidos e ficam dentro do intervalo do trecho — a âncora
-        // é do Whisper, não uma divisão forçada.
+        // Palavras com timestamps próprios acompanham cada trecho: todas têm texto, tempos válidos e ficam
+        // dentro do intervalo do trecho — a âncora é do Whisper, não uma divisão forçada.
         let totalDePalavras = trechos.reduce(0) { $0 + $1.palavras.count }
         #expect(totalDePalavras > 50, "poucas palavras: \(totalDePalavras)")
         for trecho in trechos {

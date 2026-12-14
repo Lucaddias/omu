@@ -1,16 +1,12 @@
 import Foundation
 
-/// O que precisa terminar antes de o processo sair.
-///
-/// O delegate do app não enxerga o estado das cenas; a raiz registra aqui o
-/// gravador, e o `applicationShouldTerminate` consulta este ponto único.
+/// O que precisa terminar antes de o processo sair. O delegate do app não enxerga o estado das cenas; a raiz
+/// registra aqui o gravador, e o `applicationShouldTerminate` consulta este ponto único.
 @MainActor
 enum EncerramentoDoApp {
     private static weak var gravador: GravadorViewModel?
 
-    /// Teto da espera. Finalizar é fechar dois arquivos e gravar um registro;
-    /// se algo travar, o app sai assim mesmo — a gravação fica no disco e é
-    /// reencontrada na próxima abertura (`Biblioteca.recuperarGravacoesOrfas`).
+    /// Teto da espera.
     static var limite: Duration = .seconds(15)
 
     static func registrar(_ gravador: GravadorViewModel) {
@@ -30,9 +26,8 @@ enum EncerramentoDoApp {
         await aguardar(finalizacao, ate: limite)
     }
 
-    /// Espera a tarefa terminar, mas não mais que o limite: cancelar não
-    /// interrompe um `await` que não coopera, então a espera em si é que
-    /// precisa ter teto.
+    /// Espera a tarefa terminar, mas não mais que o limite: cancelar não interrompe um `await` que não
+    /// coopera, então a espera em si é que precisa ter teto.
     private static func aguardar(_ tarefa: Task<Void, Never>, ate limite: Duration) async {
         await withCheckedContinuation { (continuacao: CheckedContinuation<Void, Never>) in
             let retomada = RetomadaUnica(continuacao)

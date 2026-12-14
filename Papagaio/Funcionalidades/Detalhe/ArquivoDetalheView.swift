@@ -9,8 +9,6 @@ enum ItemEmEdicao: Equatable {
     case fala(UUID)
 }
 
-/// Superfície do Passo 10: ouvir a gravação e navegar por trecho.
-///
 /// Clicar num trecho salta o áudio para o `start` dele; o trecho que está
 /// tocando fica destacado e a lista rola sozinha até ele.
 struct ArquivoDetalheView: View {
@@ -19,11 +17,9 @@ struct ArquivoDetalheView: View {
     /// Canal do sistema (`sistema.caf`) para reprodução em paralelo ao
     /// microfone — `nil` para importado e gravação legada, que têm canal único.
     let audioSecundario: URL?
-    /// Veio de um arquivo escolhido pela pessoa, em vez de uma gravação feita
-    /// dentro do app.
+    /// Veio de um arquivo escolhido pela pessoa, em vez de uma gravação feita dentro do app.
     let importado: Bool
-    /// Texto de status vindo da `Biblioteca` — "transcrevendo…", um erro, ou
-    /// "transcrito e resumido".
+    /// Texto de status vindo da `Biblioteca` — "transcrevendo…", um erro, ou "transcrito e resumido".
     let estado: EstadoDoArquivo
     let processando: Bool
     let naFila: Bool
@@ -43,34 +39,19 @@ struct ArquivoDetalheView: View {
     @State private var secaoSelecionada: SecaoDoDetalhe = .resumo
     @State private var mostrandoPlayer = false
     @State private var tempoEmEdicao: TimeInterval?
-    /// Altura de verdade do player flutuante, medida — e não mais os "116"
-    /// fixos que existiam aqui, calibrados só para a versão de uma linha
-    /// (88pt). Na versão empilhada (janela estreita, `compacto: true`), o
-    /// player passou a ter a altura que o próprio conteúdo pede — que pode
-    /// passar bem de 116 quando o título ocupa duas linhas — e a reserva de
-    /// baixo da rolagem continuava fixa nesse valor antigo. Resultado: o
-    /// player (opaco) cobria o fim da transcrição/notas, e rolar até lá
-    /// parecia "travado" sem realmente estar. Medindo a altura de verdade,
-    /// a reserva sempre cobre exatamente o que o player ocupa.
+    /// Meça a altura do player para reservar o espaço correspondente no fim da rolagem, inclusive com
+    /// título quebrado no layout estreito.
     @State private var alturaMedidaDoPlayer: CGFloat = 116
     @State private var notasEditaveis: [NotaDaConversa] = []
-    /// As notas como estavam na última carga ou no último salvamento. É a
-    /// régua do "sujo": só há o que gravar quando as notas em edição diferem
-    /// disto. Fechar a conversa sem editar não regrava nem reenvia nada.
+    /// As notas como estavam na última carga ou no último salvamento. É a régua do "sujo": só há o que
+    /// gravar quando as notas em edição diferem disto.
     @State private var notasSalvas: [NotaDaConversa] = []
     @State private var estadoDeSalvamentoDasNotas = "Salvo"
     @State private var tarefaDeSalvamentoDasNotas: Task<Void, Never>?
-    /// Anexos, áudios da gravação e lixeira de mídia num view model próprio —
-    /// a duplicata que vivia aqui (painel, cópia, lixeira, tradução de erro)
-    /// foi removida quando a view passou a usar o VM.
     @State private var midiasDaConversaVM: MidiasDaConversaViewModel
-    /// As tarefas da conversa num view model próprio: a regra de prazo, o
-    /// formulário e a gravação em disco viviam duplicados aqui (o VM existia
-    /// e ninguém usava). A view só desenha e repassa ações.
     @State private var tarefasDaConversaVM: TarefasDaConversaViewModel
-    /// Muda a cada renomeação de voz — `nomesDeVoz` lê direto do
-    /// `UserDefaults`, que o SwiftUI não observa sozinho; sem um `@State`
-    /// junto dele, salvar um nome novo não redesenhava a transcrição.
+    /// Muda a cada renomeação de voz — `nomesDeVoz` lê direto do `UserDefaults`, que o SwiftUI não
+    /// observa sozinho; sem um `@State` junto dele, salvar um nome novo não redesenhava a transcrição.
     @State private var geracaoDeNomesDeVoz = 0
     @State private var editandoInformacoes = false
     @State private var tituloEditado = ""
@@ -158,17 +139,16 @@ struct ArquivoDetalheView: View {
         return max(1, speakers.count)
     }
     private var trechos: [Trecho] { arquivo.trechos }
-    /// A conversa em falas por falante acústico — `nil` sem diarização, quando
-    /// a transcrição continua em blocos de trecho.
+    /// A conversa em falas por falante acústico — `nil` sem diarização, quando a transcrição continua
+    /// em blocos de trecho.
     private var falas: [FalaDeFalante]? { FalasDaConversa.agrupar(trechos) }
     /// Rótulos escolhidos para cada voz acústica, persistidos por conversa.
     private var nomesDeVoz: [String: String] {
         _ = geracaoDeNomesDeVoz
         return PreferenciasVisuaisDoArquivo.nomesDeVoz(arquivo.id)
     }
-    /// Rótulos brutos da diarização ("S1", "S2"...), na ordem em que cada um
-    /// aparece pela primeira vez na conversa — é essa ordem que decide se
-    /// "Voz 1" é a primeira pessoa a falar ou a segunda.
+    /// Rótulos brutos da diarização ("S1", "S2"...), na ordem em que cada um aparece pela primeira vez na
+    /// conversa — é essa ordem que decide se "Voz 1" é a primeira pessoa a falar ou a segunda.
     private var vozesAcusticas: [String] {
         var vistas = Set<String>()
         var ordem: [String] = []
@@ -180,9 +160,8 @@ struct ArquivoDetalheView: View {
         }
         return ordem
     }
-    /// Nomes já digitados na ficha da entrevista, para sugerir enquanto a
-    /// pessoa nomeia uma voz — quem apareceu na gravação costuma ser
-    /// exatamente quem está na ficha.
+    /// Nomes já digitados na ficha da entrevista, para sugerir enquanto a pessoa nomeia uma voz — quem
+    /// apareceu na gravação costuma ser exatamente quem está na ficha.
     private var sugestoesDeNomeDeVoz: [String] {
         nomesDePessoas(metadados.entrevistado) + nomesDePessoas(metadados.entrevistadores)
     }
@@ -346,27 +325,19 @@ struct ArquivoDetalheView: View {
     private var animacaoDeInterface: Animation? {
         reduzirMovimento ? nil : .easeInOut(duration: 0.2)
     }
-    /// O player também aparece nas Notas: sem ele, num arquivo importado, ⌘N e
-    /// ⌘K criariam tudo em 0:00 — a âncora de tempo, que é o valor da nota,
-    /// deixaria de existir.
+    /// O player também aparece nas Notas: sem ele, num arquivo importado, ⌘N e ⌘K criariam tudo em 0:00
+    /// — a âncora de tempo, que é o valor da nota, deixaria de existir.
     private var deveMostrarPlayer: Bool {
         mostrandoPlayer || secaoSelecionada == .transcricao || secaoSelecionada == .notas
     }
-    /// Pergunta ao próprio player se ele conseguiu abrir o arquivo, em vez de
-    /// checar um caminho na mão.
-    ///
-    /// Checar `audio.path` dava falso negativo: um áudio que está na aba Mídia
-    /// mas não no nome canônico da conversa fazia a barra dizer "removido"
-    /// mesmo com o arquivo visível ali. Duração zero depois de `preparar()` é
-    /// o único sinal confiável de que o `AVAudioPlayer` não abriu nada.
+    /// Duração zero após preparar() confirma que o player não abriu áudio. O caminho canônico pode
+    /// faltar mesmo com o arquivo em Mídia.
     private var audioIndisponivel: Bool {
         guard let reprodutor else { return false }
         return reprodutor.duracao <= 0
     }
 
-    /// O AppKit usa um `NSTextView` como field editor de `NSTextField` e
-    /// `TextEditor`. O atalho global não pode roubar a barra de espaço de quem
-    /// está escrevendo uma nota, corrigindo um trecho ou editando metadados.
+    /// O AppKit usa um `NSTextView` como field editor de `NSTextField` e `TextEditor`.
     static func atalhoDeReproducaoEstaDisponivel(
         primeiroRespondedor: NSResponder?
     ) -> Bool {
@@ -375,9 +346,8 @@ struct ArquivoDetalheView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // O botão sem representação visual registra Space no escopo desta
-            // tela. A ação ainda confere o foco nativo, pois atalhos podem ser
-            // disparados enquanto uma sheet ou um editor de texto está aberto.
+            // A ação ainda confere o foco nativo, pois atalhos podem ser disparados enquanto uma sheet ou
+            // um editor de texto está aberto.
             Button(action: alternarReproducaoComEspaco) { EmptyView() }
                 .keyboardShortcut(.space, modifiers: [])
                 .accessibilityHidden(true)
@@ -410,19 +380,11 @@ struct ArquivoDetalheView: View {
                 avisoDeAudioRemovido
                     .transition(.opacity)
             } else if deveMostrarPlayer, let reprodutor {
-                // `.frame(maxHeight: .infinity, alignment: .bottom)`, e não
-                // só o `alignment: .bottom` do `ZStack` em volta: depois de
-                // `BarraDeAudioDaConversa` passar a usar `.fixedSize(vertical:)`
-                // para não ficar mais alta que o necessário, ela relatava uma
-                // altura "ideal" curta o bastante para o `ZStack` encaixá-la
-                // sem grudar de verdade no fundo da janela — sobrava uma
-                // faixa vazia embaixo dela. Esta `.frame` força a área
-                // reservada a ir até o fim da janela e só então alinha o
-                // player (com sua altura própria, inalterada) na base dela.
+                // Estenda o frame até o fundo para alinhar o player compacto. O alinhamento do ZStack
+                // sozinho pode respeitar só a altura ideal curta.
                 barraFlutuante(reprodutor)
-                    // Medida antes do `.frame(maxHeight: .infinity)` logo
-                    // abaixo — ali embaixo o próprio player já reportaria a
-                    // altura da janela inteira, não a dele.
+                    // Medida antes do `.frame(maxHeight: .infinity)` logo abaixo — ali embaixo o próprio
+                    // player já reportaria a altura da janela inteira, não a dele.
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { alturaMedidaDoPlayer = $0 }
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .transition(
@@ -432,13 +394,8 @@ struct ArquivoDetalheView: View {
                     )
             }
         }
-        // `ignoresSafeArea` porque a janela está sem barra de título: sem
-        // isto o topo ficava transparente e mostrava o papel de parede,
-        // que era a faixa estranha acima do título.
-        // Anuncia o espaço do player para quem posiciona o selo de gravação.
-        // `alturaMedidaDoPlayer` (medida de verdade, ver o `@State` acima) —
-        // zero quando o player não está na tela, e aí o selo volta para o
-        // canto de baixo.
+        // Cubra a área da barra de título transparente para ocultar o papel de parede. Anuncie a altura
+        // medida do player ao selo, ou zero quando oculto.
         .alturaDoPlayerPapagaio(espacoReservadoParaPlayer)
         .overlay { LegendaGlobalDaBarra(texto: legendaDaBarra) }
         .background(PapagaioTema.fundo.ignoresSafeArea())
@@ -451,14 +408,10 @@ struct ArquivoDetalheView: View {
         // Piso baixo de propósito: acima disso o conteúdo era desenhado mais
         // largo que a janela e ficava cortado à direita em vez de se reorganizar.
         .frame(minWidth: 320, minHeight: 360, alignment: .topLeading)
-        // Sem título na barra de navegação: o mesmo texto já aparece logo
-        // abaixo como H1, e ver a frase duas vezes em 40pt de distância não
-        // acrescenta nada. A janela continua identificada pelo H1 da página.
+        // Sem título na barra de navegação: o mesmo texto já aparece logo abaixo como H1, e ver a frase
+        // duas vezes em 40pt de distância não acrescenta nada.
         .navigationTitle("")
-        // O chevron do `NavigationStack` é desenhado pelo macOS e não aceita a
-        // paleta do app — ficava um botão cinza do sistema convivendo com o
-        // nosso, coral e com borda. Escondido, sobra só o da barra superior,
-        // que já sabe desempilhar a conversa.
+        // Escondido, sobra só o da barra superior, que já sabe desempilhar a conversa.
         .navigationBarBackButtonHidden(true)
         .task {
             sincronizarNotasComArquivo()
@@ -473,9 +426,8 @@ struct ArquivoDetalheView: View {
             )
             let novo = ReprodutorDeArquivo(audio: audio, trechos: trechos, secundario: audioSecundario)
             await novo.preparar()
-            // Se a view sumiu no meio do carregamento, o `.task` já foi
-            // cancelado e o `onDisappear` já rodou: atribuir aqui deixaria
-            // vivo um player sem caminho de `encerrar()`.
+            // Se a view sumiu no meio do carregamento, o `.task` já foi cancelado e o `onDisappear` já
+            // rodou: atribuir aqui deixaria vivo um player sem caminho de `encerrar()`.
             guard !Task.isCancelled else {
                 novo.encerrar()
                 return
@@ -486,22 +438,21 @@ struct ArquivoDetalheView: View {
 #endif
         }
         .onChange(of: trechos) { _, novos in
-            // A transcrição chega minutos depois de a tela abrir. Atualizar em
-            // vez de recriar mantém a posição de escuta.
+            // A transcrição chega minutos depois de a tela abrir. Atualizar em vez de recriar mantém a
+            // posição de escuta.
             reprodutor?.trechos = novos
             // E libera (ou não) a remoção do áudio da gravação.
             midiasDaConversaVM.transcricaoDisponivel = !novos.isEmpty
         }
         .onChange(of: arquivo.notas) { _, _ in
-            // Notas que mudaram por fora (equipe, outra janela) entram na
-            // tela — a não ser que haja edição local ainda por salvar, que
-            // tem precedência e será gravada por cima.
+            // Notas que mudaram por fora (equipe, outra janela) entram na tela — a não ser que haja
+            // edição local ainda por salvar, que tem precedência e será gravada por cima.
             guard !notasForamEditadas else { return }
             sincronizarNotasComArquivo()
         }
         .onChange(of: arquivo.resumo?.proximosPassos) { _, novos in
-            // O resumo chegou (ou foi refeito) com a conversa aberta: os
-            // próximos passos inéditos viram sugestões de tarefa.
+            // O resumo chegou (ou foi refeito) com a conversa aberta: os próximos passos inéditos viram
+            // sugestões de tarefa.
             tarefasDaConversaVM.carregar(
                 base: novos ?? [],
                 tituloDaConversa: titulo,
@@ -513,8 +464,7 @@ struct ArquivoDetalheView: View {
         }
         .onDisappear {
             leitura.parar()
-            // Sem isto o observador periódico sobrevive à view — critério de
-            // aceite do Passo 10.
+            // Encerrar o reprodutor impede que o observador periódico sobreviva à view.
             tarefaDeSalvamentoDasNotas?.cancel()
             salvarNotasAgora()
             reprodutor?.encerrar()
@@ -598,12 +548,8 @@ struct ArquivoDetalheView: View {
 
     // MARK: - Navegação por conteúdo
 
-    /// A ficha troca de lugar com o selo de estado.
-    ///
-    /// Quem participou, quando e por quanto tempo é o que se consulta durante
-    /// a leitura; "transcrito e resumido" é status de processamento, que
-    /// interessa uma vez e depois vira paisagem. O ponto mais nobre da tela,
-    /// ao lado do título, cabe ao primeiro.
+    /// A ficha troca de lugar com o selo de estado. O ponto mais nobre da tela, ao lado do título, cabe ao
+    /// primeiro.
     private var cabecalho: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: PapagaioTema.Espaco.largo) {
@@ -619,14 +565,8 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// Ações da conversa dentro da página, e não numa `toolbar`.
-    ///
-    /// A toolbar do macOS desenha a própria faixa no topo da janela, com
-    /// material translúcido — era aquela tira que insistia em aparecer, ainda
-    /// mais visível em tela cheia. Como linha da página, ela é do mesmo fundo
-    /// de tudo o mais, e a tela vira uma superfície só. O recuo à esquerda
-    /// abre espaço para os semáforos da janela, que sem barra de título
-    /// passam a flutuar sobre o conteúdo.
+    /// A linha na página evita o material translúcido que a toolbar macOS desenha em janela e tela cheia. O
+    /// recuo libera os semáforos.
     private var barraDeAcoes: some View {
         HStack(spacing: PapagaioTema.Espaco.curto) {
             BotaoCircularPapagaio(
@@ -654,16 +594,13 @@ struct ArquivoDetalheView: View {
 
     private var textoDoCabecalho: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
-            // O título abre a ficha completa — é de lá que saem título e
-            // descrição, que não cabem num popover de campo isolado.
+            // O título abre a ficha completa — é de lá que saem título e descrição, que não cabem
+            // num popover de campo isolado.
             Button {
                 abrirEditorDeInformacoes()
             } label: {
-                // O chevron é o único indício de que o título abre alguma
-                // coisa. Sem ele, um título grande em negrito parece só um
-                // título, e a ficha ficava escondida atrás de um clique que
-                // ninguém adivinha. Alinhado pela linha de base do texto para
-                // não flutuar quando o título quebra em duas ou três linhas.
+                // O chevron é o único indício de que o título abre alguma coisa. Alinhado pela linha de
+                // base do texto para não flutuar quando o título quebra em duas ou três linhas.
                 HStack(alignment: .firstTextBaseline, spacing: PapagaioTema.Espaco.curto) {
                     Text(titulo)
                         .font(PapagaioTema.Tipo.tituloDePagina)
@@ -698,17 +635,7 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// Ficha na ponta direita da linha das abas — só leitura.
-    ///
-    /// Editar acontece no formulário (pelo título ou pelo menu do cartão), que
-    /// é onde a pessoa preenche isso de qualquer jeito. Deixar cada campo
-    /// clicável aqui duplicava o mesmo caminho em dois lugares.
-    /// A ficha virou botão.
-    ///
-    /// Em linha, ela ocupava a largura toda ao lado das abas e ainda assim só
-    /// dava para ler — editar exigia abrir o editor completo pelo título. Como
-    /// popover, ela some quando não interessa e vira formulário quando
-    /// interessa, com o que faz sentido mudar já editável ali mesmo.
+    /// O popover libera largura na linha de abas e mantém a ficha acessível no botão.
     private var botaoDeFicha: some View {
         Button {
             entrevistadoDaFicha = metadados.entrevistado
@@ -716,13 +643,8 @@ struct ArquivoDetalheView: View {
             formatoDaFicha = metadados.formato
             mostrandoFicha = true
         } label: {
-            // `person.text.rectangle` em vez de `info.circle`: o conteúdo é a
-            // ficha de quem participou, não um aviso genérico. E o "i" já é o
-            // símbolo da ajuda em outras abas — dois significados para o mesmo
-            // desenho confundia.
-            // Pastilha, e não aba: fora da barra de seções, o filete de 3pt
-            // não teria com o que se alinhar. Mesma forma dos filtros da
-            // biblioteca, que é a linguagem do app para "isto se clica".
+            // Use o ícone de ficha para distinguir de ajuda. A forma de filtro funciona fora da barra de
+            // abas, onde o filete não teria alinhamento.
             Label("Ficha".localized, systemImage: "person.text.rectangle")
                 .labelStyle(.titleAndIcon)
                 .font(PapagaioTema.Tipo.apoio.weight(.semibold))
@@ -760,18 +682,12 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// A ficha só mostra. Quem edita é o formulário, no clique do título.
-    ///
-    /// Ter os dois caminhos de edição — o formulário completo e um modo de
-    /// edição aqui dentro — significava manter duas telas fazendo a mesma
-    /// coisa, com regras que precisavam concordar. E o popover crescia de 280
-    /// para 460pt no clique do "Editar", o que fazia a tela pular. Como espelho
-    /// do formulário, ele fica sempre do mesmo tamanho e sempre igual.
+    /// Centralize a edição no formulário aberto pelo título para manter uma regra de edição e evitar
+    /// redimensionar o popover.
     private var fichaEmPopover: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.largo) {
-            // Rótulo concordando em gênero e número com quem está na lista:
-            // "Entrevistado: Ana, João" lia errado duas vezes — como se fosse
-            // uma pessoa só, e como se essa pessoa fosse homem.
+            // Rótulo concordando em gênero e número com quem está na lista: "Entrevistado: Ana, João"
+            // lia errado duas vezes — como se fosse uma pessoa só, e como se essa pessoa fosse homem.
             linhaDaFicha(
                 rotuloDeEntrevistadores(nomesDePessoas(entrevistadoresDaFicha)).localized,
                 valor: entrevistadoresDaFicha,
@@ -790,8 +706,8 @@ struct ArquivoDetalheView: View {
 
             Divider()
 
-            // Estes três são consequência, não escolha: participantes sai dos
-            // nomes acima, data e duração vêm do próprio áudio.
+            // Estes três são consequência, não escolha: participantes sai dos nomes acima, data e
+            // duração vêm do próprio áudio.
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
                 dadoDaFicha(textoDeParticipantes, simbolo: participantesDaFicha > 1 ? "person.2" : "person")
                 dadoDaFicha(
@@ -805,18 +721,13 @@ struct ArquivoDetalheView: View {
         .frame(width: 300)
     }
 
-    /// Contado a partir dos nomes salvos, e não de um campo próprio: o número
-    /// é consequência de quem foi preenchido no formulário.
+    /// Conte os nomes atuais ao salvar. participantesEditados conserva o valor da abertura e pode divergir da
+    /// lista editada.
     private var participantesDaFicha: Int {
         nomesInformados(entrevistadoDaFicha) + nomesInformados(entrevistadoresDaFicha)
     }
 
-    /// Ninguém preenchido é **zero**, não um.
-    ///
-    /// O piso em 1 vinha de supor que sempre há ao menos quem gravou. Mas a
-    /// ficha mostra quem foi *informado*, e afirmar "1 participante" para uma
-    /// conversa vazia é inventar um dado — ainda por cima um que a pessoa não
-    /// tem como corrigir, já que o número é calculado.
+    /// Ninguém preenchido é zero, não um. O piso em 1 vinha de supor que sempre há ao menos quem gravou.
     private var textoDeParticipantes: String {
         switch participantesDaFicha {
         case 0: "Participantes não informados".localized
@@ -825,10 +736,8 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// Mesma coluna de ícone das linhas de cima — 18pt fixos.
-    ///
-    /// `Label` dimensiona cada glifo pelo desenho, e `person.2` é bem mais
-    /// largo que `clock`: os textos começavam em três posições diferentes.
+    /// Mesma coluna de ícone das linhas de cima — 18pt fixos. `Label` dimensiona cada glifo pelo desenho,
+    /// e `person.2` é bem mais largo que `clock`: os textos começavam em três posições diferentes.
     private func dadoDaFicha(_ texto: String, simbolo: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: PapagaioTema.Espaco.curto) {
             Image(systemName: simbolo)
@@ -973,16 +882,8 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// Todo o conteúdo da conversa é texto selecionável.
-    ///
-    /// Resumo, transcrição, citações e tarefas existem para serem levados para
-    /// fora — relatório, e-mail, Notion. Sem seleção, a única saída era o
-    /// Compartilhar, que exporta a conversa inteira; copiar uma frase exigia
-    /// redigitá-la.
-    ///
-    /// `.textSelection(.enabled)` no contêiner vale para todo `Text` abaixo
-    /// dele, e traz junto o que o macOS já sabe fazer com texto selecionado:
-    /// Cmd+C, arrastar para outro app, Serviços e o menu de contexto.
+    /// A seleção no contêiner permite copiar trechos avulsos e habilita arraste, Serviços e menu de
+    /// contexto do macOS em todo Text descendente.
     @ViewBuilder
     private var conteudoDaSecao: some View {
         conteudoBrutoDaSecao
@@ -1036,9 +937,8 @@ struct ArquivoDetalheView: View {
 
                 if !resumo.temas.isEmpty {
                     secao("Temas".localized) {
-                        // Grade adaptativa: numa janela estreita vira uma coluna,
-                        // numa tela larga os temas ocupam a faixa toda em vez de
-                        // formarem uma lista fina no canto esquerdo.
+                        // Grade adaptativa: numa janela estreita vira uma coluna, numa tela larga os temas
+                        // ocupam a faixa toda em vez de formarem uma lista fina no canto esquerdo.
                         LazyVGrid(
                             columns: [GridItem(.adaptive(minimum: 320), spacing: PapagaioTema.Espaco.largo, alignment: .topLeading)],
                             alignment: .leading,
@@ -1146,11 +1046,7 @@ struct ArquivoDetalheView: View {
     }
 
     // MARK: - Tarefas
-    //
-    // Regra de prazo, formulário e gravação vivem no
-    // `TarefasDaConversaViewModel` — a duplicata que existia aqui foi
-    // removida quando a view passou a usar o VM (o VM existia e ninguém
-    // usava).
+    // O TarefasDaConversaViewModel centraliza prazos, formulário e gravação.
 
     private func revelarPlayer() {
         guard !mostrandoPlayer else { return }
@@ -1185,8 +1081,8 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// Uma ação só: documento e áudio no mesmo pacote, e dentro do painel do
-    /// sistema também a opção de salvar em pasta.
+    /// Uma ação só: documento e áudio no mesmo pacote, e dentro do painel do sistema também a opção de
+    /// salvar em pasta.
     private func compartilhar() {
         Task { @MainActor in
             let itens: [Any]
@@ -1257,13 +1153,8 @@ struct ArquivoDetalheView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// O player em uma linha quando cabe, empilhado só quando não cabe.
-    ///
-    /// Estava fixo em `compacto: true`, ou seja, sempre na versão empilhada de
-    /// 208pt — três vezes a altura necessária numa janela larga, comendo a
-    /// parte de baixo da transcrição sem motivo. `ViewThatFits` escolhe pela
-    /// largura real: a faixa de 88pt em tela normal, a empilhada só na estreita,
-    /// que é o caso para o qual ela foi feita.
+    /// ViewThatFits mantém a faixa de 88 pt quando cabe e empilha na janela estreita para poupar área de
+    /// leitura.
     private func barraFlutuante(_ reprodutor: ReprodutorDeArquivo) -> some View {
         ViewThatFits(in: .horizontal) {
             barraDeAudio(reprodutor, compacto: false)
@@ -1298,11 +1189,7 @@ struct ArquivoDetalheView: View {
 
     // MARK: - Transcrição
 
-    /// Sem `ScrollView` próprio: o conteúdo da seção já vive dentro de um.
-    ///
-    /// Duas rolagens empilhadas davam duas barras — uma delas caindo por cima
-    /// dos botões das notas — e faziam o bloco de escrita rolar para fora da
-    /// tela e ser cortado pela barra de abas. A de fora basta.
+    /// Sem `ScrollView` próprio: o conteúdo da seção já vive dentro de um. A de fora basta.
     private var notasDaConversa: some View {
         PainelDeNotasDaConversa(
             notas: $notasEditaveis,
@@ -1347,9 +1234,8 @@ struct ArquivoDetalheView: View {
 
     private func salvarNotasAgora() {
         let atualizadas = Self.notasEmOrdem(notasEditaveis)
-        // Nada mudou desde a última carga/salvamento: gravar aqui reescrevia
-        // a conversa inteira e, em equipe, reenviava ao iCloud a cada vez que
-        // alguém só abria e fechava a tela.
+        // Nada mudou desde a última carga/salvamento: gravar aqui reescrevia a conversa inteira e, em
+        // equipe, reenviava ao iCloud a cada vez que alguém só abria e fechava a tela.
         guard atualizadas != notasSalvas else {
             estadoDeSalvamentoDasNotas = "Salvo"
             return
@@ -1397,8 +1283,8 @@ struct ArquivoDetalheView: View {
             }
         } else if let reprodutor {
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-                // Só quando a diarização de fato separou vozes — uma
-                // conversa de canal único não tem "quem é quem" para nomear.
+                // Só quando a diarização separou vozes — uma conversa de canal único não tem "quem é
+                // quem" para nomear.
                 if !vozesAcusticas.isEmpty {
                     EditorDeNomesDeVoz(
                         vozes: vozesAcusticas,
@@ -1436,10 +1322,6 @@ struct ArquivoDetalheView: View {
     }
 
     /// Leitura por fala de falante: a voz é a unidade, não o bloco de texto.
-    ///
-    /// O destaque do player continua casando pela âncora da palavra — cada
-    /// palavra da fala sabe o trecho e o índice de onde veio, então a rolagem
-    /// e o destaque reagem ao áudio como na lista de trechos.
     private func transcricaoDeFalas(
         _ falas: [FalaDeFalante], no reprodutor: ReprodutorDeArquivo
     ) -> some View {
@@ -1498,11 +1380,8 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// A fala está tocando quando o tempo atual está dentro do intervalo dela.
-    /// Usa o tempo (palavra.start/end) em vez de `trechoId`, porque um mesmo
-    /// trecho pode ter sido dividido em várias falas quando a diarização detectou
-    /// troca de voz dentro da janela de 40 s — com o check por `trechoId` as
-    /// duas falas ficavam laranja ao mesmo tempo.
+    /// Identifique a fala pelo intervalo de suas palavras, pois a diarização pode dividir um mesmo trecho
+    /// de 40 s em várias vozes.
     private func falaEstaAtiva(_ fala: FalaDeFalante, no reprodutor: ReprodutorDeArquivo) -> Bool {
         // Falas com palavras têm intervalo preciso.
         if !fala.palavras.isEmpty {
@@ -1544,9 +1423,8 @@ struct ArquivoDetalheView: View {
                         LinhaDeTranscricao(
                             trecho: trecho,
                             ativo: ativo,
-                            // Só o trecho ativo consulta a palavra: o
-                            // destaque por palavra é observado na linha
-                            // certa, não na transcrição inteira.
+                            // Só o trecho ativo consulta a palavra: o destaque por palavra é observado na
+                            // linha certa, não na transcrição inteira.
                             indiceDePalavraAtiva: ativo ? reprodutor.indiceDePalavraAtiva : nil,
                             animacao: animacaoDeInterface,
                             nomesDeVoz: nomesDeVoz,
@@ -1633,12 +1511,8 @@ struct ArquivoDetalheView: View {
         }
     }
 
-    /// Corrige o texto de uma fala inteira.
-    ///
-    /// A fala atravessa trechos; ao salvar, os trechos de onde ela saiu são
-    /// fundidos num só com o texto corrigido (o `start`/`end` dos trechos
-    /// originais são mantidos: a janela da fala não muda, só o texto). O falante
-    /// acústico é preservado com timestamp aproximado para não virar "voz desconhecida".
+    /// Corrige o texto de uma fala inteira. O falante acústico é preservado com timestamp aproximado para
+    /// não virar "voz desconhecida".
     private func salvarEdicaoDaFala(_ fala: FalaDeFalante) {
         let limpo = textoEmEdicao.trimmingCharacters(in: .whitespacesAndNewlines)
         cancelarEdicaoDaFala()
@@ -1649,9 +1523,8 @@ struct ArquivoDetalheView: View {
         else { return }
 
         let fundidoId = UUID()
-        // Preserva o falante: tenta o acústico direto da fala, e se não
-        // tiver (fala já editada, sem palavras), busca o preservado dos
-        // trechos anteriores para não virar "voz desconhecida".
+        // Preserva o falante: tenta o acústico direto da fala, e se não tiver (fala já editada, sem
+        // palavras), busca o preservado dos trechos anteriores para não virar "voz desconhecida".
         let falantePreservado: String? = fala.falanteAcustico ?? {
             for tid in fala.trechoIds {
                 if let p = FalantePreservadoParaTrecho.obter(para: tid, arquivo: arquivo.id) {
@@ -1671,10 +1544,8 @@ struct ArquivoDetalheView: View {
             speaker: primeiro.speaker,
             palavras: []
         )
-        // Preserva palavras de outras falas que compartilham o mesmo trecho.
-        // Quando a diarização divide um trecho em duas falas (ex.: S1/S2 dentro
-        // da mesma janela de 40 s), `trechoIds` se repete. Remover o trecho
-        // inteiro apagaria a outra fala — editas U e some V.
+        // Preserva palavras de outras falas que compartilham o mesmo trecho. Quando a diarização divide um
+        // trecho em duas falas (ex.: S1/S2 dentro da mesma janela de 40 s), `trechoIds` se repete.
         let idsDasPalavrasDaFala = Set(fala.palavras.map(\.palavra.id))
         var atualizados: [Trecho] = []
         for trecho in trechos {
@@ -1700,9 +1571,8 @@ struct ArquivoDetalheView: View {
                 palavras: restantes
             ))
         }
-        // `atualizados` já está na ordem original — percorre `trechos` em
-        // ordem e só remove/substitui os que pertencem a esta fala. Não
-        // reordenar: o sort por `start` bagunça trechos com mesmo instante.
+        // `atualizados` já está na ordem original — percorre `trechos` em ordem e só remove/substitui os
+        // que pertencem a esta fala. Não reordenar: o sort por `start` bagunça trechos com mesmo instante.
         atualizados.insert(fundido, at: indiceDeInsercao(fundido, em: atualizados))
 
         Task { @MainActor in
@@ -1736,8 +1606,8 @@ struct ArquivoDetalheView: View {
 
             Button("Transcrever".localized, systemImage: "text.badge.plus", action: aoTranscrever)
                 .buttonStyle(BotaoPrincipalPapagaio())
-                // Conversa recebida da equipe ou importada sem mídia: não há
-                // o que transcrever, e o clique terminava em erro.
+                // Conversa recebida da equipe ou importada sem mídia: não há o que transcrever, e o clique
+                // terminava em erro.
                 .disabled(arquivo.semAudio)
                 .accessibilityHint("Adiciona esta conversa à fila. O resumo será feito após a transcrição.".localized)
         }
@@ -1749,8 +1619,8 @@ struct ArquivoDetalheView: View {
     private func tocar(_ palavra: Palavra, no reprodutor: ReprodutorDeArquivo) {
         tempoEmEdicao = nil
         Task { @MainActor in
-            // O timestamp é próprio da palavra (token_timestamps) — o salto
-            // pousa no átomo da fala, não numa divisão do trecho.
+            // O timestamp é próprio da palavra (token_timestamps) — o salto pousa no átomo da fala, não
+            // numa divisão do trecho.
             await reprodutor.saltar(paraSegundo: palavra.start)
         }
     }

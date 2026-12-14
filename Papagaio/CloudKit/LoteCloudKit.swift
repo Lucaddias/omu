@@ -1,12 +1,8 @@
 import CloudKit
 import Foundation
 
-/// Gravações e remoções em lote com o resultado de cada registro conferido.
-///
-/// `CKDatabase.modifyRecords` assíncrono só lança quando a operação inteira
-/// falha. A recusa de um registro — conflito de versão, campo ausente no
-/// esquema, permissão negada — chega apenas no resultado daquele registro.
-/// Quem descarta o retorno trata essas recusas como sucesso.
+/// CKDatabase.modifyRecords só lança quando o lote todo falha. Inspecione cada resultado para detectar
+/// conflito, campo ausente ou permissão negada.
 enum LoteCloudKit {
     /// Salva os registros numa única operação atômica e devolve as versões
     /// confirmadas pelo servidor, na mesma ordem em que foram enviados.

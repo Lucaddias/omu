@@ -3,8 +3,7 @@ import Foundation
 import Dispatch
 #endif
 // `internal`: o módulo C do onnxruntime não vaza para quem importa este
-// target — mesma regra de isolamento de `WhisperRuntime`/`LlamaRuntime`
-// (D-3.2). Só a API C atravessa esta fronteira.
+// target. O isolamento segue a mesma regra de `WhisperRuntime` e `LlamaRuntime`.
 internal import onnxruntime
 
 public enum ErroOnnx: Error, CustomStringConvertible, LocalizedError, Sendable {
@@ -21,20 +20,14 @@ public enum ErroOnnx: Error, CustomStringConvertible, LocalizedError, Sendable {
     }
 }
 
-/// Um tensor pronto para o `SessaoOnnx`: valores em Float32 ou Int64, com as
-/// dimensões explícitas.
+/// Um tensor pronto para o `SessaoOnnx`: valores em Float32 ou Int64, com as dimensões explícitas.
 public enum DadosTensorOnnx: Sendable {
     case flutuante([Float], dimensoes: [Int64])
     case inteiro([Int64], dimensoes: [Int64])
 }
 
-/// Envolve uma sessão do ONNX Runtime num ator — o mesmo padrão do
-/// `ContextoWhisper`: **`OrtSession` não é thread-safe**, um ator por sessão,
-/// modelo residente entre chamadas e `descarregar()` sob pressão de memória.
-///
-/// A API é mínima de propósito: `rodar(entradas:saidas:)` é o que o Silero VAD
-/// precisa, nada mais. A inferência é bloqueante e roda na CPU (o modelo de
-/// VAD é minúsculo: ~0,07 ms por quadro de 32 ms medido nesta máquina).
+/// Um ator serializa o acesso à OrtSession, que não é thread-safe. O modelo fica residente entre chamadas
+/// e pode ser descarregado sob pressão de memória.
 public actor SessaoOnnx {
 #if OMU_PERF
     public typealias RegistradorDeEventoPerf = @Sendable (String, TimeInterval?) -> Void
@@ -143,8 +136,7 @@ public actor SessaoOnnx {
 #endif
     }
 
-    /// Libera o modelo. Chamado sob pressão de memória — ver
-    /// `CicloDeVidaDeModelos`.
+    /// Libera o modelo. Chamado sob pressão de memória — ver `CicloDeVidaDeModelos`.
     public func descarregar() {
 #if OMU_PERF
         let estavaCarregada = caixa.sessao != nil
@@ -162,12 +154,8 @@ public actor SessaoOnnx {
 #endif
     }
 
-    /// Roda uma inferência com os tensores dados, devolvendo os tensores de
-    /// saída pedidos em `saidas` (nomes), na ordem do modelo.
-    ///
-    /// O `ONNX Runtime` não copia os dados de entrada: os buffers têm que
-    /// sobreviver até o `Run` terminar. Aqui eles são copiados para memória
-    /// própria, mantida viva pelo `defer`, e liberados no retorno.
+    /// O ONNX Runtime usa os buffers de entrada até Run terminar. A cópia em memória própria é mantida
+    /// viva até o defer do retorno.
     public func rodar(
         entradas: [String: DadosTensorOnnx],
         saidas: [String]
@@ -273,9 +261,8 @@ public actor SessaoOnnx {
         return saida
     }
 
-    /// Executa inferência em lote do Silero VAD em um único salto ao ator,
-    /// pré-alocando buffers de entrada/estado e nomes C estáticos uma única vez
-    /// para eliminar alocações por quadro.
+    /// Executa inferência em lote do Silero VAD em um único salto ao ator, pré-alocando buffers de
+    /// entrada/estado e nomes C estáticos uma única vez para eliminar alocações por quadro.
     public func rodarSileroLote(
         amostrasContiguas: ArraySlice<Float>,
         quantidadeDeQuadros: Int,
@@ -458,7 +445,8 @@ public actor SessaoOnnx {
                                                         quantidadeEsperada: tamanhoEstado
                                                     )
 
-                                                    // Próximo contexto: últimas 64 amostras da janela atual (512..<576).
+                                                    // Próximo contexto: últimas 64 amostras da janela atual
+                                                    // (512..<576).
                                                     inputBuffer.update(
                                                         from: inputBuffer.advanced(by: tamanhoJanela),
                                                         count: tamanhoContexto

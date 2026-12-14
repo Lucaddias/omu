@@ -2,16 +2,9 @@ import AppKit
 import PapagaioCore
 import SwiftUI
 
-/// A aparência da faixa do cartão: cor própria ou imagem.
-///
-/// Guardado por conversa, e à parte da capa redonda — são dois enquadramentos
-/// diferentes, e a foto que preenche a faixa deitada fica decapitada no
-/// círculo.
-///
-/// Sem nada escolhido, a faixa cai na cor da pasta. Essa é a boa regra
-/// padrão: conversas do mesmo projeto se agrupam sozinhas na grade. A escolha
-/// manual existe para quando a pessoa quer que **uma** conversa se destaque, e
-/// por isso vence a cor da pasta quando existe.
+/// A aparência da faixa do cartão: cor própria ou imagem. Guardado por conversa, e à parte da capa
+/// redonda — são dois enquadramentos diferentes, e a foto que preenche a faixa deitada fica decapitada no
+/// círculo. Essa é a boa regra padrão: conversas do mesmo projeto se agrupam sozinhas na grade.
 enum AparenciaDoCartao {
     private static let prefixoCor = "corDaFaixaDoCartao."
     private static let prefixoBanner = "bannerDoCartao."
@@ -31,10 +24,6 @@ enum AparenciaDoCartao {
     private static let prefixoSemCor = "faixaSemCorDoCartao."
 
     /// "Sem cor" é uma escolha, e não a ausência de escolha.
-    ///
-    /// `cor == nil` já significava "herdar a cor da pasta", então não dava para
-    /// usar o mesmo `nil` para "não quero cor nenhuma" — são intenções opostas
-    /// e precisavam de estados diferentes.
     static func semCor(_ id: ArquivoID) -> Bool {
         UserDefaults.standard.bool(forKey: prefixoSemCor + id.rawValue.uuidString)
     }
@@ -66,18 +55,12 @@ enum AparenciaDoCartao {
 
     // MARK: - Imagem
 
-    /// Bookmark com escopo de segurança, e não o caminho: sob sandbox um
-    /// caminho solto deixa de abrir assim que o app reinicia.
+    /// Bookmark com escopo de segurança, e não o caminho: sob sandbox um caminho solto deixa de abrir assim
+    /// que o app reinicia.
     @MainActor private static let decodificados = NSCache<NSString, NSImage>()
 
-    /// Bookmarks já resolvidos, **inclusive os ausentes**.
-    ///
-    /// Resolver um bookmark com escopo de segurança toca o sistema de arquivos
-    /// e custa milissegundos. Isto roda no `init` de cada cartão, e trocar de
-    /// filtro reconstrói a grade inteira de uma vez: com quinze cartões, a
-    /// soma travava a janela por segundos. Guardar o resultado — o `nil`
-    /// também, que é o caso mais comum — transforma o segundo acesso em
-    /// consulta a um dicionário.
+    /// Bookmarks já resolvidos, inclusive os ausentes. Resolver um bookmark com escopo de segurança toca o
+    /// sistema de arquivos e custa milissegundos.
     @MainActor private static var urlsResolvidas: [String: URL?] = [:]
 
     @MainActor
@@ -155,11 +138,8 @@ enum AparenciaDoCartao {
 }
 
 extension Color {
-    /// Aceita `#RRGGBB` e `RRGGBB`, com ou sem `#`, em qualquer caixa.
-    ///
-    /// Digitar cor em hexadecimal é como designer troca cor — é o que o Figma,
-    /// o Sketch e o próprio painel do macOS aceitam. Sem isto, casar a faixa
-    /// com a paleta de uma marca viraria caça ao pixel na roda de cores.
+    /// Aceita `#RRGGBB` e `RRGGBB`, com ou sem `#`, em qualquer caixa. Digitar cor em hexadecimal é como
+    /// designer troca cor — é o que o Figma, o Sketch e o próprio painel do macOS aceitam.
     init?(hexadecimal: String) {
         var texto = hexadecimal.trimmingCharacters(in: .whitespacesAndNewlines)
         if texto.hasPrefix("#") { texto.removeFirst() }
@@ -172,16 +152,8 @@ extension Color {
         )
     }
 
-    /// Preto ou branco, o que for legível sobre esta cor.
-    ///
-    /// A cor da faixa é escolhida pelo usuário — inclusive amarelo, bege ou
-    /// quase branco. Texto branco fixo sumiria nesses casos, e não há como
-    /// impedir a escolha sem tirar a liberdade que a paleta livre existe para
-    /// dar. A saída é medir: acima de ~60% de luminância, o texto vira escuro.
-    ///
-    /// A fórmula é a de luminância relativa do WCAG, com correção de gama —
-    /// média simples dos canais erraria em verde e azul, que o olho percebe
-    /// com pesos muito diferentes.
+    /// Preto ou branco, o que for legível sobre esta cor. Texto branco fixo sumiria nesses casos, e não há
+    /// como impedir a escolha sem tirar a liberdade que a paleta livre existe para dar.
     var textoLegivel: Color {
         guard let sRGB = NSColor(self).usingColorSpace(.sRGB) else { return .white }
 
@@ -197,11 +169,8 @@ extension Color {
         return luminancia > 0.45 ? Color(red: 0.12, green: 0.11, blue: 0.10) : .white
     }
 
-    /// `#RRGGBB` no espaço sRGB.
-    ///
-    /// A conversão passa por `NSColor` porque uma `Color` do SwiftUI pode ser
-    /// dinâmica (clara/escura) ou vir de outro espaço de cor; sem converter
-    /// para sRGB, os componentes vêm errados ou nem existem.
+    /// A conversão passa por `NSColor` porque uma `Color` do SwiftUI pode ser dinâmica (clara/escura) ou
+    /// vir de outro espaço de cor; sem converter para sRGB, os componentes vêm errados ou nem existem.
     var hexadecimal: String? {
         guard let sRGB = NSColor(self).usingColorSpace(.sRGB) else { return nil }
         let r = Int((sRGB.redComponent * 255).rounded())

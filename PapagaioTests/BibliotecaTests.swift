@@ -50,13 +50,8 @@ private actor ContadorDeCleanup {
     func valor() -> Int { quantidade }
 }
 
-// A fila serial da `Biblioteca` impede que Whisper e Qwen fiquem
-// carregados ao mesmo tempo.
-//
-// Os testes não carregam modelo. A pasta de pesos aponta para um diretório
-// temporário vazio, então o `Preflight` reprova logo no começo de
-// `executarProcessamento` e o pipeline retorna cedo — o que exercita
-// a mecânica da fila (entrar, virar ativo, terminar, chamar o próximo).
+// A fila serial da `Biblioteca` impede que Whisper e Qwen fiquem carregados ao mesmo tempo. Os testes não
+// carregam modelo.
 
 @MainActor
 private func bibliotecaDeTeste(motor: MotorDeTranscricao? = nil) throws -> (Biblioteca, URL) {
@@ -75,8 +70,8 @@ private func bibliotecaDeTeste(motor: MotorDeTranscricao? = nil) throws -> (Bibl
     return (biblioteca, raiz)
 }
 
-/// Espera uma condição virar verdadeira, com teto. Evita `sleep` fixo, que ou
-/// deixa o teste lento ou o deixa instável.
+/// Espera uma condição virar verdadeira, com teto. Evita `sleep` fixo, que ou deixa o teste lento ou o
+/// deixa instável.
 @MainActor
 private func aguardar(
     ate limite: TimeInterval = 5,
@@ -293,8 +288,8 @@ func estadoInicial() async throws {
 @MainActor
 @Test("Falta de pesos vira estado de falha, não silêncio")
 func faltaDePesosViraFalha() async throws {
-    // A pasta de modelos está vazia: o `Preflight` reprova e o motivo precisa
-    // chegar ao usuário como estado, não sumir.
+    // A pasta de modelos está vazia: o `Preflight` reprova e o motivo precisa chegar ao usuário como
+    // estado, não sumir.
     let (biblioteca, raiz) = try bibliotecaDeTeste()
     defer { try? FileManager.default.removeItem(at: raiz) }
 
@@ -338,8 +333,7 @@ func lixeiraRemoveDaFila() async throws {
 @MainActor
 @Test("Apagar definitivamente esquece as preferências visuais do arquivo")
 func exclusaoLimpaPreferencias() async throws {
-    // Sem isto, cada arquivo apagado deixava três chaves órfãs em UserDefaults
-    // para sempre.
+    // Sem isto, cada arquivo apagado deixava três chaves órfãs em UserDefaults para sempre.
     let (biblioteca, raiz) = try bibliotecaDeTeste()
     defer { try? FileManager.default.removeItem(at: raiz) }
 
@@ -395,8 +389,8 @@ func exclusaoDaContaLimpaStoresDoEspacoPessoal() throws {
         defaults.set(Data([2]), forKey: prefixo + sufixoEquipe)
     }
 
-    // Estes stores não têm dono por espaço. A opção A os preserva porque
-    // podem continuar servindo às conversas da equipe.
+    // Estes stores não têm dono por espaço. A opção A os preserva porque podem continuar servindo às
+    // conversas da equipe.
     defaults.set(["Cliente"], forKey: "pastasDaBiblioteca")
     defaults.set(Data([3]), forKey: "corDaPasta.Cliente")
     defaults.set(Data([4]), forKey: "fotoDaPessoa.ana")
@@ -767,8 +761,8 @@ func markdownTemporarioTemCicloDeVidaSeguro() throws {
 
 // MARK: - Edições não se perdem
 
-/// Registra uma conversa com dois trechos já transcritos e devolve a versão
-/// completa — a que a tela de detalhe recebe.
+/// Registra uma conversa com dois trechos já transcritos e devolve a versão completa — a que a tela de
+/// detalhe recebe.
 @MainActor
 private func conversaTranscrita(em biblioteca: Biblioteca) async throws -> Arquivo {
     biblioteca.processamentoAutomatico = false
@@ -801,8 +795,8 @@ func correcoesEmSequenciaNaoSeApagam() async throws {
     trechos[0] = Trecho(id: trechos[0].id, start: 0, end: 2, texto: "primeiro corrigido", speaker: "Eu")
     await biblioteca.atualizarTrechos(trechos, de: aberta)
 
-    // É a revisão que faz o detalhe recarregar: sem ela, a segunda correção
-    // partiria da lista antiga e desfaria a primeira.
+    // É a revisão que faz o detalhe recarregar: sem ela, a segunda correção partiria da lista antiga e
+    // desfaria a primeira.
     #expect(biblioteca.revisao(de: id) > revisaoAntes)
     let recarregada = try #require(try await biblioteca.buscarArquivoCompleto(id: id))
     #expect(recarregada.trechos.map(\.texto) == ["primeiro corrigido", "segundo trecho"])
@@ -973,7 +967,6 @@ func gravacaoOrfaEhRecuperada() async throws {
     #expect(abs(recuperada.duracao - 3) < 0.01)
     #expect(biblioteca.arquivos.contains { $0.id == recuperada.id })
     #expect(biblioteca.arquivos.count == 2)
-    // O cabeçalho foi consertado: o áudio agora abre com a duração real.
     let microfone = armazenamento.resolver(relativo: orfa)
         .appendingPathComponent(Armazenamento.Nome.microfone)
     #expect(SessaoGravacao.duracaoDoMicrofone(em: microfone).map { abs($0 - 3) < 0.01 } == true)
@@ -1085,8 +1078,7 @@ func pedidoSemModelosContinuaPendente() async throws {
     #expect(fila.pendentes(do: arquivo.espaco).map(\.id) == [arquivo.id.rawValue])
     #expect(await aguardar { !biblioteca.processando })
 
-    // Sem os pesos o Preflight recusa: o pedido fica em disco, sem tentativa
-    // contada, esperando os modelos.
+    // Sem os pesos o Preflight recusa: o pedido fica em disco, sem tentativa contada, esperando os modelos.
     #expect(fila.pendentes(do: arquivo.espaco).first?.tentativas == 0)
 
     // Recarregar a lista sem modelos não reenfileira — o cartão não pisca.
@@ -1131,12 +1123,8 @@ func anexosDeConversaSemAudioSaemComAConversa() async throws {
 
 // MARK: - Primeiro uso sem pesos
 
-/// Preferências novas, pasta vazia e áudio de fixture: o caminho do app
-/// (`registrar` → fila → pipeline) transcreve com a Apple sem nenhum peso
-/// do app, guarda a transcrição e não inventa resumo. Usa só o idioma pt_BR já
-/// instalado no sistema; sem ele o teste falha no `#require` em vez de pedir
-/// permissão, instalar ou baixar. Liga com OMU_TESTAR_SPEECH=1 (no xcodebuild,
-/// TEST_RUNNER_OMU_TESTAR_SPEECH=1).
+/// Usa só o idioma pt_BR já instalado no sistema; sem ele o teste falha no `#require` em vez de pedir
+/// permissão, instalar ou baixar.
 @MainActor
 @Test("Primeiro uso: Apple é o padrão e transcreve sem baixar pesos nem resumir",
       .enabled(if: ProcessInfo.processInfo.environment["OMU_TESTAR_SPEECH"] == "1"),

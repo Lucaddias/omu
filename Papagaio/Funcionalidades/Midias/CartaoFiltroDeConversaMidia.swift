@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Mesmo cartão-pastilha de `CartaoFiltroDeConversaTarefa`, adaptado para a
-/// tela agregada de Mídias — a fileira de "Todas as conversas" no topo,
-/// clicável para filtrar a grade por uma ou mais conversas.
+/// Mesmo cartão-pastilha de `CartaoFiltroDeConversaTarefa`, adaptado para a tela agregada de Mídias — a
+/// fileira de "Todas as conversas" no topo, clicável para filtrar a grade por uma ou mais conversas.
 struct CartaoFiltroDeConversaMidia: View {
     let conversa: MidiasDaConversaGeral
     let selecionado: Bool

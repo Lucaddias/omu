@@ -94,11 +94,8 @@ struct EditorDeTarefaGeralSheet: View {
             }
 
             campo("Descrição".localized) {
-                // Fundo e borda no próprio `TextEditor`, e não num `ZStack` ao
-                // redor — mesmo padrão do editor de trecho corrigido, na tela
-                // de detalhe. Com a caixa aplicada a um irmão, o recuo interno
-                // que o `TextEditor` já tem por conta própria não batia com o
-                // do rótulo por cima, e o cursor nascia fora da caixa.
+                // Fundo e borda no próprio `TextEditor`, e não num `ZStack` ao redor — mesmo padrão do
+                // editor de trecho corrigido, na tela de detalhe.
                 TextEditor(text: $descricao)
                     .font(.body)
                     .foregroundStyle(PapagaioTema.texto)

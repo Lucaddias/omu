@@ -16,12 +16,12 @@ final class ModelosViewModel {
     private(set) var modeloWhisper: ModeloWhisper
     private var idDoDownload: UUID?
 
-    /// Pasta escolhida pelo usuário, quando houver. `nil` significa "usar a do
-    /// container", que é onde o download deposita.
+    /// Pasta escolhida pelo usuário, quando houver. `nil` significa "usar a do container", que é onde o
+    /// download deposita.
     private(set) var pastaEscolhida: URL?
 
-    /// Chamado quando um download deixa os modelos prontos: quem esperava
-    /// por eles (a fila de processamento) pode continuar.
+    /// Chamado quando um download deixa os modelos prontos: quem esperava por eles (a fila de processamento)
+    /// pode continuar.
     var aoFicarPronto: (@MainActor () -> Void)?
 
     /// O modelo de resumo é opcional para a transcrição.
@@ -104,8 +104,7 @@ final class ModelosViewModel {
         return String(format: "%.1f GB", locale: locale, Double(bytes) / 1_000_000_000)
     }
 
-    /// Verificação barata: tamanho em disco, não SHA-256 dos pesos (ver a nota
-    /// em `Preflight.pesoValido`).
+    /// Verificação barata: tamanho em disco, não SHA-256 dos pesos (ver a nota em `Preflight.pesoValido`).
     func verificar() {
         resultado = Preflight(pastaDeModelos: pasta).avaliar(
             pesos: motor == .apple ? [] : [modeloWhisper.peso],
@@ -160,12 +159,11 @@ final class ModelosViewModel {
     /// Por que a nuvem privada não pode ser oferecida, quando não pode.
     var motivoDaNuvemIndisponivel: String { disponibilidadeDaNuvem().mensagem }
 
-    /// Guarda a escolha e reavalia o que falta: trocar para a nuvem pode
-    /// deixar tudo pronto na hora, sem baixar o Qwen.
+    /// Guarda a escolha e reavalia o que falta: trocar para a nuvem pode deixar tudo pronto na hora, sem
+    /// baixar o Qwen.
     func escolherModo(_ novo: ModoDeResumo) {
-        // Um download em curso foi pedido para o modo anterior: seguiria
-        // baixando o Qwen em segundo plano depois de a pessoa dispensá-lo.
-        // O que já desceu fica em disco e é retomado se voltar a ser pedido.
+        // Um download em curso foi pedido para o modo anterior: seguiria baixando o Qwen em segundo plano
+        // depois de a pessoa dispensá-lo.
         if baixandoResumo { cancelar() }
         PreferenciaDeResumo.guardar(novo, em: preferencias)
         modo = novo
@@ -188,8 +186,8 @@ final class ModelosViewModel {
             || fm.fileExists(atPath: modeloLocalDoApp.appendingPathExtension("parcial").path)
     }
 
-    /// Apaga o Qwen da pasta do app. Nunca toca na pasta escolhida pela
-    /// pessoa: aqueles arquivos não são do Ōmu.
+    /// Apaga o Qwen da pasta do app. Nunca toca na pasta escolhida pela pessoa: aqueles arquivos não são do
+    /// Ōmu.
     func removerModeloLocal() {
         guard podeRemoverModeloLocal else { return }
         let fm = FileManager.default
@@ -205,8 +203,8 @@ final class ModelosViewModel {
         verificar()
     }
 
-    /// - Important: `url` precisa vir do `.fileImporter` com o acesso
-    ///   security-scoped **já aberto** por quem chama.
+    /// - Important: `url` precisa vir do `.fileImporter` com o acesso security-scoped já aberto por quem
+    /// chama.
     func escolher(_ url: URL) {
         do {
             pastaEscolhida = try guardarPastaEscolhida(url)
@@ -247,9 +245,8 @@ final class ModelosViewModel {
 
     private func baixar(_ peso: PesoDeModelo) {
         guard !baixando else { return }
-        // O downloader escreve no container. Baixar enquanto uma pasta do
-        // usuário está ativa deixaria um peso em cada lugar, e os motores só
-        // olham para uma pasta.
+        // O downloader escreve no container. Baixar enquanto uma pasta do usuário está ativa deixaria um
+        // peso em cada lugar, e os motores só olham para uma pasta.
         guard pastaEscolhida == nil else {
             erro = "Falta um modelo na pasta escolhida. Complete a pasta ou volte a usar a pasta do app para baixar.".localized
             return
@@ -287,12 +284,8 @@ final class ModelosViewModel {
         }
     }
 
-    /// Quanto falta do download, em segundos, ou `nil` sem medida ainda.
-    ///
-    /// Mesma ideia da estimativa de transcrição: em vez de supor uma
-    /// velocidade, mede a que está acontecendo. A média móvel das últimas
-    /// amostras evita que uma oscilação momentânea de rede faça o tempo
-    /// restante pular de "2 min" para "40 min" e voltar.
+    /// Quanto falta do download, em segundos, ou `nil` sem medida ainda. Mesma ideia da estimativa de
+    /// transcrição: em vez de supor uma velocidade, mede a que está acontecendo.
     private(set) var restanteDoDownload: TimeInterval?
 
     /// Bytes por segundo das últimas leituras.

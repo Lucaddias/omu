@@ -44,17 +44,8 @@ enum ErroOAuth: LocalizedError, Equatable {
     }
 }
 
-/// Sessão OAuth 2.0 de um servidor MCP remoto (Streamable HTTP).
-///
-/// Faz o caminho inteiro que um cliente MCP de terceiros precisaria:
-/// DCR (RFC 7591) registra um cliente novo no `register`, PKCE (S256) protege
-/// o `authorization_code`, e o navegador padrão do sistema (scheme
-/// `papagaio://` no Info.plist) apresenta a autorização.
-///
-/// As credenciais vivem no Keychain via `CofreDeTokens`: sobrevivem a
-/// reinicializações e nunca ficam em texto puro no disco. O `GranolaViewModel`
-/// guarda esta sessão e expõe só `tokenDeAcesso(forcandoRenovacao:)` para o
-/// `ClienteMCP`.
+/// Sessão OAuth 2.0 de um servidor MCP remoto (Streamable HTTP). As credenciais vivem no Keychain via
+/// `CofreDeTokens`: sobrevivem a reinicializações e nunca ficam em texto puro no disco.
 final class SessaoOAuth: Sendable {
     private let servidorMCP: URL
     private let cofre: CofreDeTokens
@@ -114,9 +105,8 @@ final class SessaoOAuth: Sendable {
 
     // MARK: - Metadados do servidor
 
-    /// Metadados do `oauth-authorization-server`: rota de registro e endpoints
-    /// de autorização/token/revogação. Cai nos padrões do MCP quando o servidor
-    /// não publica `.well-known`.
+    /// Metadados do `oauth-authorization-server`: rota de registro e endpoints de
+    /// autorização/token/revogação. Cai nos padrões do MCP quando o servidor não publica `.well-known`.
     private func metadados() async throws -> MetadadosDoServidor {
         let base = baseDoServidor()
         var configuracao = MetadadosDoServidor(
@@ -151,8 +141,8 @@ final class SessaoOAuth: Sendable {
         return configuracao
     }
 
-    /// `https://mcp.granola.ai/mcp` vira `https://mcp.granola.ai` — os
-    /// endpoints OAuth vivem na raiz, não sob o caminho do MCP.
+    /// `https://mcp.granola.ai/mcp` vira `https://mcp.granola.ai` — os endpoints OAuth vivem na raiz, não
+    /// sob o caminho do MCP.
     private func baseDoServidor() -> URL {
         var componentes = URLComponents(url: servidorMCP, resolvingAgainstBaseURL: false)!
         componentes.path = ""
@@ -168,9 +158,8 @@ final class SessaoOAuth: Sendable {
         return json
     }
 
-    /// Pedidos curtos: um servidor de autorização precisa responder em
-    /// segundos, não minutos — tempo alto esconde travadas como "aguardando"
-    /// silencioso na interface.
+    /// Pedidos curtos: um servidor de autorização precisa responder em segundos, não minutos — tempo
+    /// alto esconde travadas como "aguardando" silencioso na interface.
     private func pedido(_ url: URL) -> URLRequest {
         var pedido = URLRequest(url: url)
         pedido.timeoutInterval = 15
@@ -368,8 +357,7 @@ final class SessaoOAuth: Sendable {
         return TokenGuardado(valor: valor, expiraEm: expiraEm)
     }
 
-    /// PKCE S256: verificador aleatório de 96 caracteres URL-safe, desafio é o
-    /// hash SHA-256 base64url.
+    /// PKCE S256: verificador aleatório de 96 caracteres URL-safe, desafio é o hash SHA-256 base64url.
     private func gerarAtributoPKCE() -> (verificador: String, desafio: String) {
         let alfabeto = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
         let verificador = String((0..<96).map { _ in alfabeto.randomElement()! })

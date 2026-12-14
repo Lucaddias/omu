@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import PapagaioCore
 
-/// Constrói segmentos como o Whisper devolve: curtos, encadeados, com uma
-/// pequena pausa entre eles.
+/// Constrói segmentos como o Whisper devolve: curtos, encadeados, com uma pequena pausa entre eles.
 private func segmentos(
     quantidade: Int,
     duracao: TimeInterval = 6,
@@ -197,8 +196,8 @@ func respostaCurtaDoMicrofoneNaoSome() {
     )
     #expect(semEvidencia.contains { $0.speaker == Speaker.eu && $0.texto == "Não." })
 
-    // As três evidências juntas — curto, sobreposto e suspeito — ainda cortam
-    // o ruído residual do alto-falante.
+    // As três evidências juntas — curto, sobreposto e suspeito — ainda cortam o ruído residual do
+    // alto-falante.
     let ruido = Segmentacao.mesclarCanais(
         microfone: [Trecho(start: 3.6, end: 3.9, texto: "hm", noSpeechProb: 0.45)],
         sistema: sistema

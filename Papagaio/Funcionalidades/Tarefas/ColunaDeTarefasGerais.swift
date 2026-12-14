@@ -5,30 +5,20 @@ struct ColunaDeTarefasGerais: View {
     let cor: Color
     let tarefas: [TarefaGeral]
     /// Para onde uma tarefa vai ao ser solta nesta coluna.
-    ///
-    /// Vem de quem monta a coluna, e não adivinhado do `titulo` por texto: a
-    /// adivinhação já causou uma coluna "Prioridade alta" sobrescrever a
-    /// prioridade da tarefa, e um título trocado bastaria para o destino errar
-    /// de novo silenciosamente.
     let destino: DestinoDeTarefa
     let aoEditar: (TarefaGeral) -> Void
     let aoAlternarConclusao: (TarefaGeral) -> Void
     let aoExcluir: (TarefaGeral) -> Void
     let aoMover: (String, DestinoDeTarefa) -> Void
-    /// Quais tarefas (pelo `id` composto) a pessoa escondeu individualmente
-    /// — independente da coluna estar oculta ou não.
+    /// Quais tarefas (pelo `id` composto) a pessoa escondeu individualmente — independente da coluna estar
+    /// oculta ou não.
     let tarefasOcultas: Set<String>
     let aoOcultarTarefa: (TarefaGeral) -> Void
     let compacto: Bool
-    /// `false` na coluna "Atrasada": ela não é um status de verdade, é um
-    /// recorte calculado (prazo vencido + não concluída) das outras colunas
-    /// — soltar uma tarefa ali não teria pra qual status ir. As tarefas
-    /// continuam arrastáveis pra fora dela, só não aceita soltura.
+    /// As tarefas continuam arrastáveis pra fora dela, só não aceita soltura.
     var permiteSoltar = true
-    /// Se a lista de cartões desta coluna está recolhida. A tag do
-    /// cabeçalho continua sempre visível (com a contagem) — só o conteúdo
-    /// abaixo dela some, para o botão de ocultar continuar acessível mesmo
-    /// depois de usado.
+    /// A tag do cabeçalho continua sempre visível (com a contagem) — só o conteúdo abaixo dela some,
+    /// para o botão de ocultar continuar acessível mesmo depois de usado.
     let oculta: Bool
     let aoAlternarOcultar: () -> Void
     @State private var recebendoDrop = false
@@ -69,12 +59,8 @@ struct ColunaDeTarefasGerais: View {
             .background(PapagaioTema.superficie.opacity(0.48), in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
 
             if oculta {
-                // Recolhida, mas continua soltável: sem isto a área que
-                // aceita arraste encolhia pra só a faixinha da própria tag
-                // (pouco mais de 30pt) — dava pra soltar aqui, só que era
-                // difícil acertar. Esta faixa mantém um alvo do tamanho de
-                // sempre, coerente com o `.dropDestination` que já envolve
-                // a coluna inteira (ver o fim do arquivo).
+                // Esta faixa mantém um alvo do tamanho de sempre, coerente com o `.dropDestination` que já
+                // envolve a coluna inteira.
                 if permiteSoltar {
                     Text("Coluna recolhida — pode soltar aqui.".localized)
                         .font(.caption.weight(.medium))
@@ -108,10 +94,8 @@ struct ColunaDeTarefasGerais: View {
                 }
 
                 if compacto && permiteSoltar {
-                    // Em modo vertical a coluna encolhe para a altura dos
-                    // cards. Sem esta faixa, só alguns poucos pixels viravam
-                    // destino de soltura e mover uma tarefa era impreciso.
-                    // Some quando a coluna não aceita soltura (Atrasada).
+                    // Em modo vertical a coluna encolhe para a altura dos cards. Sem esta faixa, só alguns
+                    // poucos pixels viravam destino de soltura e mover uma tarefa era impreciso.
                     Label("Arraste uma tarefa para cá".localized, systemImage: "arrow.down.to.line")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(PapagaioTema.textoSecundario)
@@ -128,15 +112,8 @@ struct ColunaDeTarefasGerais: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: oculta ? 0 : (compacto ? 0 : 390), alignment: .top)
-        // Só vertical — na horizontal, este recuo desalinhava a tarja dos
-        // cartões (e o próprio cabeçalho "NÃO INICIADO") em relação a tudo
-        // mais na página: "Todas as tarefas" acima, os cards de conversa,
-        // a margem da própria janela. Sem ele, a borda esquerda da coluna
-        // cai exatamente onde cai a de todo o resto.
-        //
-        // Padding vertical fixo: alternar 0/10 no `isTargeted` remedia a
-        // coluna inteira a cada entrada e saída do cursor, e era isso que
-        // travava o arrasto.
+        // Padding vertical fixo: alternar 0/10 no `isTargeted` remedia a coluna inteira a cada entrada e
+        // saída do cursor, e era isso que travava o arrasto.
         .padding(.vertical, compacto ? 4 : 10)
         .contentShape(RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
         .background(
@@ -149,12 +126,9 @@ struct ColunaDeTarefasGerais: View {
     }
 }
 
-/// Isola o `.dropDestination` atrás de um `if`/`else` de verdade: aplicar o
-/// modificador condicionalmente com `.modifier(ativo ? ... : ...)` exige que
-/// os dois ramos sejam o mesmo tipo concreto, e aqui um ramo tem
-/// `.dropDestination` e o outro não — tipos diferentes. Um `ViewModifier`
-/// com `@ViewBuilder` resolve isso do mesmo jeito que os outros casos
-/// parecidos nesta sessão.
+/// Isola o `.dropDestination` atrás de um `if`/`else` : aplicar o modificador condicionalmente com
+/// `.modifier(ativo ? ... : ...)` exige que os dois ramos sejam o mesmo tipo concreto, e aqui um ramo tem
+/// `.dropDestination` e o outro não — tipos diferentes.
 private struct SoltaTarefaGeral: ViewModifier {
     let ativo: Bool
     @Binding var recebendoDrop: Bool

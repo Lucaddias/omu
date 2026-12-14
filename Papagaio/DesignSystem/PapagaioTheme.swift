@@ -1,11 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Cor que troca sozinha entre claro e escuro.
-///
-/// O app inteiro era travado em `.preferredColorScheme(.light)` porque as cores
-/// eram valores RGB fixos. Resolvendo na `NSColor` cada superfície passa a ter
-/// as duas versões, e o modo escuro deixa de exigir uma segunda paleta paralela.
+/// Cor que troca sozinha entre claro e escuro. O app inteiro era travado em `.preferredColorScheme(.light)`
+/// porque as cores eram valores RGB fixos.
 private func corAdaptativa(
     claro: (Double, Double, Double),
     escuro: (Double, Double, Double)
@@ -17,12 +14,8 @@ private func corAdaptativa(
     })
 }
 
-/// Tokens visuais compartilhados por todas as telas.
-///
-/// Antes cada tela inventava a sua própria medida: cinco tamanhos de título de
-/// página (30/32/34/36/42), seis raios de canto e vinte e dois espaçamentos
-/// diferentes. Os valores abaixo são a única fonte — quem precisar de um número
-/// novo acrescenta aqui em vez de escrever o literal na view.
+/// Tokens visuais compartilhados por todas as telas. Os valores abaixo são a única fonte — quem precisar
+/// de um número novo acrescenta aqui em vez de escrever o literal na view.
 enum PapagaioTema {
     // MARK: - Cores
 
@@ -51,9 +44,8 @@ enum PapagaioTema {
         escuro: (0.286, 0.247, 0.227)
     )
 
-    /// Coral da identidade. Só para superfícies e traços — **nunca** atrás de
-    /// texto branco: a razão de contraste dá 2,3:1, abaixo do mínimo de 4,5:1.
-    /// Texto sobre destaque usa `destaqueEscuro`.
+    /// Coral da identidade. Só para superfícies e traços — nunca atrás de texto branco: a razão de
+    /// contraste dá 2,3:1, abaixo do mínimo de 4,5:1. Texto sobre destaque usa `destaqueEscuro`.
     static let destaque = corAdaptativa(
         claro: (1.000, 0.537, 0.392),
         escuro: (1.000, 0.576, 0.435)
@@ -88,20 +80,14 @@ enum PapagaioTema {
         claro: (0.702, 0.549, 0.008),
         escuro: (0.945, 0.784, 0.278)
     )
-    /// Laranja — "em andamento" nas tarefas. Distinto de `destaque`, que é
-    /// coral, não laranja.
+    /// Laranja — "em andamento" nas tarefas. Distinto de `destaque`, que é coral, não laranja.
     static let laranja = corAdaptativa(
         claro: (0.788, 0.396, 0.086),
         escuro: (0.976, 0.573, 0.278)
     )
 
-    /// Preenchimento de botão principal, com o par de texto que o acompanha.
-    ///
-    /// Não dá para usar `destaqueEscuro` e branco nos dois temas: no escuro
-    /// `destaqueEscuro` é um pêssego claro, e branco por cima dele volta a
-    /// reprovar. Então o preenchimento inverte junto com o tema — fundo escuro
-    /// com texto branco no claro, fundo coral com texto quase preto no escuro.
-    /// Ambos passam folgado (5,8:1 e 8,4:1).
+    /// Preenchimento de botão principal, com o par de texto que o acompanha. Ambos passam folgado (5,8:1 e
+    /// 8,4:1).
     static let preenchimentoPrimario = corAdaptativa(
         claro: (0.663, 0.278, 0.161),
         escuro: (1.000, 0.576, 0.435)
@@ -144,15 +130,9 @@ enum PapagaioTema {
 
     // MARK: - Tipografia
 
-    /// Uma escala só. `tituloDePagina` substitui os cinco tamanhos de H1 que
-    /// existiam espalhados pelas telas.
-    ///
-    /// Os tamanhos seguem o que a pessoa pediu nas Preferências de
-    /// Acessibilidade: a proporção é aplicada sobre o corpo preferido do
-    /// sistema. Com o padrão do macOS o fator é 1 e a identidade fica
-    /// exatamente como desenhada; aumentar o texto do sistema aumenta tudo.
-    /// (Trocar direto pelos estilos de texto não servia: no macOS eles são
-    /// menores que a identidade — largeTitle = 26, body = 13.)
+    /// Uma escala só. `tituloDePagina` substitui os cinco tamanhos de H1 que existiam espalhados pelas
+    /// telas. Os tamanhos seguem o que a pessoa pediu nas Preferências de Acessibilidade: a proporção é
+    /// aplicada sobre o corpo preferido do sistema.
     enum Tipo {
         static var tituloDePagina: Font { sistema(30, weight: .bold) }
         static var tituloDeSecao: Font { sistema(20, weight: .semibold) }
@@ -184,12 +164,8 @@ enum PapagaioTema {
 }
 
 extension View {
-    /// Superfície com a borda discreta e quente da identidade visual.
-    ///
-    /// `borda` permite que um cartão com cor própria — o da conversa, que herda
-    /// a cor da faixa ou da capa — contorne a si mesmo na sua cor. Sem isso, um
-    /// cartão azul ficava emoldurado de laranja, e a moldura era a única parte
-    /// dele que ainda pertencia a outro lugar.
+    /// Superfície com a borda discreta e quente da identidade visual. Sem isso, um cartão azul ficava
+    /// emoldurado de laranja, e a moldura era a única parte dele que ainda pertencia a outro lugar.
     func cartaoPapagaio(
         raio: CGFloat = PapagaioTema.raioDeCard,
         borda: Color = PapagaioTema.borda
@@ -201,12 +177,8 @@ extension View {
             }
     }
 
-    /// Dá às páginas largura legível em janelas grandes, sem prejudicar
-    /// redimensionamento ou Split View.
-    ///
-    /// O bloco é centralizado na janela: quando o limite de largura entra em
-    /// ação, a sobra se divide igual dos dois lados. Ancorado à esquerda, toda
-    /// a folga ia parar na direita e a página ficava visivelmente torta.
+    /// Dá às páginas largura legível em janelas grandes, sem prejudicar redimensionamento ou Split View.
+    /// Ancorado à esquerda, toda a folga ia parar na direita e a página ficava visivelmente torta.
     func larguraDeConteudoPapagaio(alinhamento: Alignment = .leading) -> some View {
         frame(maxWidth: PapagaioTema.larguraMaximaDeConteudo, alignment: alinhamento)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -228,10 +200,8 @@ extension View {
     }
 }
 
-/// Leitura de data digitada, compartilhada por todo campo que aceita texto.
-///
-/// Aceita o que a pessoa costuma escrever: 15/08/2026, 15-08-2026, 15082026,
-/// 15/08/26 e 15/08 (assume o ano corrente).
+/// Leitura de data digitada, compartilhada por todo campo que aceita texto. Aceita o que a pessoa costuma
+/// escrever: 15/08/2026, 15-08-2026, 15082026, 15/08/26 e 15/08 (assume o ano corrente).
 enum DataDigitada {
     private static var mesVemAntesDoDia: Bool {
         let formato = DateFormatter.dateFormat(
@@ -270,9 +240,8 @@ enum DataDigitada {
         return f
     }()
 
-    /// - Parameter anterior: a data que o campo tinha. A digitação só informa
-    ///   o dia; hora e minuto vêm daqui, para que confirmar o campo não
-    ///   transforme 14:32 em 00:00.
+    /// - Parameter anterior: a data que o campo tinha. A digitação só informa o dia; hora e minuto vêm
+    /// daqui, para que confirmar o campo não transforme 14:32 em 00:00.
     static func lendo(_ texto: String, preservandoHoraDe anterior: Date? = nil) -> Date? {
         let limpo = texto.trimmingCharacters(in: .whitespaces)
         guard !limpo.isEmpty else { return nil }
@@ -284,11 +253,8 @@ enum DataDigitada {
             formatador.dateFormat = formato.padrao
             guard let lida = formatador.date(from: limpo) else { continue }
 
-            // O `DateFormatter` é tolerante demais para um campo de data:
-            // aceita "26" como o ano 26 d.C. num padrão `yyyy` e "corrige"
-            // 31/02 para 03/03. Os números lidos têm de ser os digitados, e
-            // um ano de quatro dígitos tem de ter quatro dígitos — senão a
-            // tentativa segue para o próximo formato (`yy` soma o século).
+            // Os números lidos têm de ser os digitados, e um ano de quatro dígitos tem de ter quatro
+            // dígitos — senão a tentativa segue para o próximo formato (`yy` soma o século).
             guard numeros(em: formatador.string(from: lida)) == numeros(em: limpo) else { continue }
             if !formato.semAno, formato.padrao.contains("yyyy"),
                calendario.component(.year, from: lida) < 1000 {
@@ -317,8 +283,7 @@ enum DataDigitada {
         return nil
     }
 
-    /// Os grupos de dígitos do texto, como números: "01/02/2026" e "1/2/2026"
-    /// são a mesma digitação.
+    /// Os grupos de dígitos do texto, como números: "01/02/2026" e "1/2/2026" são a mesma digitação.
     private static func numeros(em texto: String) -> [Int] {
         texto.split { !$0.isNumber }.compactMap { Int($0) }
     }
@@ -327,38 +292,29 @@ enum DataDigitada {
         data.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year())
     }
 
-    /// Data e hora da conversa na ordem e no relógio da região do sistema.
-    ///
-    /// Numérico, e não "13 de agosto de 2026", pelo mesmo motivo que a leitura
-    /// acima: é a forma que a pessoa escreve e lê no resto do app. Mês por
-    /// extenso ocupava três vezes mais largura, empurrava o rodapé do cartão
-    /// para uma segunda linha e desalinhava a fileira.
+    /// Data e hora da conversa na ordem e no relógio da região do sistema. Mês por extenso ocupava três
+    /// vezes mais largura, empurrava o rodapé do cartão para uma segunda linha e desalinhava a fileira.
     static func textoComHora(de data: Date) -> String {
         data.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year().hour().minute())
     }
 }
 
-/// Botão redondo de cromo — voltar, fechar, dispensar.
-///
-/// Existia copiado em quatro lugares com tamanhos e molduras diferentes: uns
-/// com círculo e borda, outros só com o glifo solto, que não parecia clicável.
+/// Botão redondo de cromo — voltar, fechar, dispensar. Existia copiado em quatro lugares com tamanhos e
+/// molduras diferentes: uns com círculo e borda, outros só com o glifo solto, que não parecia clicável.
 struct BotaoCircularPapagaio: View {
     let simbolo: String
     let ajuda: String
     var destaque: Bool = false
-    /// Opcional: quem passar um binding ganha a mesma legenda flutuante da
-    /// barra superior. Sem ele o botão continua contando só com o `help`,
-    /// que é o tooltip lento do sistema.
+    /// Opcional: quem passar um binding ganha a mesma legenda flutuante da barra superior. Sem ele o botão
+    /// continua contando só com o `help`, que é o tooltip lento do sistema.
     var legendaAtiva: Binding<LegendaDaBarra?>? = nil
     let acao: () -> Void
 
-    /// Sem resposta ao mouse, o botão parecia um ícone decorativo: nada
-    /// mudava até o clique. Ícone e borda acendem no coral da identidade,
-    /// como já acontece nos botões da barra.
+    /// Sem resposta ao mouse, o botão parecia um ícone decorativo: nada mudava até o clique. Ícone e
+    /// borda acendem no coral da identidade, como já acontece nos botões da barra.
     @State private var pairando = false
-    /// Posição para a legenda flutuante. `onGeometryChange` no lugar do
-    /// `GeometryReader` antigo: mesmo dado, sem o wrapper que expande e
-    /// bagunça layout de botão de tamanho fixo.
+    /// Posição para a legenda flutuante. `onGeometryChange` no lugar do `GeometryReader` antigo: mesmo
+    /// dado, sem o wrapper que expande e bagunça layout de botão de tamanho fixo.
     @State private var areaDoBotao: CGRect = .zero
 
     var body: some View {
@@ -406,11 +362,9 @@ struct BotaoCircularPapagaio: View {
     }
 }
 
-/// Campo de data na identidade visual do app: mesma moldura dos menus e campos
-/// de texto, com calendário em popover e entrada por digitação.
-///
-/// O `DatePicker` nativo do macOS traz stepper e moldura próprios, que destoam
-/// de tudo em volta — por isso o controle é montado aqui.
+/// Campo de data na identidade visual do app: mesma moldura dos menus e campos de texto, com calendário em
+/// popover e entrada por digitação. O `DatePicker` nativo do macOS traz stepper e moldura próprios, que
+/// destoam de tudo em volta — por isso o controle é montado aqui.
 struct CampoDeDataPapagaio: View {
     @Binding var data: Date
     var rotuloAcessivel: String = "Data".localized
@@ -583,9 +537,8 @@ struct SeloDeStatus: View {
             .foregroundStyle(estilo.cor)
             .lineLimit(1)
             .minimumScaleFactor(0.85)
-            // Sem isto o selo era espremido pelo irmão ao lado e virava
-            // "transcrito e resu…" — o estado do arquivo é justamente o que o
-            // cartão precisa comunicar.
+            // Sem isto o selo era espremido pelo irmão ao lado e virava "transcrito e resu…" — o estado
+            // do arquivo é justamente o que o cartão precisa comunicar.
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, compacto ? PapagaioTema.Espaco.curto : PapagaioTema.Espaco.medio)
             .frame(height: compacto ? 22 : PapagaioTema.Altura.compacta)

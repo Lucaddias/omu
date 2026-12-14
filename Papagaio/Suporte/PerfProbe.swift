@@ -23,9 +23,8 @@ struct ConfiguracaoPerf: Sendable {
         return URL(fileURLWithPath: caminho, isDirectory: true).standardizedFileURL
     }
 
-    /// No App Sandbox, `HOME` e `homeDirectoryForCurrentUser` apontam para o container;
-    /// as exceções home-relative dos entitlements usam o home real da conta, que só o
-    /// `getpwuid` devolve. Sem isso a sonda recusava `OMU_PERF_DIR` e gravava no container.
+    /// No App Sandbox, `HOME` e `homeDirectoryForCurrentUser` apontam para o container; as exceções
+    /// home-relative dos entitlements usam o home real da conta, que só o `getpwuid` devolve.
     static func homeDaConta() -> URL? {
         guard let registro = getpwuid(getuid()), let diretorio = registro.pointee.pw_dir else {
             return nil

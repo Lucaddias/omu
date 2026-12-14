@@ -1,12 +1,8 @@
 import PapagaioCore
 import SwiftUI
 
-/// A mídia de todas as conversas reunida num só lugar — mesma ideia do
-/// Painel de Tarefas (`TarefasView`), só que para fotos, vídeos, áudios e
-/// outros anexos em vez de tarefas. Sem conversa nenhuma selecionada,
-/// mostra tudo, com o cartão dizendo de qual conversa cada arquivo veio
-/// (ver `origem` em `CartaoDeAnexoDeMidia`); selecionando uma ou mais
-/// conversas na fileira do topo, filtra só as delas.
+/// A mídia de todas as conversas reunida num só lugar — mesma ideia do Painel de Tarefas (`TarefasView`),
+/// só que para fotos, vídeos, áudios e outros anexos em vez de tarefas.
 struct MidiasView: View {
     let biblioteca: Biblioteca?
     let consulta: String
@@ -16,9 +12,7 @@ struct MidiasView: View {
     @State private var versaoDasMidias = 0
     @State private var erro: String?
 
-    /// Os tipos possíveis vêm direto de `AnexoDeMidiaDaConversa.tipoVisual`
-    /// — não existe um enum próprio no modelo, então a lista aqui precisa
-    /// bater exatamente com o que aquele computed property pode devolver.
+    /// Mantenha a lista alinhada aos valores de AnexoDeMidiaDaConversa.tipoVisual.
     private static let tipos: [(nome: String, simbolo: String)] = [
         ("Imagem", "photo"),
         ("Vídeo", "film"),
@@ -31,12 +25,8 @@ struct MidiasView: View {
         biblioteca?.arquivos.sorted { $0.entradaNaBiblioteca > $1.entradaNaBiblioteca } ?? []
     }
 
-    /// Sem filtro nenhum — só para decidir se a página está mesmo vazia
-    /// (nada de mídia ativa, nada na lixeira) ou se só a seleção/busca atual
-    /// não bateu com nada. Uma conversa com todos os anexos apagados some de
-    /// `midiasPorConversa` (ela só lista quem tem anexo ativo), mas os itens
-    /// dela continuam na lixeira — sem esta conta à parte, a página mostraria
-    /// "Nenhuma mídia ainda" com itens recuperáveis escondidos logo abaixo.
+    /// Sem filtro nenhum — só para decidir se a página está mesmo vazia (nada de mídia ativa, nada na
+    /// lixeira) ou se só a seleção/busca atual não bateu com nada.
     private var naLixeiraGeral: [MidiaNaLixeira] {
         _ = versaoDasMidias
         return LixeiraDeMidia.itens().filter { !$0.daGravacao }
@@ -80,10 +70,7 @@ struct MidiasView: View {
         }
     }
 
-    /// Mostrar de qual conversa cada anexo veio só faz sentido quando a
-    /// grade reúne mais de uma — dentro de uma única conversa selecionada,
-    /// repetir o nome dela em todo cartão seria repetir o título da própria
-    /// página (mesmo raciocínio de `CartaoDeTarefaDaConversa`).
+    /// Exibe a origem dos anexos apenas quando a grade reúne mais de uma conversa.
     private var mostrandoVariasConversas: Bool {
         conversasSelecionadas.count != 1
     }
@@ -99,16 +86,8 @@ struct MidiasView: View {
         return filtradas.sorted { $0.anexo.data > $1.anexo.data }
     }
 
-    /// Removido continua na grade, igual à aba Mídia de dentro de uma
-    /// conversa (ver `CartaoDeMidiaRemovida`) — sumir de vista obrigaria a
-    /// pessoa a abrir a conversa específica e procurar a lixeira de lá só
-    /// para desfazer um clique de segundos atrás. Os mesmos filtros da
-    /// grade (conversa, tipo, busca) valem aqui: um item apagado de uma
-    /// conversa fora da seleção não deveria aparecer.
-    ///
-    /// Sem áudio da própria gravação: esta tela lida só com os anexos que a
-    /// pessoa escolheu (`MidiasDaConversa`), não com `microfone.wav`/
-    /// `sistema.caf` — o mesmo recorte de `midiasPorConversa`.
+    /// Os mesmos filtros da grade (conversa, tipo, busca) valem aqui: um item apagado de uma conversa fora da
+    /// seleção não deveria aparecer.
     private var naLixeiraVisivel: [MidiaNaLixeira] {
         let termo = consulta.trimmingCharacters(in: .whitespacesAndNewlines)
         var itens = naLixeiraGeral
@@ -162,11 +141,7 @@ struct MidiasView: View {
                 .font(PapagaioTema.Tipo.tituloDePagina)
                 .foregroundStyle(PapagaioTema.texto)
 
-            // Nudge de +3pt: mesmo ajuste de
-            // `BibliotecaHomeView.cabecalhoDaBiblioteca` e
-            // `TarefasView.cabecalhoDoPainel` — o círculo do "i" ficava
-            // acima do centro óptico da letra bold de 30pt mesmo com
-            // `alignment: .center`.
+            // Alinha o círculo ao centro óptico do título em negrito.
             BotaoDeAjudaPapagaio(
                 texto: "Fotos, vídeos, áudios e outros anexos de todas as conversas, reunidos num só lugar.".localized,
                 ajuda: "Sobre a página de mídias".localized,
@@ -319,11 +294,7 @@ struct MidiasView: View {
         }
     }
 
-    /// Vai para a lixeira de mídia — mesmo destino de "Remover" dentro da
-    /// aba Mídia de uma conversa (ver `MidiasDaConversaViewModel.remover`),
-    /// só que sem passar por um view model específico de uma conversa: aqui
-    /// a tela cobre várias ao mesmo tempo, então a remoção acontece direto
-    /// contra a conversa dona do anexo clicado.
+    /// Move o anexo para a lixeira de mídia por meio da conversa proprietária.
     private func removerAnexo(_ midia: MidiaGeral) {
         let anexo = midia.anexo
         let conversa = midia.conversa
@@ -347,8 +318,7 @@ struct MidiasView: View {
     }
 
     /// Devolve o arquivo para a conversa de origem — mesma lógica de
-    /// `MidiasDaConversaViewModel.restaurar`, sem depender de um view model
-    /// de uma conversa específica.
+    /// `MidiasDaConversaViewModel.restaurar`, sem depender de um view model de uma conversa específica.
     private func restaurarItem(_ item: MidiaNaLixeira) {
         if !LixeiraDeMidia.restaurar(item) {
             erro = "Não foi possível restaurar \"%@\".".localized(item.nome)

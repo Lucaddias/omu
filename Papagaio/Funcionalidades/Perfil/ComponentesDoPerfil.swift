@@ -59,8 +59,8 @@ struct AvatarDoPerfil: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                // `person.fill`, não `person.crop.circle.fill`: o glifo
-                // circular somava um segundo anel ao recorte do avatar.
+                // `person.fill`, não `person.crop.circle.fill`: o glifo circular somava um segundo anel ao
+                // recorte do avatar.
                 Image(systemName: "person.fill")
                     .resizable()
                     .scaledToFit()

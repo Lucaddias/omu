@@ -1,38 +1,12 @@
 import SwiftUI
 
-/// O painel que fica por cima de tudo enquanto a gravação corre.
-///
-/// **Por que não é um widget de WidgetKit.** Widget no macOS não aceita
-/// digitação: desde o macOS 14 ele tem botões e toggles por `AppIntent`, mas
-/// não existe campo de texto, e anotar durante a conversa é o motivo principal
-/// deste painel existir. Widget também atualiza por timeline, em intervalos que
-/// o sistema decide — um cronômetro de segundos nunca ficaria certo. E não há
-/// Live Activity no Mac.
-///
-/// O que resolve é uma janela pequena e flutuante do próprio app, que é como
-/// gravadores de áudio profissionais fazem: sempre visível, sobre qualquer
-/// programa, e com o teclado funcionando.
-///
-/// **Três tamanhos**, escolhidos pela largura real do painel, porque quem
-/// arrasta o canto está dizendo de quanto precisa:
-///
-/// - **Mínimo** (abaixo de 300pt): ponto, cronômetro e três botões. É a barra
-///   de transporte, para quem só quer não perder a gravação de vista.
-/// - **Padrão** (300 a 440pt): acrescenta o campo de nota com o instante atual.
-/// - **Amplo** (acima de 440pt): acrescenta a lista das notas já registradas,
-///   para conferir o que foi anotado sem voltar ao app.
-///
-/// Em tela pequena o painel não muda de regra — ele começa no tamanho padrão,
-/// que cabe em 340×190pt, menos de um oitavo de um MacBook Air de 13". Quem
-/// precisar de mais espaço encolhe para o mínimo, que ocupa uma faixa de 44pt
-/// de altura e pode ficar num canto sem cobrir nada.
+/// A janela flutuante permite notas por teclado e cronômetro a cada segundo. WidgetKit não oferece campo de
+/// texto, usa timeline e o Mac não tem Live Activities. A largura real habilita notas a partir de 300 pt e a
+/// lista acima de 440 pt. O padrão de 340 × 190 pt cabe em telas pequenas.
 struct PainelFlutuanteDeGravacao: View {
     @Bindable var gravador: GravadorViewModel
     let aoAbrirNoApp: () -> Void
-    /// Encolhe o painel até o tamanho mínimo, ou devolve pro tamanho de
-    /// antes — o mesmo botão faz as duas coisas, dependendo do tamanho atual
-    /// (ver `botaoDeTamanho`). Só a própria pessoa aciona isso, pelo botão;
-    /// nada acontece sozinho por causa de arrasto.
+    /// Só a própria pessoa aciona isso, pelo botão; nada acontece sozinho por causa de arrasto.
     let aoAlternarTamanho: () -> Void
 
     @State private var largura: CGFloat = 0
@@ -108,8 +82,8 @@ struct PainelFlutuanteDeGravacao: View {
             }
 
             if exibindoNota {
-                // Só aparece com espaço de sobra: no mínimo, mais um botão
-                // aqui voltava a apertar tudo perto do cronômetro.
+                // Só aparece com espaço de sobra: no mínimo, mais um botão aqui voltava a apertar tudo
+                // perto do cronômetro.
                 BotaoDoSelo(simbolo: "arrow.up.left.square", ajuda: "Abrir no app".localized) {
                     aoAbrirNoApp()
                 }
@@ -117,9 +91,8 @@ struct PainelFlutuanteDeGravacao: View {
                     aoAlternarTamanho()
                 }
             } else {
-                // No mínimo, um botão só faz o trabalho dos dois de cima:
-                // volta pro tamanho de antes, de onde dá pra abrir a nota e
-                // (se precisar) voltar ao app pelo mesmo caminho de sempre.
+                // No mínimo, um botão só faz o trabalho dos dois de cima: volta pro tamanho de antes, de
+                // onde dá pra abrir a nota e (se precisar) voltar ao app pelo mesmo caminho de sempre.
                 BotaoDoSelo(simbolo: "arrow.up.left.and.arrow.down.right", ajuda: "Restaurar tamanho".localized) {
                     aoAlternarTamanho()
                 }
@@ -129,12 +102,8 @@ struct PainelFlutuanteDeGravacao: View {
 
     // MARK: - Nota
 
-    /// Mesmo fluxo das outras duas telas: escreve e aperta Enter.
-    ///
-    /// Antes havia aqui um caminho próprio — "Crítica", "Marcar instante" e
-    /// "Salvar nota" como botões — enquanto a tela de gravação e a aba Notas já
-    /// usavam só o Enter. Três lugares para a mesma tarefa, com três gestos
-    /// diferentes, é o tipo de inconsistência que a pessoa paga reaprendendo.
+    /// Mesmo fluxo das outras duas telas: escreve e aperta Enter. Três lugares para a mesma tarefa, com
+    /// três gestos diferentes, é o tipo de inconsistência que a pessoa paga reaprendendo.
     private var campoDeNota: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
             HStack(alignment: .top, spacing: PapagaioTema.Espaco.curto) {
@@ -180,8 +149,8 @@ struct PainelFlutuanteDeGravacao: View {
     private var listaDeNotas: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
-                // Mais recentes em cima: durante a gravação, o que interessa é
-                // conferir o que acabou de ser anotado.
+                // Mais recentes em cima: durante a gravação, o que interessa é conferir o que acabou de
+                // ser anotado.
                 ForEach(gravador.notasDaGravacao.reversed()) { nota in
                     HStack(alignment: .firstTextBaseline, spacing: PapagaioTema.Espaco.curto) {
                         Text(nota.start.comoCronometro)
