@@ -59,8 +59,7 @@ struct OmuIOSRootView: View {
             await store.inicializar()
         }
         .onChange(of: fase) { _, nova in
-            // Ao voltar para o app, o que mudou nos outros aparelhos e o
-            // áudio que ficou para subir.
+            // Ao voltar para o app, o que mudou nos outros aparelhos e o áudio que ficou para subir.
             guard nova == .active else { return }
             Task { await store.sincronizarComICloud() }
         }
