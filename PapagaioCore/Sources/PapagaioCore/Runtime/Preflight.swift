@@ -116,9 +116,8 @@ public struct Preflight: Sendable {
     /// Mantido conservadoramente durante a avaliação do Qwen3.5: só uma
     /// medição real pode autorizar reduzir o mínimo de hardware.
     public static let ramMinima: Int64 = 18 * 1_073_741_824
-    /// Com o resumo privado, só Whisper fica residente e o piso é o Mac com Apple Intelligence.
-    /// M5 24 GiB, whisper.cpp 1.9.1 com Metal/Flash Attention: 0,19–0,39 s de carga aquecida, 6,86 s na primeira inicialização medida.
-    /// Em três clipes de 4,26–14,33 s, 3,11–11,74× tempo real com carga. Picos de 802 MB de phys_footprint e 809 MB de RSS.
+    /// Com resumo privado, só Whisper fica residente. M5 24 GiB, whisper.cpp 1.9.1 (Metal/Flash Attention): carga de 0,19–0,39 s a quente, 6,86 s na primeira inicialização medida.
+    /// Três clipes de 4,26–14,33 s: 3,11–11,74× tempo real com carga, pico de 802 MB de phys_footprint e 809 MB de RSS. O piso é o Mac com Apple Intelligence.
     #if os(iOS)
     public static let ramMinimaNaNuvem: Int64 = 4 * 1_073_741_824
     #else
