@@ -233,82 +233,25 @@ struct TarefasView: View {
     /// O título dentro de um cartão próprio — mesmo tratamento do cabeçalho
     /// da Biblioteca, que também vive separado da grade abaixo dele.
     private var cabecalhoDoPainel: some View {
-        // O "i" no lugar do subtítulo fixo — mesmo tratamento que a Biblioteca já usa: a explicação
-        // aparece ao passar o mouse, e não ocupa uma linha inteira que só se lê uma vez.
-        HStack(alignment: .center, spacing: PapagaioTema.Espaco.curto) {
-            Text("Painel de Tarefas".localized)
-                .font(PapagaioTema.Tipo.tituloDePagina)
-                .foregroundStyle(PapagaioTema.texto)
-
-            // Nudge de +3pt: mesmo com `alignment: .center`, o círculo do "i" ficava visivelmente acima do
-            // centro óptico da letra bold de 30pt.
-            BotaoDeAjudaPapagaio(
-                texto: "Gerencie as tarefas geradas a partir das suas conversas.".localized,
-                ajuda: "Sobre o painel de tarefas".localized,
-                largura: 280
-            )
-            .offset(y: 3)
-
-            Spacer(minLength: 0)
-        }
-        .padding(PapagaioTema.Espaco.secao)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            PapagaioTema.superficie,
-            in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
+        CabecalhoDoPainelDeConversas(
+            titulo: "Painel de Tarefas".localized,
+            texto: "Gerencie as tarefas geradas a partir das suas conversas.".localized,
+            ajuda: "Sobre o painel de tarefas".localized
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
-                .stroke(PapagaioTema.borda, lineWidth: 1.5)
-        }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
     }
 
     private var seletorDeConversas: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-            HStack {
-                Text("Todas as conversas".localized)
-                    .font(.caption.weight(.bold))
-                    .textCase(.uppercase)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-
-                // Mesmo tratamento da contagem na tag de cada coluna do quadro logo abaixo — uma pastilha
-                // ao lado do rótulo, não outro texto solto competindo com ele.
-                Text("\(tarefasPorConversa.count) \(tarefasPorConversa.count == 1 ? "Conversa".localized : "Conversas".localized)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .padding(.horizontal, PapagaioTema.Espaco.curto)
-                    .padding(.vertical, PapagaioTema.Espaco.minimo)
-                    .background(PapagaioTema.superficieSuave, in: Capsule())
-
-                if !conversasSelecionadas.isEmpty {
-                    Button("Limpar seleção".localized) {
-                        withAnimation(.snappy(duration: 0.18)) {
-                            conversasSelecionadas.removeAll()
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(PapagaioTema.destaqueEscuro)
+        let conversasDoPainel = tarefasPorConversa
+        return SeletorDeConversasDoPainel(quantidade: conversasDoPainel.count, selecao: $conversasSelecionadas) {
+            ForEach(conversasDoPainel) { conversa in
+                CartaoFiltroDeConversaTarefa(
+                    conversa: conversa,
+                    selecionado: conversasSelecionadas.contains(conversa.id),
+                    vencimento: vencimentoMaisProximo(conversa.tarefas)
+                ) {
+                    $conversasSelecionadas.alternarConversa(conversa.id)
                 }
             }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                // Alinhe pelo topo para que cartões de alturas diferentes comecem na mesma linha.
-                HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
-                    ForEach(tarefasPorConversa) { conversa in
-                        CartaoFiltroDeConversaTarefa(
-                            conversa: conversa,
-                            selecionado: conversasSelecionadas.contains(conversa.id),
-                            vencimento: vencimentoMaisProximo(conversa.tarefas)
-                        ) {
-                            alternarSelecao(conversa.id)
-                        }
-                    }
-                }
-                .padding(.vertical, PapagaioTema.Espaco.minimo)
-            }
-            .desvanecerNasBordasHorizontais()
         }
     }
 
@@ -600,16 +543,6 @@ struct LeitorDeScrollView: NSViewRepresentable {
 }
 
 extension TarefasView {
-    private func alternarSelecao(_ id: ArquivoID) {
-        withAnimation(.snappy(duration: 0.18)) {
-            if conversasSelecionadas.contains(id) {
-                conversasSelecionadas.remove(id)
-            } else {
-                conversasSelecionadas.insert(id)
-            }
-        }
-    }
-
     private func vencimentoMaisProximo(_ tarefas: [TarefaDaConversa]) -> Date? {
         tarefas
             .filter { $0.status != .concluida }

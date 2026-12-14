@@ -45,112 +45,62 @@ struct LinhaDeTranscricao: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
-            Text(trecho.start.comoRelogio)
-                .font(.system(.caption, design: .monospaced).weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(ativo ? PapagaioTema.destaqueEscuro : PapagaioTema.textoSecundario)
-                .frame(width: 52, alignment: .trailing)
-
-            HStack(alignment: .center, spacing: PapagaioTema.Espaco.medio) {
-                VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                    let falanteParaExibir: String? = {
-                        if trecho.temVozesDistintas, let d = trecho.falanteAcusticoDominante { return d }
-                        if let p = falantePreservado, !p.isEmpty { return p }
-                        return nil
-                    }()
-                    HStack(spacing: 6) {
-                        Text(LinhaDeFala.rotuloDoCanal(trecho.speaker))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(PapagaioTema.textoSecundario)
-                            .lineLimit(1)
+        LinhaDeTranscricaoEditavel(
+            horario: trecho.start.comoRelogio,
+            inicioFalado: trecho.start.faladoPorExtenso,
+            ativo: ativo,
+            fundo: corDeFundoTrecho,
+            rotuloDaEdicao: "Corrigir o texto deste trecho".localized,
+            aoTocar: aoTocarLinha,
+            aoEditar: aoEditar
+        ) {
+            let falanteParaExibir: String? = {
+                if trecho.temVozesDistintas, let d = trecho.falanteAcusticoDominante { return d }
+                if let p = falantePreservado, !p.isEmpty { return p }
+                return nil
+            }()
+            HStack(spacing: 6) {
+                Text(LinhaDeFala.rotuloDoCanal(trecho.speaker))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PapagaioTema.textoSecundario)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.82)
-                            .fixedSize(horizontal: true, vertical: false)
-                        if let acustico = falanteParaExibir {
-                            Text(RotuloDeVoz.exibicao(acustico, nomes: nomesDeVoz))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(PapagaioTema.destaqueEscuro)
-                                .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, PapagaioTema.Espaco.minimo)
-                                .padding(.vertical, 1)
-                                .background(
-                                    PapagaioTema.destaqueSuave,
-                                    in: Capsule()
-                                )
-                        }
-                        if mostrarConfianca && mostrarPorcentagemConfianca, let c = trecho.confianca, (trecho.noSpeechProb ?? 0) < 0.6 {
-                            Text(String(format: "%.0f%%", c * 100))
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(c < 0.6 ? Color.red : (c < 0.85 ? Color.orange : PapagaioTema.textoSecundario))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background((c < 0.6 ? Color.red.opacity(0.12) : Color.clear), in: Capsule())
-                                .overlay { Capsule().stroke((c < 0.6 ? Color.red.opacity(0.3) : Color.clear), lineWidth: 1) }
-                        }
-                    }
-
-                    if estaEditando {
-                        EditorInlineDaTranscricao(
-                            texto: $textoEditado,
-                            aoSalvar: aoSalvarEdicao,
-                            aoCancelar: aoCancelarEdicao
+                    .fixedSize(horizontal: true, vertical: false)
+                if let acustico = falanteParaExibir {
+                    Text(RotuloDeVoz.exibicao(acustico, nomes: nomesDeVoz))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PapagaioTema.destaqueEscuro)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, PapagaioTema.Espaco.minimo)
+                        .padding(.vertical, 1)
+                        .background(
+                            PapagaioTema.destaqueSuave,
+                            in: Capsule()
                         )
-                    } else {
-                        corpoDaTranscricao
-                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if mostrarConfianca && mostrarPorcentagemConfianca, let c = trecho.confianca, (trecho.noSpeechProb ?? 0) < 0.6 {
+                    Text(String(format: "%.0f%%", c * 100))
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(c < 0.6 ? Color.red : (c < 0.85 ? Color.orange : PapagaioTema.textoSecundario))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background((c < 0.6 ? Color.red.opacity(0.12) : Color.clear), in: Capsule())
+                        .overlay { Capsule().stroke((c < 0.6 ? Color.red.opacity(0.3) : Color.clear), lineWidth: 1) }
+                }
+            }
 
-                botaoEditar
+            if estaEditando {
+                EditorInlineDaTranscricao(
+                    texto: $textoEditado,
+                    aoSalvar: aoSalvarEdicao,
+                    aoCancelar: aoCancelarEdicao
+                )
+            } else {
+                corpoDaTranscricao
             }
         }
-        .padding(.vertical, PapagaioTema.Espaco.medio)
-        .padding(.horizontal, PapagaioTema.Espaco.largo)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            corDeFundoTrecho,
-            in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-        )
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(ativo ? PapagaioTema.destaque : .clear)
-                .frame(width: 4)
-                .padding(.vertical, PapagaioTema.Espaco.curto)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                .stroke(ativo ? PapagaioTema.borda : PapagaioTema.borda.opacity(0.58), lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            aoTocarLinha()
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction {
-            aoTocarLinha()
-        }
-        .accessibilityHint("Inicia a reprodução a partir de %@.".localized(trecho.start.faladoPorExtenso))
-        .accessibilityAddTraits(ativo ? [.isSelected] : [])
-    }
-
-    private var botaoEditar: some View {
-        Button(action: {
-            aoEditar()
-        }) {
-            Image(systemName: "pencil")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(PapagaioTema.destaqueEscuro)
-                .frame(width: 26, height: 26)
-                .background(PapagaioTema.destaqueSuave, in: Circle())
-                .overlay {
-                    Circle().stroke(PapagaioTema.destaque.opacity(0.4), lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-        .help("Corrigir o texto deste trecho".localized)
-        .accessibilityLabel("Corrigir o texto deste trecho".localized)
     }
 
     @ViewBuilder

@@ -12,25 +12,8 @@ struct CartaoDePastaNaLixeira: View {
     let aoRestaurarConversa: (Arquivo) -> Void
     let aoApagarDefinitivamente: () -> Void
 
-    private var prazoDeExclusao: String {
-        guard let limite = PrazoDaLixeira.limite(de: item.apagadaEm) else {
-            return "Exclui em 30 dias".localized
-        }
-        let dias = Calendar.current.dateComponents([.day], from: Date(), to: limite).day ?? 0
-        if dias <= 0 { return "Exclui hoje".localized }
-        if dias == 1 { return "Exclui em 1 dia".localized }
-        return String(format: "Exclui em %d dias".localized, dias)
-    }
-
     private var quantidade: String {
         item.conversas.count == 1 ? "1 conversa".localized : String(format: "%d conversas".localized, item.conversas.count)
-    }
-
-    private var dataCurta: String {
-        return item.apagadaEm
-            .formatted(.dateTime.locale(LocalizacaoDoApp.localeAtual).day().month(.abbreviated))
-            .uppercased()
-            .replacingOccurrences(of: ".", with: "")
     }
 
     var body: some View {
@@ -124,12 +107,12 @@ struct CartaoDePastaNaLixeira: View {
             SeparadorPapagaio()
 
             HStack(spacing: PapagaioTema.Espaco.largo) {
-                Label(dataCurta, systemImage: "calendar")
+                Label(dataCurtaDaLixeira(item.apagadaEm), systemImage: "calendar")
                 Label(quantidade, systemImage: "doc.text")
 
                 Spacer(minLength: 8)
 
-                Text(prazoDeExclusao)
+                Text(PrazoDaLixeira.rotuloDaExclusao(de: item.apagadaEm))
                     .font(.callout.weight(.bold))
                     .foregroundStyle(PapagaioTema.perigo)
                     .lineLimit(1)

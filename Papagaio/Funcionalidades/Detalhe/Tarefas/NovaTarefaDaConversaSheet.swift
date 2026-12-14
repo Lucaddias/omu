@@ -82,15 +82,7 @@ struct NovaTarefaDaConversaSheet: View {
                     .foregroundStyle(PapagaioTema.textoSecundario)
 
                 TextField("Ex.: Revisar pontos da entrevista".localized, text: $titulo)
-                    .textFieldStyle(.plain)
-                    .font(.body)
-                    .padding(.horizontal, PapagaioTema.Espaco.medio)
-                    .frame(height: PapagaioTema.Altura.padrao)
-                    .background(PapagaioTema.superficie, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                            .stroke(PapagaioTema.borda, lineWidth: 1)
-                    }
+                    .campoDeTextoDeTarefa()
             }
 
             VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
@@ -135,15 +127,7 @@ struct NovaTarefaDaConversaSheet: View {
                     .buttonStyle(.plain)
 
                     TextField("Ou digite nome, e-mail ou login".localized, text: $responsavel)
-                        .textFieldStyle(.plain)
-                        .font(.body)
-                        .padding(.horizontal, PapagaioTema.Espaco.medio)
-                        .frame(height: PapagaioTema.Altura.padrao)
-                        .background(PapagaioTema.superficie, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                                .stroke(PapagaioTema.borda, lineWidth: 1)
-                        }
+                        .campoDeTextoDeTarefa()
                 }
             }
 

@@ -136,75 +136,24 @@ struct MidiasView: View {
     }
 
     private var cabecalhoDaPagina: some View {
-        HStack(alignment: .center, spacing: PapagaioTema.Espaco.curto) {
-            Text("Painel de Mídias".localized)
-                .font(PapagaioTema.Tipo.tituloDePagina)
-                .foregroundStyle(PapagaioTema.texto)
-
-            // Alinha o círculo ao centro óptico do título em negrito.
-            BotaoDeAjudaPapagaio(
-                texto: "Fotos, vídeos, áudios e outros anexos de todas as conversas, reunidos num só lugar.".localized,
-                ajuda: "Sobre a página de mídias".localized,
-                largura: 280
-            )
-            .offset(y: 3)
-
-            Spacer(minLength: 0)
-        }
-        .padding(PapagaioTema.Espaco.secao)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            PapagaioTema.superficie,
-            in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
+        CabecalhoDoPainelDeConversas(
+            titulo: "Painel de Mídias".localized,
+            texto: "Fotos, vídeos, áudios e outros anexos de todas as conversas, reunidos num só lugar.".localized,
+            ajuda: "Sobre a página de mídias".localized
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: PapagaioTema.raioDeCard, style: .continuous)
-                .stroke(PapagaioTema.borda, lineWidth: 1.5)
-        }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
     }
 
     private var seletorDeConversas: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
-            HStack {
-                Text("Todas as conversas".localized)
-                    .font(.caption.weight(.bold))
-                    .textCase(.uppercase)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-
-                Text("\(midiasPorConversa.count) \(midiasPorConversa.count == 1 ? "Conversa".localized : "Conversas".localized)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .padding(.horizontal, PapagaioTema.Espaco.curto)
-                    .padding(.vertical, PapagaioTema.Espaco.minimo)
-                    .background(PapagaioTema.superficieSuave, in: Capsule())
-
-                if !conversasSelecionadas.isEmpty {
-                    Button("Limpar seleção".localized) {
-                        withAnimation(.snappy(duration: 0.18)) {
-                            conversasSelecionadas.removeAll()
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(PapagaioTema.destaqueEscuro)
+        let conversasDoPainel = midiasPorConversa
+        return SeletorDeConversasDoPainel(quantidade: conversasDoPainel.count, selecao: $conversasSelecionadas) {
+            ForEach(conversasDoPainel) { conversa in
+                CartaoFiltroDeConversaMidia(
+                    conversa: conversa,
+                    selecionado: conversasSelecionadas.contains(conversa.id)
+                ) {
+                    $conversasSelecionadas.alternarConversa(conversa.id)
                 }
             }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: PapagaioTema.Espaco.medio) {
-                    ForEach(midiasPorConversa) { conversa in
-                        CartaoFiltroDeConversaMidia(
-                            conversa: conversa,
-                            selecionado: conversasSelecionadas.contains(conversa.id)
-                        ) {
-                            alternarSelecao(conversa.id)
-                        }
-                    }
-                }
-                .padding(.vertical, PapagaioTema.Espaco.minimo)
-            }
-            .desvanecerNasBordasHorizontais()
         }
     }
 
@@ -282,16 +231,6 @@ struct MidiasView: View {
             return selecionada.titulo
         }
         return conversasSelecionadas.isEmpty ? "Todas as mídias".localized : "%d conversas selecionadas".localized(conversasSelecionadas.count)
-    }
-
-    private func alternarSelecao(_ id: ArquivoID) {
-        withAnimation(.snappy(duration: 0.18)) {
-            if conversasSelecionadas.contains(id) {
-                conversasSelecionadas.remove(id)
-            } else {
-                conversasSelecionadas.insert(id)
-            }
-        }
     }
 
     /// Move o anexo para a lixeira de mídia por meio da conversa proprietária.

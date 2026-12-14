@@ -82,15 +82,7 @@ struct EditorDeTarefaGeralSheet: View {
 
             campo("Título".localized) {
                 TextField("Ex.: Revisar documentação".localized, text: $titulo)
-                    .textFieldStyle(.plain)
-                    .font(.body)
-                    .padding(.horizontal, PapagaioTema.Espaco.medio)
-                    .frame(height: PapagaioTema.Altura.padrao)
-                    .background(PapagaioTema.superficie, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                            .stroke(PapagaioTema.borda, lineWidth: 1)
-                    }
+                    .campoDeTextoDeTarefa()
             }
 
             campo("Descrição".localized) {
@@ -123,15 +115,7 @@ struct EditorDeTarefaGeralSheet: View {
 
             campo("Responsável".localized) {
                 TextField("Nome, e-mail ou login".localized, text: $responsavel)
-                    .textFieldStyle(.plain)
-                    .font(.body)
-                    .padding(.horizontal, PapagaioTema.Espaco.medio)
-                    .frame(height: PapagaioTema.Altura.padrao)
-                    .background(PapagaioTema.superficie, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                            .stroke(PapagaioTema.borda, lineWidth: 1)
-                    }
+                    .campoDeTextoDeTarefa()
             }
 
             campo("Prioridade".localized) {
