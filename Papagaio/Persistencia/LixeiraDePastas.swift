@@ -46,16 +46,6 @@ enum LixeiraDePastas {
         salvar(atuais)
     }
 
-    /// Recria a pasta e repõe a aparência, sem tocar nas conversas.
-    ///
-    /// Quem devolve as conversas é a biblioteca, que é dona da lixeira delas —
-    /// aqui só volta o rótulo. Ver `devolverRotulo`.
-    @MainActor
-    static func restaurar(_ item: PastaNaLixeira) {
-        recriar(item)
-        remover(item)
-    }
-
     /// Recria a pasta sem retirar seu retrato da lixeira. É usado durante uma
     /// restauração parcial: se uma conversa falhar, o vínculo continua
     /// disponível para a próxima tentativa.
@@ -76,18 +66,8 @@ enum LixeiraDePastas {
         PreferenciasVisuaisDoArquivo.definirPasta(nome, para: id)
     }
 
-    /// A pasta a que uma conversa na lixeira pertencia, se foi apagada junto.
-    static func pastaDe(_ id: ArquivoID) -> PastaNaLixeira? {
-        itens().first { $0.conversas.contains(id.rawValue) }
-    }
-
     static func remover(_ item: PastaNaLixeira) {
         salvar(itens().filter { $0.id != item.id })
-    }
-
-    @MainActor
-    static func restaurarTudo() {
-        for item in itens() { restaurar(item) }
     }
 
     /// Tira uma conversa da pasta apagada sem restaurar a pasta.

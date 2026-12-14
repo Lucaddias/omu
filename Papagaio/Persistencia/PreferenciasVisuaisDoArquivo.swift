@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import PapagaioCore
 
@@ -17,18 +16,6 @@ enum PreferenciasVisuaisDoArquivo {
     /// motivo de `metadadosDidChange`: `UserDefaults` não empurra a mudança
     /// sozinho para quem já está na tela.
     static let nomesDeVozDidChange = Notification.Name("PreferenciasVisuaisDoArquivo.nomesDeVozDidChange")
-
-    /// Capas já resolvidas e decodificadas.
-    ///
-    /// Sem isto, `NSImage(contentsOf:)` rodava **a cada avaliação de body** do
-    /// cartão, e a resolução do bookmark (que toca o filesystem) rodava junto.
-    /// Com a fila ativa a biblioteca recompõe a cada mudança de fase, então
-    /// isso era leitura de disco por cartão por atualização.
-    ///
-    /// `@MainActor` aqui e nas funções de capa porque `NSCache` não é
-    /// `Sendable`. Confinar ao ator principal é honesto e não custa nada: tudo
-    /// que mexe em capa é chamado de dentro de views.
-    @MainActor private static let capasDecodificadas = NSCache<NSString, NSImage>()
 
     static func favorito(_ id: ArquivoID) -> Bool {
         UserDefaults.standard.bool(forKey: prefixoFavorito + id.rawValue.uuidString)
@@ -140,50 +127,6 @@ enum PreferenciasVisuaisDoArquivo {
         UserDefaults.standard.stringArray(forKey: "pastasDaBiblioteca") ?? []
     }
 
-    @MainActor
-    static func capa(_ id: ArquivoID) -> URL? {
-        let chave = prefixoCapa + id.rawValue.uuidString
-        guard let dados = UserDefaults.standard.data(forKey: chave) else { return nil }
-        var obsoleto = false
-        guard let url = try? URL(
-            resolvingBookmarkData: dados,
-            options: .withSecurityScope,
-            relativeTo: nil,
-            bookmarkDataIsStale: &obsoleto
-        ) else {
-            UserDefaults.standard.removeObject(forKey: chave)
-            return nil
-        }
-        if obsoleto { try? definirCapa(url, para: id) }
-        return url
-    }
-
-    @MainActor
-    static func definirCapa(_ url: URL, para id: ArquivoID) throws {
-        let dados = try url.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        UserDefaults.standard.set(dados, forKey: prefixoCapa + id.rawValue.uuidString)
-        capasDecodificadas.removeObject(forKey: id.rawValue.uuidString as NSString)
-    }
-
-    /// Imagem de capa pronta para desenhar, decodificada no máximo uma vez.
-    @MainActor
-    static func imagemDaCapa(_ id: ArquivoID) -> NSImage? {
-        let chave = id.rawValue.uuidString as NSString
-        if let guardada = capasDecodificadas.object(forKey: chave) { return guardada }
-
-        guard let url = capa(id) else { return nil }
-        let acessou = url.startAccessingSecurityScopedResource()
-        defer { if acessou { url.stopAccessingSecurityScopedResource() } }
-
-        guard let imagem = NSImage(contentsOf: url) else { return nil }
-        capasDecodificadas.setObject(imagem, forKey: chave)
-        return imagem
-    }
-
     static func metadados(_ id: ArquivoID) -> MetadadosVisuaisDoArquivo {
         guard let dados = UserDefaults.standard.data(forKey: prefixoMetadados + id.rawValue.uuidString),
               let metadados = try? JSONDecoder().decode(MetadadosVisuaisDoArquivo.self, from: dados)
@@ -260,16 +203,5 @@ enum PreferenciasVisuaisDoArquivo {
         defaults.removeObject(forKey: prefixoCapa + sufixo)
         defaults.removeObject(forKey: prefixoMetadados + sufixo)
         defaults.removeObject(forKey: prefixoNomesDeVoz + sufixo)
-        capasDecodificadas.removeObject(forKey: sufixo as NSString)
-    }
-
-    @MainActor
-    static func removerTodas(em defaults: UserDefaults = .standard) {
-        let prefixos = [prefixoFavorito, prefixoPasta, prefixoCapa, prefixoMetadados, prefixoNomesDeVoz]
-        for chave in defaults.dictionaryRepresentation().keys where prefixos.contains(where: chave.hasPrefix) {
-            defaults.removeObject(forKey: chave)
-        }
-        defaults.removeObject(forKey: "pastasDaBiblioteca")
-        capasDecodificadas.removeAllObjects()
     }
 }

@@ -67,16 +67,6 @@ enum OmuIOSTema {
         claro: (0.730, 0.176, 0.176),
         escuro: (0.902, 0.412, 0.396)
     )
-
-    static let amarelo = corAdaptativa(
-        claro: (0.702, 0.549, 0.008),
-        escuro: (0.945, 0.784, 0.278)
-    )
-    static let laranja = corAdaptativa(
-        claro: (0.788, 0.396, 0.086),
-        escuro: (0.976, 0.573, 0.278)
-    )
-
     static let preenchimentoPrimario = corAdaptativa(
         claro: (0.663, 0.278, 0.161),
         escuro: (1.000, 0.576, 0.435)
@@ -89,7 +79,6 @@ enum OmuIOSTema {
     // MARK: - Espaçamento e raios
 
     enum Espaco {
-        static let minimo: CGFloat = 4
         static let curto: CGFloat = 8
         static let medio: CGFloat = 12
         static let largo: CGFloat = 16
@@ -97,7 +86,6 @@ enum OmuIOSTema {
     }
 
     static let raioDeCard: CGFloat = 16
-    static let raioDeControle: CGFloat = 10
 }
 
 // MARK: - Helpers visuais

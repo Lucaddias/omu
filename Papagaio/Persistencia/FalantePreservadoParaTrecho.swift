@@ -47,8 +47,4 @@ enum FalantePreservadoParaTrecho {
             UserDefaults.standard.set(dados, forKey: chave(arquivo))
         }
     }
-
-    static func limpar(arquivo: ArquivoID) {
-        UserDefaults.standard.removeObject(forKey: chave(arquivo))
-    }
 }

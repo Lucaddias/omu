@@ -213,15 +213,6 @@ enum AparenciaDasPastas {
         return cor
     }
 
-    static func definirCor(_ cor: Cor, para pasta: String) {
-        let chave = prefixoCor + pasta
-        if cor == .padrao {
-            UserDefaults.standard.removeObject(forKey: chave)
-        } else {
-            UserDefaults.standard.set(cor.rawValue, forKey: chave)
-        }
-    }
-
     // MARK: - Imagem
 
     /// Mesma estratégia da capa das conversas: bookmark com escopo de
@@ -295,20 +286,5 @@ enum AparenciaDasPastas {
         let imagem = MiniaturaDeImagem.reduzir(original)
         decodificadas.setObject(imagem, forKey: chave)
         return imagem
-    }
-
-    /// Remove aparência e ordenação que pertencem às pastas da conta atual.
-    @MainActor
-    static func removerTodas(em defaults: UserDefaults = .standard) {
-        let prefixos = [
-            prefixoCor, prefixoCapa, prefixoAjuste, prefixoFavorita,
-            prefixoCriacao, prefixoCorLivre, prefixoSemCor,
-        ]
-        for chave in defaults.dictionaryRepresentation().keys
-        where prefixos.contains(where: chave.hasPrefix) {
-            defaults.removeObject(forKey: chave)
-        }
-        urlsResolvidas.removeAll()
-        decodificadas.removeAllObjects()
     }
 }

@@ -207,14 +207,6 @@ struct CartaoDeConversa: View {
         return linhas
     }
 
-    private func simboloDaModalidade(_ formato: String) -> String {
-        switch formato {
-        case "Presencial": "mappin.and.ellipse"
-        case "Online": "video"
-        default: "questionmark.circle"
-        }
-    }
-
     /// Zero quando ninguém foi informado e a transcrição não separou falantes.
     ///
     /// O piso em 1 dizia "1 participante" para conversa nenhuma preenchida —
@@ -942,24 +934,6 @@ struct CartaoDeConversa: View {
     /// Entrevistadores primeiro, entrevistados depois — a mesma ordem da ficha.
     private var nomesDosParticipantes: [String] {
         nomesDePessoas(metadados.entrevistadores) + nomesDePessoas(metadados.entrevistado)
-    }
-
-    private func textoDePessoas(_ bruto: String) -> String? {
-        let lista = listaDePessoas(bruto)
-        return lista.isEmpty ? nil : lista
-    }
-
-    private func colunaDePessoas(rotulo: String, valor: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(rotulo)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(PapagaioTema.destaqueEscuro)
-                .textCase(.uppercase)
-            Text(valor)
-                .font(.callout)
-                .foregroundStyle(PapagaioTema.texto)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     @ViewBuilder
@@ -1692,36 +1666,6 @@ struct SeloDaPastaDoCartao: View {
         imagem = AparenciaDasPastas.capa(de: nome) == nil
             ? nil
             : AparenciaDasPastas.imagem(de: nome)
-    }
-}
-
-struct MetadadoDoCard: View {
-    let simbolo: String
-    let rotulo: String
-    let valor: String
-
-    /// O rótulo era `caption2.bold` em MAIÚSCULA e o valor `caption` normal —
-    /// ou seja, "ENTREVISTADO" pesava mais na página do que o nome da pessoa.
-    /// Aqui o valor é que tem cor e peso de texto; o rótulo só orienta.
-    var body: some View {
-        Label {
-            HStack(spacing: PapagaioTema.Espaco.minimo) {
-                Text("\(rotulo):")
-                    .font(PapagaioTema.Tipo.legenda)
-                    .foregroundStyle(PapagaioTema.textoSecundario.opacity(0.8))
-
-                Text(valor)
-                    .font(PapagaioTema.Tipo.legenda.weight(.semibold))
-                    .foregroundStyle(PapagaioTema.texto)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                    .truncationMode(.tail)
-            }
-        } icon: {
-            Image(systemName: simbolo)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(PapagaioTema.destaqueEscuro)
-        }
     }
 }
 

@@ -149,11 +149,6 @@ final class GoogleCalendarViewModel {
         await carregarReunioes()
     }
 
-    func obterDetalhesReuniao(id: String) async throws -> ReuniaoExterna? {
-        guard let fonte, estado.conectado else { return nil }
-        return try await fonte.obterReuniao(id: id, incluirTranscricao: false)
-    }
-
     private func iniciarTimerSincronizacao() {
         timerDeSincronizacao?.cancel()
         timerDeSincronizacao = Task { @MainActor [weak self] in

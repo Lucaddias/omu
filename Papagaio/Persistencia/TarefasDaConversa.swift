@@ -87,13 +87,6 @@ enum TarefasDaConversa {
         defaults.removeObject(forKey: chaveDosOferecidos(arquivoID))
     }
 
-    static func removerTodas(em defaults: UserDefaults = .standard) {
-        for chave in defaults.dictionaryRepresentation().keys
-        where chave.hasPrefix("tarefasDaConversa.") || chave.hasPrefix(prefixoDosOferecidos) {
-            defaults.removeObject(forKey: chave)
-        }
-    }
-
     /// A cópia de uma conversa herda o que já foi oferecido na original: sem
     /// isto, sugestões descartadas lá reapareceriam na duplicata.
     static func copiarPassosOferecidos(

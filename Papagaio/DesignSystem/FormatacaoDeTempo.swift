@@ -101,18 +101,3 @@ extension TimeInterval {
         return Int(valor)
     }
 }
-
-public extension Date {
-    /// Formatação de data relativa: "Hoje", "Ontem", "Amanhã" ou data formatada.
-    var formatadaRelativa: String {
-        let calendario = Calendar.current
-        if calendario.isDateInToday(self) {
-            return "Hoje".localized
-        } else if calendario.isDateInYesterday(self) {
-            return "Ontem".localized
-        } else if calendario.isDateInTomorrow(self) {
-            return "Amanhã".localized
-        }
-        return formatted(.dateTime.day(.twoDigits).month(.twoDigits).year())
-    }
-}

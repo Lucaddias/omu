@@ -156,10 +156,8 @@ enum PapagaioTema {
     enum Tipo {
         static var tituloDePagina: Font { sistema(30, weight: .bold) }
         static var tituloDeSecao: Font { sistema(20, weight: .semibold) }
-        static var tituloDeCard: Font { sistema(17, weight: .semibold) }
         static let corpo = Font.body
         static let apoio = Font.callout
-        static let legenda = Font.caption
         static let rotulo = Font.caption.weight(.semibold)
 
         private static func sistema(_ tamanho: CGFloat, weight: Font.Weight) -> Font {
@@ -183,9 +181,6 @@ enum PapagaioTema {
     static let espacamentoDePagina: CGFloat = Espaco.secao
     /// Grades e tabelas podem ocupar a janela toda até este limite.
     static let larguraMaximaDeConteudo: CGFloat = 1_420
-    /// Texto corrido para em 720pt (~70 caracteres). Acima disso o olho perde a
-    /// volta da linha — era o que acontecia no resumo em tela cheia.
-    static let larguraDeLeitura: CGFloat = 720
 }
 
 extension View {
@@ -215,11 +210,6 @@ extension View {
     func larguraDeConteudoPapagaio(alinhamento: Alignment = .leading) -> some View {
         frame(maxWidth: PapagaioTema.larguraMaximaDeConteudo, alignment: alinhamento)
             .frame(maxWidth: .infinity, alignment: .center)
-    }
-
-    /// Limita a largura de texto corrido à faixa confortável de leitura.
-    func larguraDeLeituraPapagaio(alinhamento: Alignment = .leading) -> some View {
-        frame(maxWidth: PapagaioTema.larguraDeLeitura, alignment: alinhamento)
     }
 
     /// Moldura padrão de campo de texto e de menu — mesma altura e mesmo raio

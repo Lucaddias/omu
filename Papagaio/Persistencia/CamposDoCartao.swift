@@ -67,21 +67,4 @@ struct CamposDoCartao: OptionSet, Sendable {
         padroes.set(CamposDoCartao(rawValue: atual).union(novos).rawValue, forKey: chave)
         padroes.set(padrao.rawValue, forKey: chaveConhecidos)
     }
-
-    /// Cada campo com seu rótulo e explicação, na ordem em que aparecem no
-    /// cartão — a folha de personalização vira um espelho do que se vê ali.
-    static let catalogo: [(campo: CamposDoCartao, titulo: String, detalhe: String)] = [
-        // "Imagem" saiu: o círculo grande da conversa deu lugar aos círculos
-        // dos participantes, que não são decoração e por isso não têm chave.
-        (.descricao, "Descrição", "O resumo de uma ou duas linhas, no banner."),
-        (.pasta, "Pasta", "Em qual pasta a conversa está, na cor dela."),
-        (.pessoas, "Entrevistador e entrevistado", "Os nomes, dentro da ficha do cartão."),
-        (.data, "Data e hora", "Quando a conversa aconteceu."),
-        (.duracao, "Duração", "O tempo total do áudio."),
-        // Origem e modalidade saíram do cartão: um interruptor que não muda
-        // nada na tela é pior do que interruptor nenhum. Os bits continuam
-        // definidos para o caso de os campos voltarem.
-        (.participantes, "Participantes", "Quantas pessoas, e os nomes ao clicar."),
-        (.lacunas, "Avisos de campo em branco", "\"Sem descrição\" e \"Participantes não informados\"."),
-    ]
 }

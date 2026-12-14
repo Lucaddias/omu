@@ -345,10 +345,6 @@ private enum FonteGranolaXML {
         }
     }
 
-    private static func nomesDeParticipantes(em bloco: String) -> [String] {
-        participantesDeTexto(em: bloco).map(\.displayNome)
-    }
-
     private static let sentinelaDeEmail = try! NSRegularExpression(
         pattern: #"<([^<>]+@[^<>]+)>"#
     )
