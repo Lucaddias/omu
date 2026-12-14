@@ -9,10 +9,7 @@ final class CaixaPendente: ObservableObject {
     @Published var pendente: ReuniaoPendenteCalendar?
 }
 
-/// O formulário da ficha da entrevista num valor só. Os campos espelham os do
-/// `EditorDeInformacoesDoCard`; juntá-los aqui faz abrir, salvar e resetar o
-/// formulário virarem uma operação cada — antes eram dez estados soltos que
-/// precisavam andar em sincronia na mão.
+/// Agrupa os campos do `EditorDeInformacoesDoCard` para abrir, salvar e limpar a ficha em conjunto.
 struct FichaDaEntrevista {
     var titulo = ""
     var entrevistado = ""

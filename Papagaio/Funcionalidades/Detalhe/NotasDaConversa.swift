@@ -112,15 +112,7 @@ struct PainelDeNotasDaConversa: View {
         )
     }
 
-    /// Um campo só, que salva no Enter.
-    ///
-    /// Antes eram três botões — nova nota, marcar instante, ditar — e a nota
-    /// nascia vazia esperando alguém digitar dentro dela, na lista. Dois passos
-    /// para uma ideia que dura três segundos numa conversa ao vivo.
-    ///
-    /// Agora é o inverso: o campo está sempre pronto, e o Enter fecha a nota
-    /// com o instante em que ela foi escrita. Marcador vira o caso em que se
-    /// aperta Enter com o campo vazio — mesma tecla, sem botão próprio.
+    /// Enter salva a nota com o instante da escrita. Com o campo vazio, cria um marcador.
     private var campoDeEscrita: some View {
         VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
             HStack(alignment: .top, spacing: PapagaioTema.Espaco.curto) {

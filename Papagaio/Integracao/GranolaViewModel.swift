@@ -242,7 +242,7 @@ final class GranolaViewModel {
 /// Fala do Granola para os rótulos do contrato: `me`/`them` viram os valores
 /// canônicos; nomes próprios e rótulos de diarização passam como vieram (a
 /// exceção deliberada do binário "eu"/"interlocutor", porque a fonte entrega
-/// quem falou — ver D-14.3).
+/// quem falou).
 enum FalanteExterno {
     static func rotulo(de falante: String?) -> String? {
         switch falante {

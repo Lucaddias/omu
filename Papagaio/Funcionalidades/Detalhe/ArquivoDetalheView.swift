@@ -9,8 +9,6 @@ enum ItemEmEdicao: Equatable {
     case fala(UUID)
 }
 
-/// Superfície do Passo 10: ouvir a gravação e navegar por trecho.
-///
 /// Clicar num trecho salta o áudio para o `start` dele; o trecho que está
 /// tocando fica destacado e a lista rola sozinha até ele.
 struct ArquivoDetalheView: View {
@@ -60,13 +58,7 @@ struct ArquivoDetalheView: View {
     @State private var notasSalvas: [NotaDaConversa] = []
     @State private var estadoDeSalvamentoDasNotas = "Salvo"
     @State private var tarefaDeSalvamentoDasNotas: Task<Void, Never>?
-    /// Anexos, áudios da gravação e lixeira de mídia num view model próprio —
-    /// a duplicata que vivia aqui (painel, cópia, lixeira, tradução de erro)
-    /// foi removida quando a view passou a usar o VM.
     @State private var midiasDaConversaVM: MidiasDaConversaViewModel
-    /// As tarefas da conversa num view model próprio: a regra de prazo, o
-    /// formulário e a gravação em disco viviam duplicados aqui (o VM existia
-    /// e ninguém usava). A view só desenha e repassa ações.
     @State private var tarefasDaConversaVM: TarefasDaConversaViewModel
     /// Muda a cada renomeação de voz — `nomesDeVoz` lê direto do
     /// `UserDefaults`, que o SwiftUI não observa sozinho; sem um `@State`
@@ -513,8 +505,7 @@ struct ArquivoDetalheView: View {
         }
         .onDisappear {
             leitura.parar()
-            // Sem isto o observador periódico sobrevive à view — critério de
-            // aceite do Passo 10.
+            // Encerrar o reprodutor impede que o observador periódico sobreviva à view.
             tarefaDeSalvamentoDasNotas?.cancel()
             salvarNotasAgora()
             reprodutor?.encerrar()

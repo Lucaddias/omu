@@ -497,8 +497,6 @@ struct TarefasView: View {
                 Label(filtroDeDeadline.titulo, systemImage: filtroDeDeadline.simbolo)
             }
             .buttonStyle(BotaoDeFiltroDeTarefaGeral(ativo: filtroDeDeadline != .todas))
-            // O botão de ocultar coluna saiu daqui: cada coluna tem o seu
-            // próprio, na própria tag do cabeçalho (ver `ColunaDeTarefasGerais`).
 
             if !tarefasOcultas.isEmpty {
                 Button {

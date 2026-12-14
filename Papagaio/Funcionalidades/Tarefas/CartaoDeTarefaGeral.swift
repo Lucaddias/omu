@@ -141,10 +141,6 @@ struct CartaoDeTarefaGeral: View {
             Menu {
                 Button("Editar".localized, systemImage: "pencil", action: aoEditar)
                 Button(oculta ? "Mostrar".localized : "Ocultar".localized, systemImage: oculta ? "eye" : "eye.slash", action: aoOcultar)
-                // "Marcar concluída" saiu daqui: com três colunas agora, o
-                // gesto que muda o status é arrastar o cartão até a que
-                // representa o novo estado — este atalho pulava direto
-                // para Concluída, sem passar por Em andamento.
                 Button("Excluir".localized, systemImage: "trash", role: .destructive, action: aoExcluir)
             } label: {
                 Image(systemName: "ellipsis")
