@@ -1,43 +1,18 @@
 import Foundation
 
-/// Filtra as citações sugeridas pelo modelo contra a transcrição real.
-///
-/// O modelo **sugere**; esta camada decide. A transcrição é a fonte de
-/// verdade, e nada chega à tela sem ter sido encontrado literalmente nela.
-///
-/// A razão é prática, não teórica: um modelo de linguagem parafraseia com
-/// naturalidade — troca uma palavra, junta duas frases, "melhora" a fala — e o
-/// `start` que ele devolve costuma ser um chute plausível. O resultado é uma
-/// citação que soa bem e não existe, com um carimbo de tempo que leva o
-/// usuário para o lugar errado do áudio. Validar contra os trechos elimina os
-/// dois problemas de uma vez: o texto passa a ser sempre real, e o tempo vem
-/// do trecho onde ele foi de fato encontrado.
+/// Valide cada citação na transcrição literal para descartar paráfrases. Use o tempo do trecho encontrado porque o modelo pode estimar o start incorretamente.
 public enum ValidacaoDeCitacoes {
-    /// Teto de citações por conversa.
-    ///
-    /// Três é o que cabe numa leitura rápida do resumo. Acima disso a seção
-    /// vira uma segunda transcrição, e o leitor deixa de distinguir o que era
-    /// marcante do que era só falado.
+    /// Teto de citações por conversa. Três é o que cabe numa leitura rápida do resumo. Acima disso a seção vira uma segunda
+    /// transcrição, e o leitor deixa de distinguir o que era marcante do que era só falado.
     public static let maximo = 3
 
-    /// Faixa de tamanho, em palavras.
-    ///
-    /// Abaixo de 8 a frase quase nunca se sustenta fora do contexto ("acho que
-    /// sim", "isso mesmo"). Acima de 32 deixa de ser citação e vira parágrafo:
-    /// o olho pula, e o valor de "frase marcante" se perde.
+    /// Faixa de tamanho, em palavras. Abaixo de 8 a frase quase nunca se sustenta fora do contexto ("acho que sim", "isso
+    /// mesmo"). Acima de 32 deixa de ser citação e vira parágrafo: o olho pula, e o valor de "frase marcante" se perde.
     public static let minimoDePalavras = 8
     public static let maximoDePalavras = 32
 
-    /// Vícios de fala e interjeições removidos antes de exibir.
-    ///
-    /// Só o que é ruído puro de oralidade. Nada que carregue sentido — "tipo"
-    /// entra na lista porque na fala espontânea brasileira ele é muleta, mas
-    /// palavras como "olha" ou "veja" ficam, porque marcam o tom de quem fala.
-    ///
-    /// **"é" (verbo ser) não entra**: já entrou, e "isso é muito importante"
-    /// virava "isso muito importante". As hesitações fonéticas ("eh", "ehh")
-    /// cobrem o mesmo som sem tocar o verbo. "sabe"/"entende" ficam como
-    /// muletas porque na fala espontânea aparecem soltos, sem reger nada.
+    /// Vícios de fala e interjeições removidos antes de exibir. Só o que é ruído puro de oralidade. Nada que carregue sentido — "tipo" entra na lista porque na fala espontânea brasileira ele é muleta, mas palavras como "olha" ou "veja" ficam, porque marcam o tom de quem fala.
+    /// **"é" (verbo ser) não entra**: já entrou, e "isso é muito importante" virava "isso muito importante". As hesitações fonéticas ("eh", "ehh") cobrem o mesmo som sem tocar o verbo. "sabe"/"entende" ficam como muletas porque na fala espontânea aparecem soltos, sem reger nada.
     static let viciosDeFala: Set<String> = [
         "éé", "ééé", "eh", "ehh", "ahn", "ahm", "ah", "hum", "hmm", "hm",
         "putz", "tipo", "né", "ne", "tá", "ta",
@@ -50,11 +25,8 @@ public enum ValidacaoDeCitacoes {
         ["então", "assim"], ["assim", "ó"],
     ]
 
-    /// Aplica todas as regras e devolve o que sobreviveu, em ordem de tempo.
-    ///
-    /// - Parameters:
-    ///   - sugeridas: o que o modelo propôs.
-    ///   - trechos: a transcrição, fonte de verdade do texto e do tempo.
+    /// Aplica todas as regras e devolve o que sobreviveu, em ordem de tempo. - Parameters: - sugeridas: o que o modelo propôs.
+    /// - trechos: a transcrição, fonte de verdade do texto e do tempo.
     public static func validar(_ sugeridas: [Citacao], contra trechos: [Trecho]) -> [Citacao] {
         guard !trechos.isEmpty else { return [] }
 
@@ -90,12 +62,8 @@ public enum ValidacaoDeCitacoes {
 
     // MARK: - Localização
 
-    /// Acha o trecho que contém a fala, comparando as duas pontas normalizadas.
-    ///
-    /// A comparação ignora acento, pontuação, caixa e espaços repetidos: são
-    /// diferenças que o modelo introduz sem alterar o que foi dito. Qualquer
-    /// coisa além disso — palavra trocada, ordem invertida, frase juntada — é
-    /// paráfrase, e paráfrase é descartada.
+    /// Acha o trecho que contém a fala, comparando as duas pontas normalizadas. A comparação ignora acento, pontuação, caixa e espaços repetidos: são diferenças que o
+    /// modelo introduz sem alterar o que foi dito. Qualquer coisa além disso — palavra trocada, ordem invertida, frase juntada — é paráfrase, e paráfrase é descartada.
     private static func localizar(
         _ texto: String,
         em indice: [(trecho: Trecho, normalizado: String)]
@@ -105,8 +73,7 @@ public enum ValidacaoDeCitacoes {
         return indice.first { $0.normalizado.contains(alvo) }?.trecho
     }
 
-    /// Forma canônica para comparar: sem acento, sem pontuação, minúscula e
-    /// com espaços colapsados.
+    /// Forma canônica para comparar: sem acento, sem pontuação, minúscula e com espaços colapsados.
     static func normalizar(_ texto: String) -> String {
         let semAcento = texto.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
         let semPontuacao = semAcento.unicodeScalars.map { escalar -> Character in
@@ -119,12 +86,8 @@ public enum ValidacaoDeCitacoes {
 
     // MARK: - Limpeza
 
-    /// Remove vícios de fala isolados ou em par, preservando o resto palavra
-    /// por palavra.
-    ///
-    /// A remoção é por token inteiro, e não por busca de substring: apagar "né"
-    /// como texto solto mutilaria "nenhum", e apagar "ta" quebraria "tarde".
-    /// Os pares (`viciosDeFalaCompostos`) têm precedência sobre o token único.
+    /// Remove vícios de fala isolados ou em par, preservando o resto palavra por palavra. A remoção é por token inteiro, e não por busca de substring: apagar
+    /// "né" como texto solto mutilaria "nenhum", e apagar "ta" quebraria "tarde". Os pares (`viciosDeFalaCompostos`) têm precedência sobre o token único.
     static func removerVicios(de texto: String) -> String {
         let palavras = texto.split(whereSeparator: \.isWhitespace)
         var mantidas: [Substring] = []
@@ -157,10 +120,8 @@ public enum ValidacaoDeCitacoes {
         return palavras >= minimoDePalavras && palavras <= maximoDePalavras
     }
 
-    /// Ajustes finais de apresentação: espaços colapsados, primeira letra
-    /// maiúscula e um ponto final quando a frase termina sem pontuação.
-    ///
-    /// Isto é formatação, não reescrita — nenhuma palavra muda.
+    /// Ajustes finais de apresentação: espaços colapsados, primeira letra maiúscula e um ponto final quando a frase termina sem
+    /// pontuação. Isto é formatação, não reescrita — nenhuma palavra muda.
     private static func apresentar(_ texto: String) -> String {
         var limpo = texto
             .split(whereSeparator: \.isWhitespace)

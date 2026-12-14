@@ -1,13 +1,9 @@
 import Foundation
 import os
 
-/// Leva uma gravação de áudio bruto até `Arquivo` salvo: transcreve, agrupa em
-/// trechos, resume e persiste.
-///
-/// Recebe closures em vez dos protocolos `TranscriptionEngine`/
-/// `SummarizationEngine` por dois motivos: a transcrição precisa do parâmetro
-/// `speaker`, ausente do protocolo, e a alternância de carga
-/// entre os dois modelos é responsabilidade de `MotoresLocais`.
+/// Leva uma gravação de áudio bruto até `Arquivo` salvo: transcreve, agrupa em trechos, resume e persiste. Recebe closures em
+/// vez dos protocolos `TranscriptionEngine`/ `SummarizationEngine` por dois motivos: a transcrição precisa do parâmetro
+/// `speaker`, ausente do protocolo, e a alternância de carga entre os dois modelos é responsabilidade de `MotoresLocais`.
 public struct PipelineDeArquivo: Sendable {
     private static let logger = Logger(subsystem: "PapagaioCore", category: "Pipeline")
 
@@ -38,18 +34,14 @@ public struct PipelineDeArquivo: Sendable {
     /// Variante que permite ao runtime pedir ao resumidor o idioma de saída.
     /// Mantemos `Resumir` para preservar os testes e os chamadores legados.
     public typealias ResumirNoIdioma = @Sendable ([Trecho], IdiomaDeProcessamento?) async throws -> Resumo
-    /// Traduz a transcrição sem mudar a sua linha do tempo. A implementação
-    /// local deve remover palavras do ASR, pois elas deixam de corresponder ao
-    /// texto traduzido mostrado na interface.
+    /// Traduz a transcrição sem mudar a sua linha do tempo. A implementação local deve remover palavras do ASR, pois elas
+    /// deixam de corresponder ao texto traduzido mostrado na interface.
     public typealias Traduzir = @Sendable ([Trecho], IdiomaDeProcessamento) async throws -> [Trecho]
     /// Diariza **um canal** de áudio e devolve quem falou quando.
     public typealias Diarizar = @Sendable (URL) async throws -> [SegmentoDeFalante]
 
-    /// Resolve pelo contexto as falas que a diarização deixou sem falante.
-    ///
-    /// É o passo que carrega o modelo de linguagem (o mesmo do resumo): recebe
-    /// o arquivo com as palavras marcadas e devolve o arquivo com os rótulos
-    /// que o modelo conseguiu decidir — `nil` para pular.
+    /// Costure falas entre vizinhos da mesma voz sem inferência. Use Qwen só para casos restantes entre vozes diferentes.
+    /// Descarregue Whisper antes de carregar Qwen e reaproveite o contexto no resumo para evitar carga dupla.
     public typealias ResolverFalantes = @Sendable (Arquivo) async throws -> Arquivo
 
     private let armazenamento: Armazenamento
@@ -96,16 +88,9 @@ public struct PipelineDeArquivo: Sendable {
         self.resolverFalantes = resolverFalantes
     }
 
-    /// Processa e salva. Devolve o `Arquivo` atualizado.
-    ///
-    /// Salva **a cada etapa concluída**: logo depois da transcrição (a parte
-    /// cara), depois das etapas decorativas que a alteraram e, por fim, com o
-    /// resumo. Fechar o app, um *jetsam* ou uma falha do Qwen no meio não
-    /// jogam fora o que já deu certo.
-    ///
-    /// Cada salvamento grava só o que o pipeline produz
-    /// (`salvarResultadoDoProcessamento`): título, data, duração e notas
-    /// editados pela pessoa durante o processamento ficam como estão.
+    /// Processa e salva. Devolve o `Arquivo` atualizado. Salva **a cada etapa concluída**: logo depois da transcrição (a parte cara), depois das etapas decorativas
+    /// que a alteraram e, por fim, com o resumo. Fechar o app, um *jetsam* ou uma falha do Qwen no meio não jogam fora o que já deu certo. Cada salvamento grava só
+    /// o que o pipeline produz (`salvarResultadoDoProcessamento`): título, data, duração e notas editados pela pessoa durante o processamento ficam como estão.
     @discardableResult
     public func processar(
         _ arquivo: Arquivo,
@@ -114,12 +99,8 @@ public struct PipelineDeArquivo: Sendable {
     ) async throws -> Arquivo {
         var atualizado = arquivo
 
-        // Pontos de desistência entre as fases.
-        //
-        // O whisper e o Qwen são blocos síncronos e longos: uma vez dentro
-        // deles, nada os interrompe. Verificar aqui é o que permite ao app
-        // largar o trabalho assim que a fase corrente termina, em vez de
-        // seguir resumindo uma conversa que a pessoa acabou de apagar.
+        // Pontos de desistência entre as fases. O whisper e o Qwen são blocos síncronos e longos: uma vez dentro deles, nada os interrompe. Verificar aqui é o
+        // que permite ao app largar o trabalho assim que a fase corrente termina, em vez de seguir resumindo uma conversa que a pessoa acabou de apagar.
         try Task.checkCancellation()
 
         aoProgredir(.transcrevendo)
@@ -152,11 +133,8 @@ public struct PipelineDeArquivo: Sendable {
             atualizado = aplicarDiarizacao(atualizado, resultados: resultados)
         }
 
-        // Resolução contextual das falas que ficaram sem falante. Carrega o
-        // Qwen — o mesmo do resumo; a closure é do app (via MotoresLocais) e
-        // mantém o contexto residente para a fase de resumo reusar.
-        // Decorativa como a diarização: uma falha aqui não joga fora a
-        // transcrição que já deu certo — as falas ficam "Voz desconhecida".
+        // Resolução contextual das falas que ficaram sem falante. Carrega o Qwen — o mesmo do resumo; a closure é do app (via MotoresLocais) e mantém o contexto residente
+        // para a fase de resumo reusar. Decorativa como a diarização: uma falha aqui não joga fora a transcrição que já deu certo — as falas ficam "Voz desconhecida".
         if let resolverFalantes {
             try Task.checkCancellation()
             aoProgredir(.resolvendoFalantes)
@@ -168,9 +146,8 @@ public struct PipelineDeArquivo: Sendable {
             try await repositorio.salvarResultadoDoProcessamento(atualizado, partes: .transcricao)
         }
 
-        // A transcrição não é forçada ao idioma do sistema: o Whisper a
-        // reconhece automaticamente. Só depois de detectar uma divergência é
-        // que a preferência explícita pode pedir uma tradução local.
+        // A transcrição não é forçada ao idioma do sistema: o Whisper a reconhece automaticamente. Só depois de detectar uma
+        // divergência é que a preferência explícita pode pedir uma tradução local.
         let idiomaDetectado = DetectorDeIdiomaDaTranscricao.detectar(em: atualizado.trechos)
         let deveTraduzir = DetectorDeIdiomaDaTranscricao.deveTraduzir(
             idiomaDetectado: idiomaDetectado,
@@ -179,9 +156,8 @@ public struct PipelineDeArquivo: Sendable {
         var traduziuComSucesso = false
         if deveTraduzir, let traduzir {
             aoProgredir(.traduzindo)
-            // Opcional como as outras etapas decorativas: a tradução falha com
-            // facilidade (contagem de itens diferente, JSON inválido) e a
-            // transcrição original, já salva, continua valendo.
+            // Opcional como as outras etapas decorativas: a tradução falha com facilidade (contagem de itens diferente, JSON
+            // inválido) e a transcrição original, já salva, continua valendo.
             do {
                 atualizado.trechos = try await traduzir(
                     atualizado.trechos,
@@ -202,8 +178,7 @@ public struct PipelineDeArquivo: Sendable {
             }
         }
 
-        // Sem fala reconhecida não há o que resumir — e mandar transcrição
-        // vazia para o Qwen produz um resumo inventado.
+        // Sem fala reconhecida não há o que resumir — e mandar transcrição vazia para o Qwen produz um resumo inventado.
         guard gerarResumoAutomatico, !atualizado.trechos.isEmpty else { return atualizado }
 
         try Task.checkCancellation()
@@ -223,17 +198,13 @@ public struct PipelineDeArquivo: Sendable {
 
         try Task.checkCancellation()
         aoProgredir(.salvando)
-        // Só o resumo: a transcrição pode ter sido corrigida à mão enquanto
-        // o Qwen trabalhava.
+        // Só o resumo: a transcrição pode ter sido corrigida à mão enquanto o Qwen trabalhava.
         try await repositorio.salvarResultadoDoProcessamento(atualizado, partes: .resumo)
         return atualizado
     }
 
-    /// Gera um resumo novo para a transcrição **que já existe**, sem passar
-    /// pelo Whisper nem pela diarização.
-    ///
-    /// É o que "Gerar novo resumo" precisa: refazer a transcrição ali
-    /// descartava trechos corrigidos à mão, falas fundidas e falantes
+    /// Gera um resumo novo para a transcrição **que já existe**, sem passar pelo Whisper nem pela diarização. É o que "Gerar
+    /// novo resumo" precisa: refazer a transcrição ali descartava trechos corrigidos à mão, falas fundidas e falantes
     /// preservados. Sem trechos não há o que resumir e o arquivo volta igual.
     @discardableResult
     public func resumirExistente(
@@ -273,19 +244,8 @@ public struct PipelineDeArquivo: Sendable {
         return try await resumir(trechos)
     }
 
-    /// Aplica **só** a diarização sobre uma transcrição já salva, sem
-    /// re-transcrever nem resumir — o caminho leve para arquivos gravados
-    /// antes da diarização existir: as palavras já têm timestamp, falta
-    /// atribuir o falante.
-    ///
-    /// Nunca lança: mesma filosofia da diarização decorativa do `processar`.
-    /// Sem modelos, sem fala ou sem palavras com timestamp, o arquivo volta
-    /// como estava.
-    ///
-    /// A costura de vozes iguais entra sempre (sem custo). A resolução pelo
-    /// contexto (Qwen) entra quando a closure `resolverFalantes` foi provida —
-    /// é o caminho dos arquivos antigos no app: só então as falas entre
-    /// vozes diferentes ganham falante.
+    /// Atribua voz pelos timestamps salvos e mantenha o texto se faltarem modelos, fala ou timestamps.
+    /// Costure a mesma voz sempre e resolva fronteiras entre vozes distintas se a closure contextual estiver disponível.
     @discardableResult
     public func diarizarExistente(_ arquivo: Arquivo) async -> Arquivo {
         guard let resultados = try? await extrairSegmentosDiarizados(do: arquivo) else { return arquivo }
@@ -296,22 +256,16 @@ public struct PipelineDeArquivo: Sendable {
 
     // MARK: - Escolha do insumo
 
-    /// Transcreve pelo caminho que preserva o falante.
-    ///
-    /// Os WAVs por canal são o único insumo que separa "eu" de "interlocutor":
-    /// a atribuição vem do canal de origem, não de diarização (skill
-    /// `papagaio-speaker-attribution`). O `.m4a` já é a mixagem dos dois, então
-    /// só serve quando os `.pcm` não existem — arquivo importado, ou gravação
-    /// de uma versão anterior.
+    /// Transcreve pelo caminho que preserva o falante. Os WAVs por canal são o único insumo que separa "eu" de "interlocutor": a atribuição vem do canal de origem, não de diarização
+    /// (skill `papagaio-speaker-attribution`). O `.m4a` já é a mixagem dos dois, então só serve quando os `.pcm` não existem — arquivo importado, ou gravação de uma versão anterior.
     private func transcrever(_ arquivo: Arquivo) async throws -> [Trecho] {
         let canais = canaisSeparados(do: arquivo)
         let temMicrofone = canais.microfone != nil
         let temSistema = canais.sistema != nil
 
         if temMicrofone {
-            // Aplica AEC quando o usuário NÃO estava com fones e há áudio do
-            // sistema — o eco do alto-falante vaza para o microfone e prejudica
-            // a transcrição. Com fones, o eco não existe e o AEC é desnecessário.
+            // Aplica AEC quando o usuário NÃO estava com fones e há áudio do sistema — o eco do alto-falante vaza para o
+            // microfone e prejudica a transcrição. Com fones, o eco não existe e o AEC é desnecessário.
             var urlMicrofone = canais.microfone!
             var microfoneLimpo: URL?
             // O PCM limpo é temporário (≈ 230 MB por hora): some assim que o
@@ -322,9 +276,8 @@ public struct PipelineDeArquivo: Sendable {
                 }
             }
             if arquivo.usavaFones == false, temSistema {
-                // O cancelamento de eco é uma melhoria, não um requisito: um
-                // `sistema.caf` truncado ou ilegível não pode derrubar a
-                // transcrição do microfone, que é o canal principal.
+                // O cancelamento de eco é uma melhoria, não um requisito: um `sistema.caf` truncado ou ilegível não pode
+                // derrubar a transcrição do microfone, que é o canal principal.
                 do {
                     let limpo = try await aplicarAEC(
                         microfoneURL: canais.microfone!,
@@ -341,10 +294,8 @@ public struct PipelineDeArquivo: Sendable {
                 }
             }
             let doMicrofone = try await transcrever(urlMicrofone, Speaker.eu)
-            // O canal do sistema é acessório: se ele estiver corrompido — tap
-            // que morreu no meio, arquivo só com cabeçalho — a conversa ainda
-            // tem o microfone, que é o principal. Deixar o erro subir aqui
-            // jogava fora uma gravação inteira por causa do canal secundário.
+            // O canal do sistema é acessório: se ele estiver corrompido — tap que morreu no meio, arquivo só com cabeçalho — a conversa ainda
+            // tem o microfone, que é o principal. Deixar o erro subir aqui jogava fora uma gravação inteira por causa do canal secundário.
             var doSistema: [Trecho] = []
             if let urlSistema = canais.sistema {
                 do {
@@ -355,9 +306,8 @@ public struct PipelineDeArquivo: Sendable {
                     try Task.checkCancellation()
                 }
             }
-            // Repetição em cascata é artefato do Whisper por canal: limpar
-            // antes de mesclar evita que a cópia de um canal "separe" as do
-            // outro e escape do filtro.
+            // Repetição em cascata é artefato do Whisper por canal: limpar antes de mesclar evita que a cópia de um canal
+            // "separe" as do outro e escape do filtro.
             return Segmentacao.mesclarCanais(
                 microfone: FiltroDeRepeticao.remover(doMicrofone),
                 sistema: FiltroDeRepeticao.remover(doSistema)
@@ -368,9 +318,8 @@ public struct PipelineDeArquivo: Sendable {
         guard FileManager.default.fileExists(atPath: mixagem.path) else {
             throw ErroCaptura.arquivoInvalido("não há áudio em \(arquivo.pastaRelativa)")
         }
-        // Canal único (mixagem legada ou importado): não dá para saber quem
-        // falou. `nil` é honesto; inventar "eu" atribuiria as falas do
-        // interlocutor ao usuário.
+        // Canal único (mixagem legada ou importado): não dá para saber quem falou. `nil` é honesto; inventar "eu" atribuiria as
+        // falas do interlocutor ao usuário.
         return Segmentacao.agrupar(FiltroDeRepeticao.remover(try await transcrever(mixagem, nil)))
     }
 
@@ -419,16 +368,13 @@ public struct PipelineDeArquivo: Sendable {
                 segmentosBrutos = speaker == Speaker.eu ? microfone : sistema
                 canalPrefixo = speaker
             } else {
-                // Sem canal de origem não há de onde escolher: as vozes da
-                // mixagem são a única atribuição possível.
+                // Sem canal de origem não há de onde escolher: as vozes da mixagem são a única atribuição possível.
                 segmentosBrutos = mixagem
                 canalPrefixo = nil
             }
             guard !segmentosBrutos.isEmpty else { return trecho }
-            // Namespacing: prefixa o falanteId com o canal de origem para que
-            // labels independentes (S1 no microfone vs S1 no sistema) nunca
-            // colidam. O microfone é sempre "eu"; o sistema é sempre
-            // "interlocutor"; mixagem (canal único) fica sem prefixo.
+            // Namespacing: prefixa o falanteId com o canal de origem para que labels independentes (S1 no microfone vs S1 no sistema)
+            // nunca colidam. O microfone é sempre "eu"; o sistema é sempre "interlocutor"; mixagem (canal único) fica sem prefixo.
             let segmentos = segmentosBrutos.map { seg in
                 if let prefixo = canalPrefixo {
                     return SegmentoDeFalante(
@@ -445,12 +391,7 @@ public struct PipelineDeArquivo: Sendable {
         }
         var diarizado = arquivo
         diarizado.trechos = trechos
-        // Costura de vozes iguais: fala duvidosa entre dois pedaços da MESMA
-        // voz recebe o rótulo dela sem custo de modelo — é a leitura acústica
-        // mais provável, e sem ela o "Voz desconhecida" aparecia entre dois
-        // trechos da mesma voz. Sempre, em qualquer caminho: quem ficar entre
-        // falantes diferentes segue para a resolução contextual (Qwen), que é
-        // opcional e mora na closure `resolverFalantes`.
+        // Costure entre vizinhos da mesma voz sem consumir inferência. Casos entre falantes distintos podem usar resolverFalantes.
         return ResolvedorDeFalantes.costurarVozesIguais(diarizado)
     }
 
@@ -458,9 +399,8 @@ public struct PipelineDeArquivo: Sendable {
     /// (`microfone.wav` + `sistema.m4a`) com fallback nos nomes legados.
     private func canaisSeparados(do arquivo: Arquivo) -> (microfone: URL?, sistema: URL?) {
         let pasta = armazenamento.resolver(relativo: arquivo.pastaRelativa)
-        // Canais separados (nova convenção): `microfone.wav` + `sistema.m4a`.
-        // Os nomes legados ficam na cadeia — wav do sistema, pcm, mixagem —
-        // para a biblioteca existente continuar transcrevendo até sair.
+        // Canais separados (nova convenção): `microfone.wav` + `sistema.m4a`. Os nomes legados ficam na cadeia — wav do
+        // sistema, pcm, mixagem — para a biblioteca existente continuar transcrevendo até sair.
         let microfone = Self.primeiroComConteudo(pasta, [
             Armazenamento.Nome.microfone,
             Armazenamento.Nome.pcmMicrofone,
@@ -484,9 +424,8 @@ public struct PipelineDeArquivo: Sendable {
         return tamanho > 0
     }
 
-    /// Primeiro candidato que existe com conteúdo — a nova convenção primeiro,
-    /// os legados como fallback natural. Sem nenhum, devolve o **primeiro**
-    /// candidato: o `temConteudo` de quem chama transforma a ausência em `nil`.
+    /// Primeiro candidato que existe com conteúdo — a nova convenção primeiro, os legados como fallback natural. Sem nenhum,
+    /// devolve o **primeiro** candidato: o `temConteudo` de quem chama transforma a ausência em `nil`.
     private static func primeiroComConteudo(_ pasta: URL, _ candidatos: [String]) -> URL {
         for nome in candidatos {
             let url = pasta.appendingPathComponent(nome)
@@ -511,9 +450,8 @@ public struct PipelineDeArquivo: Sendable {
         return mixagem
     }
 
-    /// Aplica cancelamento de eco acústico no sinal do microfone usando o
-    /// sinal do sistema como referência. Devolve a URL de um arquivo PCM
-    /// temporário com o microfone limpo.
+    /// Aplica cancelamento de eco acústico no sinal do microfone usando o sinal do sistema como referência. Devolve a URL de um
+    /// arquivo PCM temporário com o microfone limpo.
     private func aplicarAEC(
         microfoneURL: URL,
         sistemaURL: URL
@@ -526,8 +464,7 @@ public struct PipelineDeArquivo: Sendable {
         // O bloco final é completado só para o filtro; o padding não vai ao áudio.
         let limpa = try cancelador.processar(microfone: micAmostras, sistema: sisAmostras)
 
-        // Fora da pasta da gravação: lá o arquivo ficava para sempre,
-        // aparecia no Finder e entrava nas exportações.
+        // Fora da pasta da gravação: lá o arquivo ficava para sempre, aparecia no Finder e entrava nas exportações.
         let urlLimpa = FileManager.default.temporaryDirectory
             .appendingPathComponent("microfone_aec-\(UUID().uuidString).pcm")
         let dados = limpa.withUnsafeBytes { Data($0) }

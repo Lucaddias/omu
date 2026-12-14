@@ -3,20 +3,9 @@ import Foundation
 import OnnxApi
 #endif
 
-/// O modelo `silero_vad.onnx` (2,3 MB) usa ONNX Runtime para distinguir fala de tom, DC e ruído.
-///
-/// Padrão do `ContextoWhisper`: ator (a sessão ONNX **não é thread-safe**),
-/// modelo residente entre chamadas, `descarregar()` sob pressão de memória
-/// (`CicloDeVidaDeModelos`).
-///
-/// Contrato de entrada (verificado contra `utils_vad.py` do silero-vad):
-/// - quadro de **512 amostras** (32 ms @ 16 kHz);
-/// - contexto: as últimas 64 amostras do quadro anterior (memória de frase);
-/// - estado interno `[2,1,128]` carregado entre quadros;
-/// - saída: probabilidade de fala no intervalo [0,1] — limiar 0,5 validado
-///   empiricamente (fala TTS chega a 1,0; DC/tom/ruído ficam abaixo de 0,2).
-///
-/// A inferência é bloqueante, mas minúscula: ~0,07 ms por quadro nesta máquina.
+/// O ator isola a sessão ONNX sem thread safety. O modelo residente distingue fala de tom, DC e ruído e pode ser descarregado sob pressão de memória.
+/// Cada quadro tem 512 amostras a 16 kHz, com 64 de contexto e estado recorrente [2,1,128].
+/// A saída é probabilidade [0,1]; 0,5 separa fala (~1,0) de DC, tom e ruído (<0,2). A inferência bloqueia por cerca de 0,07 ms por quadro na medição local.
 public actor SileroVAD: CicloDeVidaDeModelos.Residente {
 #if OMU_PERF
     public typealias RegistradorDeEventoPerf = @Sendable (String, String, TimeInterval?) -> Void
@@ -70,19 +59,16 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
         FileManager.default.fileExists(atPath: caminhoDoModelo.path)
     }
 
-    /// Começa uma sequência nova (um arquivo de áudio novo): zera o contexto e
-    /// o estado. Chamar sem isso com outro arquivo vazaria a "memória" da fala
-    /// anterior.
+    /// Começa uma sequência nova (um arquivo de áudio novo): zera o contexto e o estado. Chamar sem isso com outro arquivo
+    /// vazaria a "memória" da fala anterior.
     public func novaSequencia() {
         contexto = [Float](repeating: 0, count: SileroVAD.contextoEmAmostras)
         estado = [Float](repeating: 0, count: 2 * 1 * 128)
     }
 
-    /// Probabilidade de fala de um lote de quadros, na mesma ordem.
-    ///
-    /// Um salto para o ator por quadro eram dezenas de milhares de idas e
-    /// vindas numa hora de áudio; o lote corta para um salto por chamada ao
-    /// ONNX Runtime. A ordem das saídas é a das entradas.
+    /// Probabilidade de fala de um lote de quadros, na mesma ordem. Um salto para o ator por quadro eram dezenas de milhares de
+    /// idas e vindas numa hora de áudio; o lote corta para um salto por chamada ao ONNX Runtime. A ordem das saídas é a das
+    /// entradas.
     public func probabilidadesDeFala(quadros: [[Float]]) async throws -> [Float] {
         guard !quadros.isEmpty else { return [] }
 
@@ -110,9 +96,8 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
         return probabilidades
     }
 
-    /// Probabilidade de fala de uma faixa contígua de amostras dividida em
-    /// `quantidadeDeQuadros` quadros de `tamanhoDoQuadro` amostras, executando
-    /// todo o lote em um único salto para a sessão ONNX sem copiar subarrays.
+    /// Probabilidade de fala de uma faixa contígua de amostras dividida em `quantidadeDeQuadros` quadros de `tamanhoDoQuadro`
+    /// amostras, executando todo o lote em um único salto para a sessão ONNX sem copiar subarrays.
     public func probabilidadesDeFala(
         amostras: ArraySlice<Float>,
         quantidadeDeQuadros: Int,
@@ -155,9 +140,8 @@ public actor SileroVAD: CicloDeVidaDeModelos.Residente {
         )
     }
 
-    /// Probabilidade de fala de um quadro. Quadros menores que 512 amostras
-    /// (fim de arquivo) são completados com zero; quadros maiores são
-    /// processados em fatias de 512, devolvendo a maior probabilidade.
+    /// Probabilidade de fala de um quadro. Quadros menores que 512 amostras (fim de arquivo) são completados com zero; quadros
+    /// maiores são processados em fatias de 512, devolvendo a maior probabilidade.
     public func probabilidadeDeFala(quadro: [Float]) async throws -> Float {
         guard !quadro.isEmpty else { return 0 }
         if !modeloVerificado {

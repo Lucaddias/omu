@@ -4,11 +4,9 @@ import os
 import FoundationModels
 #endif
 
-/// Uma resposta do modelo de servidor, com o que ela custou de entrada.
-///
-/// `tokensDeEntrada` é a única contagem real que existe: o modelo de servidor
-/// não conta tokens antes do envio, então a engine aprende a proporção com
-/// cada resposta (ver `OrcamentoDeTokens`).
+/// Uma resposta do modelo de servidor, com o que ela custou de entrada. `tokensDeEntrada` é a única contagem real que existe: o
+/// modelo de servidor não conta tokens antes do envio, então a engine aprende a proporção com cada resposta (ver
+/// `OrcamentoDeTokens`).
 public struct RespostaDaNuvem<Conteudo: Sendable>: Sendable {
     public let conteudo: Conteudo
     public let tokensDeEntrada: Int?
@@ -19,23 +17,17 @@ public struct RespostaDaNuvem<Conteudo: Sendable>: Sendable {
     }
 }
 
-/// O que a engine precisa do modelo de servidor: uma ata estruturada e texto
-/// livre. Cada chamada é **uma requisição** contra o limite diário de quem
-/// usa — por isso a engine conta chamadas, não tokens.
-///
-/// Existe como protocolo para os testes trocarem a rede por um falso.
+/// O que a engine precisa do modelo de servidor: uma ata estruturada e texto livre. Cada chamada é **uma requisição** contra o
+/// limite diário de quem usa — por isso a engine conta chamadas, não tokens. Existe como protocolo para os testes trocarem a
+/// rede por um falso.
 public protocol GeradorDaNuvemPrivada: Sendable {
     func resumoEstruturado(_ mensagens: PromptsDoResumo.Mensagens) async throws -> RespostaDaNuvem<Resumo>
     func texto(_ mensagens: PromptsDoResumo.Mensagens) async throws -> RespostaDaNuvem<String>
 }
 
-/// Estimativa de tokens sem tokenizador, calibrada pelo uso real.
-///
-/// Começa conservadora e corrige com o que a Apple devolve: a contagem de
-/// entrada de cada resposta bem-sucedida e a contagem do erro de janela
-/// excedida. Errar para mais custa um map-reduce desnecessário (três
-/// requisições no lugar de uma); errar para menos custa uma requisição
-/// recusada. A margem de 10% pende para o primeiro.
+/// Estimativa de tokens sem tokenizador, calibrada pelo uso real. Começa conservadora e corrige com o que a Apple devolve: a contagem
+/// de entrada de cada resposta bem-sucedida e a contagem do erro de janela excedida. Errar para mais custa um map-reduce desnecessário
+/// (três requisições no lugar de uma); errar para menos custa uma requisição recusada. A margem de 10% pende para o primeiro.
 public struct OrcamentoDeTokens: Sendable, Equatable {
     public static let bytesPorTokenInicial = 3.0
     static let faixa = 1.5...6.0
@@ -63,19 +55,9 @@ public struct OrcamentoDeTokens: Sendable, Equatable {
     }
 }
 
-/// Resumo pelo modelo de servidor do Apple Intelligence (Private Cloud
-/// Compute). Mesmo contrato e mesma ata do `QwenEngine`, sem peso para baixar.
-///
-/// O que muda em relação ao Qwen:
-/// - **não há tokenizador**: o tamanho da entrada é estimado, e a janela
-///   excedida vira o gatilho do map-reduce;
-/// - **cada chamada gasta o limite diário de quem usa**: passe único sempre
-///   que couber, e chunks grandes quando não couber;
-/// - **o formato vem de geração guiada**, não de gramática GBNF nem de
-///   reprompt.
-///
-/// O que não muda: o modelo sugere, a transcrição decide
-/// (`ValidacaoDeCitacoes`).
+/// Resumo pelo modelo de servidor do Apple Intelligence (Private Cloud Compute). Mesmo contrato e mesma ata do `QwenEngine`, sem peso para baixar. O que muda em relação ao Qwen: - **não há
+/// tokenizador**: o tamanho da entrada é estimado, e a janela excedida vira o gatilho do map-reduce; - **cada chamada gasta o limite diário de quem usa**: passe único sempre que couber, e chunks
+/// grandes quando não couber; - **o formato vem de geração guiada**, não de gramática GBNF nem de reprompt. O que não muda: o modelo sugere, a transcrição decide (`ValidacaoDeCitacoes`).
 public struct NuvemPrivadaEngine: SummarizationEngine {
     public static let identificador = "apple-pcc"
 
@@ -90,8 +72,7 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
     /// Passe único até aqui, pela estimativa. Sobra a saída e uma folga para
     /// o erro da estimativa e para o esquema que a Apple acrescenta.
     public static let tetoDeEntrada = 24_000
-    /// Chunk do map-reduce. Bem maior que os 8 mil do Qwen de propósito:
-    /// menos partes, menos requisições.
+    /// Chunk do map-reduce. Bem maior que os 8 mil do Qwen de propósito: menos partes, menos requisições.
     public static let tokensPorChunk = 20_000
     /// Quantas vezes uma parte pode ser recortada depois de exceder a janela.
     static let recalibragensMaximas = 3
@@ -125,8 +106,7 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
     private let gerador: (any GeradorDaNuvemPrivada)?
     private let calibragem: Calibragem
 
-    /// A engine de produção. Sem a nuvem disponível, `summarize` lança
-    /// `ErroDaNuvemPrivada.indisponivel` com o motivo.
+    /// A engine de produção. Sem a nuvem disponível, `summarize` lança `ErroDaNuvemPrivada.indisponivel` com o motivo.
     public init(calibragem: Calibragem = .preferencias) {
         self.gerador = nil
         self.calibragem = calibragem
@@ -162,8 +142,7 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
                 aprender(com: resposta.tokensDeEntrada, de: ata, em: &orcamento)
                 bruto = resposta.conteudo
             } catch let ErroDaNuvemPrivada.contextoExcedido(tokens, _) {
-                // A estimativa errou para menos. A contagem real corrige a
-                // proporção e a conversa segue em partes.
+                // A estimativa errou para menos. A contagem real corrige a proporção e a conversa segue em partes.
                 aprender(com: tokens, de: ata, em: &orcamento)
             }
         }
@@ -212,8 +191,7 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
                 parciais.append(resposta.conteudo)
                 restantes = restantes.dropFirst(chunk.count)
             } catch let ErroDaNuvemPrivada.contextoExcedido(tokens, limite) {
-                // Só esta parte é recortada: as anteriores já custaram uma
-                // requisição cada e continuam valendo.
+                // Só esta parte é recortada: as anteriores já custaram uma requisição cada e continuam valendo.
                 guard chunk.count > 1, recalibragens < Self.recalibragensMaximas else {
                     throw ErroDaNuvemPrivada.contextoExcedido(tokens: tokens, limite: limite)
                 }
@@ -279,9 +257,8 @@ public struct NuvemPrivadaEngine: SummarizationEngine {
 
 // MARK: - Formato da ata
 
-/// O `Resumo` como a geração guiada da Apple o produz. As regras de conteúdo
-/// de cada campo estão em `GramaticaDoResumo.descricaoDoFormato`, que vai no
-/// prompt; aqui fica só a forma.
+/// O `Resumo` como a geração guiada da Apple o produz. As regras de conteúdo de cada campo estão em
+/// `GramaticaDoResumo.descricaoDoFormato`, que vai no prompt; aqui fica só a forma.
 @available(iOS 27.0, macOS 27.0, *)
 @Generable
 struct ResumoGerado {
@@ -340,9 +317,8 @@ struct PassoGerado {
 }
 
 private extension Optional where Wrapped == String {
-    /// O prompt compartilhado com o Qwen pede `"null"` para o que não se
-    /// sabe; com campos opcionais de verdade, um modelo ainda pode escrever a
-    /// palavra. Na tela ela viraria um responsável chamado "null".
+    /// O prompt compartilhado com o Qwen pede `"null"` para o que não se sabe; com campos opcionais de verdade, um modelo ainda
+    /// pode escrever a palavra. Na tela ela viraria um responsável chamado "null".
     var semNuloEscrito: String? {
         guard let texto = self?.trimmingCharacters(in: .whitespacesAndNewlines),
               !texto.isEmpty, texto.lowercased() != "null"

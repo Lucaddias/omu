@@ -1,15 +1,6 @@
 import Foundation
 
-/// Gramática GBNF que força o formato de `Resumo` na decodificação.
-///
-/// Por que gramática e não só instrução no prompt: o `llama.cpp` restringe o
-/// espaço de tokens **a cada passo**, então a saída não pode sair do formato.
-/// Pedir JSON no prompt e torcer é o que produz o JSON malformado que o
-/// reprompt teria que consertar. Ver skill `papagaio-summarization`.
-///
-/// `@Generable`/`@Guide` não existem aqui — são exclusivos do `FoundationModels`
-/// da Apple. É com eles que a `NuvemPrivadaEngine` força o mesmo formato; a
-/// gramática continua sendo o caminho do Qwen.
+/// GBNF restringe os tokens em cada passo do llama.cpp e garante o formato do Qwen. @Generable e @Guide cumprem esse papel no FoundationModels.
 public enum GramaticaDoResumo {
     public static let gbnf = #"""
     root ::= "{" ws "\"titulo\":" ws string "," ws "\"visaoGeral\":" ws string "," ws "\"temas\":" ws temas "," ws "\"citacoes\":" ws citacoes "," ws "\"proximosPassos\":" ws passos ws "}"
@@ -27,8 +18,7 @@ public enum GramaticaDoResumo {
     ws ::= [ \t\n]*
     """#
 
-    /// Descrição do formato para o prompt. A gramática garante a **sintaxe**;
-    /// isto orienta o **conteúdo**.
+    /// Descrição do formato para o prompt. A gramática garante a **sintaxe**; isto orienta o **conteúdo**.
     public static let descricaoDoFormato = """
     Responda SOMENTE com um objeto JSON com exatamente estas chaves:
     - "titulo": nome claro e direto do encontro, sem prefixos como "Ata:" (ex: "Revisão de Escopo do MVP")

@@ -1,13 +1,7 @@
 import Foundation
 import SwiftData
 
-// Entidades de persistência. **Não são os tipos de domínio** — `Arquivo` e
-// `Trecho` de `Dominio.swift` são structs `Sendable`, e é isso que atravessa
-// `ArquivoRepository` (D-1.2). Aqui vivem as classes `@Model`, que são de
-// referência e não são `Sendable`.
-//
-// Defaults e relações opcionais mantêm o schema tolerante à introdução de novos
-// campos e facilitam a evolução da biblioteca local.
+// Mapeie classes @Model para valores Sendable nas fronteiras do repositório. Defaults e relações opcionais permitem evoluir o schema local.
 
 @Model
 public final class EspacoPersistido {
@@ -31,45 +25,37 @@ public final class ArquivoPersistido {
     public var criadoEm: Date = Date()
     public var duracao: TimeInterval = 0
 
-    /// **Caminho relativo ao container.** Nunca absoluto: o UUID do container
-    /// muda entre instalações, e um caminho absoluto salvo hoje aponta para o
-    /// nada amanhã.
+    /// **Caminho relativo ao container.** Nunca absoluto: o UUID do container muda entre instalações, e um caminho absoluto
+    /// salvo hoje aponta para o nada amanhã.
     public var pastaRelativa: String = ""
 
     public var engineTranscricao: String?
     public var engineResumo: String?
 
-    /// Soft delete da biblioteca individual. A data opcional preserva o
-    /// registro e a pasta de áudio até a pessoa escolher apagar para sempre.
-    /// É opcional para manter compatibilidade com registros locais já salvos.
+    /// Soft delete da biblioteca individual. A data opcional preserva o registro e a pasta de áudio até a pessoa escolher
+    /// apagar para sempre. É opcional para manter compatibilidade com registros locais já salvos.
     public var apagadoEm: Date?
 
     /// Identificador da reunião na fonte externa de origem (`granola:` + id).
     /// Opcional para manter a migração leve: arquivos locais não têm.
     public var idExterno: String?
 
-    /// Só em arquivos importados: quando a pessoa trouxe o arquivo para
-    /// dentro do app. `criadoEm`, nesse caso, guarda a data real da
-    /// gravação (lida do arquivo em disco); esta guarda a data do gesto de
-    /// importar. `nil` numa gravação feita pelo microfone, e também `nil`
-    /// em qualquer registro salvo antes deste campo existir.
+    /// Só em arquivos importados: quando a pessoa trouxe o arquivo para dentro do app. `criadoEm`, nesse caso, guarda a data
+    /// real da gravação (lida do arquivo em disco); esta guarda a data do gesto de importar. `nil` numa gravação feita pelo
+    /// microfone, e também `nil` em qualquer registro salvo antes deste campo existir.
     public var importadoEm: Date?
 
     /// Se o usuário estava com fones de ouvido durante a gravação.
     /// `nil` para arquivos importados ou gravações anteriores à esta feature.
     public var usavaFones: Bool?
 
-    /// O título foi escolhido pela pessoa (ou veio do calendário) e não deve
-    /// ser trocado pelo título que o resumo inventar. Opcional para manter a
-    /// migração leve: registros antigos ficam `nil` (título automático).
+    /// O título foi escolhido pela pessoa (ou veio do calendário) e não deve ser trocado pelo título que o resumo inventar.
+    /// Opcional para manter a migração leve: registros antigos ficam `nil` (título automático).
     public var tituloManual: Bool?
 
-    /// Título e visão geral do resumo. O resto do `Resumo` vira `InsightPersistido`.
-    ///
-    /// **Não opcionais, com default.** Um `String?` obrigaria o predicado de
-    /// busca a usar `?? ""`, que o CoreData traduz para um `TERNARY` e recusa
-    /// com "unimplemented SQL generation for predicate". `temResumo` distingue
-    /// "sem resumo" de "resumo vazio".
+    /// Título e visão geral do resumo. O resto do `Resumo` vira `InsightPersistido`. **Não opcionais, com default.** Um
+    /// `String?` obrigaria o predicado de busca a usar `?? ""`, que o CoreData traduz para um `TERNARY` e recusa com
+    /// "unimplemented SQL generation for predicate". `temResumo` distingue "sem resumo" de "resumo vazio".
     public var temResumo: Bool = false
     public var resumoTitulo: String = ""
     public var resumoVisaoGeral: String = ""
@@ -82,9 +68,8 @@ public final class ArquivoPersistido {
     @Relationship(deleteRule: .cascade, inverse: \InsightPersistido.arquivo)
     public var insights: [InsightPersistido]? = []
 
-    /// Anotações feitas durante a gravação. A relação é opcional e todos os
-    /// campos de `NotaPersistida` têm defaults para continuar compatível com
-    /// registros locais que ainda não continham notas.
+    /// Anotações feitas durante a gravação. A relação é opcional e todos os campos de `NotaPersistida` têm defaults para
+    /// continuar compatível com registros locais que ainda não continham notas.
     @Relationship(deleteRule: .cascade, inverse: \NotaPersistida.arquivo)
     public var notas: [NotaPersistida]? = []
 
@@ -102,11 +87,9 @@ public final class TrechoPersistido {
     /// `"eu"` | `"interlocutor"` | `nil` — vem do canal de origem.
     public var speaker: String?
 
-    /// Palavras com timestamps codificadas como JSON (`[Palavra]`).
-    ///
-    /// `Data?` em vez de uma relação nova: mantém a migração leve (coluna
-    /// opcional a mais) e o `nil` preserva transcrições legadas. O mapeamento
-    /// para o domínio degrada para `[]`, que cai no `Text` inteiro na UI.
+    /// Palavras com timestamps codificadas como JSON (`[Palavra]`). `Data?` em vez de uma relação nova: mantém a migração leve
+    /// (coluna opcional a mais) e o `nil` preserva transcrições legadas. O mapeamento para o domínio degrada para `[]`, que cai
+    /// no `Text` inteiro na UI.
     public var palavrasJSON: Data?
 
     public var arquivo: ArquivoPersistido?
@@ -116,9 +99,8 @@ public final class TrechoPersistido {
     }
 }
 
-/// Um item acionável do resumo: tema, citação ou próximo passo.
-///
-/// Persistir cada insight como entidade permite buscar um próximo passo pelo texto.
+/// Um item acionável do resumo: tema, citação ou próximo passo. Persistir cada insight como entidade permite buscar um próximo
+/// passo pelo texto.
 @Model
 public final class InsightPersistido {
     public var id: UUID = UUID()
@@ -138,9 +120,7 @@ public final class InsightPersistido {
     }
 }
 
-/// Representação SwiftData de `NotaDaConversa`.
-///
-/// `ordem` desempata notas adicionadas no mesmo instante e preserva a ordem da
+/// Representação SwiftData de `NotaDaConversa`. `ordem` desempata notas adicionadas no mesmo instante e preserva a ordem da
 /// interface quando o arquivo é salvo novamente.
 @Model
 public final class NotaPersistida {

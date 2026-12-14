@@ -2,12 +2,9 @@ import Accelerate
 import Foundation
 import os
 
-/// Envia ao Whisper somente as janelas com fala para evitar alucinações e
-/// repetições em cascata durante o silêncio. Essas repetições podem ocorrer
-/// dentro de uma única janela de decodificação, mesmo com `no_context`.
-///
-/// O filtro de energia descarta silêncio digital com baixo custo. O Silero
-/// distingue fala de tom, DC e ruído.
+/// Envia ao Whisper somente as janelas com fala para evitar alucinações e repetições em cascata durante o silêncio. Essas
+/// repetições podem ocorrer dentro de uma única janela de decodificação, mesmo com `no_context`. O filtro de energia descarta
+/// silêncio digital com baixo custo. O Silero distingue fala de tom, DC e ruído.
 public enum DetectorDeAtividadeDeVoz {
     /// Piso de ruído digital (≈ −60 dBFS). Com o Silero, esse piso evita
     /// descartar voz baixa ou distante antes da decisão do modelo.
@@ -51,10 +48,8 @@ public enum DetectorDeAtividadeDeVoz {
     }
 #endif
 
-    /// Limite de cópias de áudio temporárias por chamada ao Silero. Uma hora
-    /// inteira de áudio com energia não pode virar uma segunda cópia de centenas
-    /// de megabytes só para a inferência; o estado do modelo é preservado entre
-    /// lotes, então a classificação continua exatamente na ordem original.
+    /// Limite de cópias de áudio temporárias por chamada ao Silero. Uma hora inteira de áudio com energia não pode virar uma segunda cópia de centenas
+    /// de megabytes só para a inferência; o estado do modelo é preservado entre lotes, então a classificação continua exatamente na ordem original.
     static let quadrosPorLoteDoSilero = 128
 
     public struct JanelaDeFala: Sendable, Equatable {
@@ -62,18 +57,15 @@ public enum DetectorDeAtividadeDeVoz {
         public let fim: TimeInterval
     }
 
-    /// Janela pronta para seguir ao Whisper, já com sua posição na linha do
-    /// tempo original. Nunca contém mais de `limiteDaJanela` de fala contínua,
-    /// para que uma apresentação sem pausas não volte a crescer sem limite na
-    /// memória.
+    /// Janela pronta para seguir ao Whisper, já com sua posição na linha do tempo original. Nunca contém mais de
+    /// `limiteDaJanela` de fala contínua, para que uma apresentação sem pausas não volte a crescer sem limite na memória.
     struct JanelaEmFluxo: Sendable {
         let inicio: TimeInterval
         let amostras: [Float]
     }
 
-    /// Instância compartilhada do Silero: o modelo de 2,3 MB fica residente
-    /// entre arquivos. O caminho inexistente é proposital — `SessaoOnnx`
-    /// devolve erro de carga em vez de crashar se o resource faltar.
+    /// Instância compartilhada do Silero: o modelo de 2,3 MB fica residente entre arquivos. O caminho inexistente é proposital
+    /// — `SessaoOnnx` devolve erro de carga em vez de crashar se o resource faltar.
 #if OMU_PERF
     private static let sileroVAD = SileroVAD(
         modelo: SileroVAD.urlDoModeloPadrao,
@@ -83,18 +75,15 @@ public enum DetectorDeAtividadeDeVoz {
     private static let sileroVAD = SileroVAD(modelo: SileroVAD.urlDoModeloPadrao)
 #endif
 
-    /// Exclusividade de sessão inteira. O ator do Silero serializa chamadas,
-    /// mas cada `await` do laço de quadros reentra nele: dois arquivos
-    /// concorrentes intercalariam `novaSequencia` e quadros, corrompendo o
-    /// `contexto`/`estado` um do outro. A fila garante uma sessão por vez.
+    /// Exclusividade de sessão inteira. O ator do Silero serializa chamadas, mas cada `await` do laço de quadros reentra nele: dois arquivos
+    /// concorrentes intercalariam `novaSequencia` e quadros, corrompendo o `contexto`/`estado` um do outro. A fila garante uma sessão por vez.
     private static let filaDoSilero = FilaEstrita()
 
     /// Modo degradado (modelo ausente) precisa ser visível, não silencioso.
     private static let logger = Logger(subsystem: "PapagaioCore", category: "VAD")
 
-    /// Mantém o estado do VAD entre blocos decodificados. A sessão segura a
-    /// fila do Silero do início ao fim do arquivo: intercalar duas sequências
-    /// corromperia o estado recorrente do modelo entre blocos.
+    /// Mantém o estado do VAD entre blocos decodificados. A sessão segura a fila do Silero do início ao fim do arquivo:
+    /// intercalar duas sequências corromperia o estado recorrente do modelo entre blocos.
     final class SessaoEmFluxo {
         private let taxa: Double
         private let tamanhoDoQuadro: Int
@@ -111,9 +100,8 @@ public enum DetectorDeAtividadeDeVoz {
         private var inicioDaJanela: Int?
         private var fimDaUltimaFala = 0
         private var proximaAmostra = 0
-        /// Depois de um corte forçado, a nova janela começa com um overlap que
-        /// já foi entregue. Ela só deve seguir ao Whisper se receber fala nova;
-        /// caso contrário, transcreveríamos novamente apenas a cauda anterior.
+        /// Depois de um corte forçado, a nova janela começa com um overlap que já foi entregue. Ela só deve seguir ao Whisper
+        /// se receber fala nova; caso contrário, transcreveríamos novamente apenas a cauda anterior.
         private var temFalaNovaNaJanela = false
 
         init(
@@ -161,11 +149,8 @@ public enum DetectorDeAtividadeDeVoz {
             let quantidadeDeQuadros = falaPorQuadro.count
 
             if usaSilero, quantidadeDeQuadros > 0 {
-                // Silero é recorrente. Até quadros de silêncio têm de avançar
-                // o estado; omiti-los comprime o tempo e faz a probabilidade
-                // oscilar durante fala contínua, cortando sílabas inteiras.
-                // A porta de energia continua vetando silêncio depois da
-                // inferência. Mantemos lotes de no máximo 128 quadros sem copiar subarrays.
+                // Silero é recorrente. Até quadros de silêncio têm de avançar o estado; omiti-los comprime o tempo e faz a probabilidade oscilar durante fala contínua,
+                // cortando sílabas inteiras. A porta de energia continua vetando silêncio depois da inferência. Mantemos lotes de no máximo 128 quadros sem copiar subarrays.
                 var inicioDoLote = 0
                 while inicioDoLote < quantidadeDeQuadros {
                     let fimDoLote = min(
@@ -249,9 +234,8 @@ public enum DetectorDeAtividadeDeVoz {
                 return prontas
             }
 
-            // Não existe um limite prático confiável no arquivo de entrada:
-            // alguém pode falar sem pausar por horas. O overlap curto preserva
-            // a fronteira acústica sem deixar a janela crescer indefinidamente.
+            // Não existe um limite prático confiável no arquivo de entrada: alguém pode falar sem pausar por horas. O overlap
+            // curto preserva a fronteira acústica sem deixar a janela crescer indefinidamente.
             if amostrasDaJanela.count >= limiteDaJanela {
                 prontas.append(contentsOf: fecharJanela(incluindoMargem: false, manterSobreposicao: true))
             }
@@ -308,21 +292,8 @@ public enum DetectorDeAtividadeDeVoz {
         try await !janelasDeFala(nas: amostras, taxa: taxa).isEmpty
     }
 
-    /// Identifica as janelas com fala dentro do áudio, tolerando pausas
-    /// curtas (respiração, hesitação natural) sem fragmentar a frase, e
-    /// devolve com uma margem de segurança antes/depois de cada janela para
-    /// não cortar o início/fim de uma palavra.
-    ///
-    /// - Parameters:
-    ///   - duracaoDoQuadro: 32 ms por padrão — é o quadro do Silero VAD
-    ///     (512 amostras @ 16 kHz). Trocar exige trocar o tamanho esperado
-    ///     pelo `SileroVAD` também.
-    ///   - limiarDeEnergia: energia RMS mínima do quadro **no modo degradado**
-    ///     (sem o Silero). Com o Silero, vale o `pisoDeRuidoDigital`: a
-    ///     decisão é do modelo, e a energia só veta silêncio digital.
-    ///   - limiarDeFala: probabilidade mínima de fala do Silero, validada
-    ///     empiricamente em 0,5 (fala real chega a ~1,0; DC/tom/ruído ficam
-    ///     abaixo de 0,2).
+    /// Tolera pausas curtas e protege palavras nas bordas com margem de áudio. O Silero exige quadros de 512 amostras a 16 kHz (32 ms).
+    /// O limiar RMS vale sem Silero. Com ele, a energia só veta silêncio digital; 0,5 separa fala (~1,0) de DC, tom e ruído (<0,2).
     public static func janelasDeFala(
         nas amostras: [Float],
         taxa: Double = FormatoAudio.taxaCanonica,
@@ -335,28 +306,23 @@ public enum DetectorDeAtividadeDeVoz {
         guard !amostras.isEmpty else { return [] }
         let tamanhoDoQuadro = max(1, Int(duracaoDoQuadro * taxa))
 
-        // Modelo ausente degrada para o portão de energia: um resource de
-        // 2,3 MB fora do bundle não pode transformar toda transcrição em
-        // erro. O portão de energia é mais fraco (não separa fala de
-        // tom/ruído), mas ainda corta o silêncio digital — e avisa.
+        // Modelo ausente degrada para o portão de energia: um resource de 2,3 MB fora do bundle não pode transformar toda transcrição
+        // em erro. O portão de energia é mais fraco (não separa fala de tom/ruído), mas ainda corta o silêncio digital — e avisa.
         let usaSilero = await sileroVAD.modeloDisponivel()
         if !usaSilero {
             Self.logger.warning("Silero VAD ausente — janelas de fala pelo portão de energia (modo degradado).")
         }
 
-        // Sequência nova = contexto e estado do Silero zerados. Sem isto, a
-        // "memória" de fala de um arquivo vazaria para o seguinte. Tudo entre
-        // o `entrar` e o `sair` é de uma sessão só (ver `filaDoSilero`).
+        // Sequência nova = contexto e estado do Silero zerados. Sem isto, a "memória" de fala de um arquivo vazaria para o
+        // seguinte. Tudo entre o `entrar` e o `sair` é de uma sessão só (ver `filaDoSilero`).
         await filaDoSilero.entrar()
         let quadroTemFala: [Bool]
         do {
             await sileroVAD.novaSequencia()
 
             let limiar = limiarEfetivoDeEnergia(limiarDeEnergia, usaSilero: usaSilero)
-            // Energia é calculada de forma vetorizada para todos os quadros.
-            // O Silero também recebe todos em ordem porque seu estado é
-            // recorrente; a energia veta silêncio na decisão final, mas não
-            // pode comprimir o tempo do VAD.
+            // Energia é calculada de forma vetorizada para todos os quadros. O Silero também recebe todos em ordem porque seu
+            // estado é recorrente; a energia veta silêncio na decisão final, mas não pode comprimir o tempo do VAD.
             var quadros = detectarEnergiaPorQuadro(
                 nas: amostras,
                 tamanhoDoQuadro: tamanhoDoQuadro,

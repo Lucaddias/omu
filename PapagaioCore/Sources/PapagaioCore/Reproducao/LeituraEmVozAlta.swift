@@ -1,8 +1,7 @@
 import AVFoundation
 import Observation
 
-/// O mínimo do `AVSpeechSynthesizer` que a leitura usa. Existe para os testes
-/// trocarem o sintetizador por um que não toca som.
+/// O mínimo do `AVSpeechSynthesizer` que a leitura usa. Existe para os testes trocarem o sintetizador por um que não toca som.
 public protocol SintetizadorDeFala: AnyObject {
     var delegate: (any AVSpeechSynthesizerDelegate)? { get set }
     func speak(_ utterance: AVSpeechUtterance)
@@ -28,9 +27,8 @@ public final class LeituraEmVozAlta: NSObject, AVSpeechSynthesizerDelegate {
         sintetizador.delegate = self
     }
 
-    /// - Parameter idioma: BCP-47 da voz. Sem ele, a voz segue o idioma do
-    ///   próprio texto: uma transcrição em português num sistema em inglês não
-    ///   pode sair lida com a pronúncia inglesa.
+    /// - Parameter idioma: BCP-47 da voz. Sem ele, a voz segue o idioma do próprio texto: uma transcrição em português num
+    /// sistema em inglês não pode sair lida com a pronúncia inglesa.
     public func ler(_ trechos: [Trecho], idioma: String? = nil) {
         parar()
         for fala in Self.falas(para: trechos, idioma: idioma) {
@@ -63,9 +61,8 @@ public final class LeituraEmVozAlta: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    /// Prioridade: idioma pedido; idioma do sistema se for o mesmo do texto;
-    /// uma voz instalada no idioma do texto, de preferência da região do
-    /// sistema; por fim, a voz do sistema.
+    /// Prioridade: idioma pedido; idioma do sistema se for o mesmo do texto; uma voz instalada no idioma do texto, de
+    /// preferência da região do sistema; por fim, a voz do sistema.
     nonisolated static func voz(
         idioma: String?,
         detectado: String?,

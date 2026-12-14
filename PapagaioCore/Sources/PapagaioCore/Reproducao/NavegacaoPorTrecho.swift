@@ -1,21 +1,10 @@
 import Foundation
 
-/// Onde a reprodução está, em termos de trecho.
-///
-/// `Trecho.start` liga o salto do player ao destaque na lista.
+/// Onde a reprodução está, em termos de trecho. `Trecho.start` liga o salto do player ao destaque na lista.
 public enum NavegacaoPorTrecho {
-    /// Índice do trecho que o usuário está lendo no instante `tempo`.
-    ///
-    /// Busca binária pelo **último** trecho que já começou. A consequência é
-    /// deliberada: num silêncio entre dois trechos o destaque **fica no trecho
-    /// que acabou de tocar** em vez de sumir. Destaque que pisca a cada pausa
-    /// parece defeito durante a leitura.
-    ///
-    /// Devolve `nil` só antes do primeiro trecho — silêncio inicial não tem
-    /// texto para destacar.
-    ///
-    /// - Precondition: `trechos` ordenado por `start`, que é como a
-    ///   `Segmentacao` e o `SwiftDataRepository` entregam.
+    /// Índice do trecho que o usuário está lendo no instante `tempo`. Busca binária pelo **último** trecho que já começou. A consequência é deliberada: num silêncio entre dois trechos
+    /// o destaque **fica no trecho que acabou de tocar** em vez de sumir. Destaque que pisca a cada pausa parece defeito durante a leitura. Devolve `nil` só antes do primeiro trecho —
+    /// silêncio inicial não tem texto para destacar. - Precondition: `trechos` ordenado por `start`, que é como a `Segmentacao` e o `SwiftDataRepository` entregam.
     public static func indiceAtivo(em tempo: TimeInterval, trechos: [Trecho]) -> Int? {
         guard let primeiro = trechos.first, tempo >= primeiro.start else { return nil }
 

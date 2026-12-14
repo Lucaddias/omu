@@ -35,11 +35,8 @@ public enum ErroLlama: Error, CustomStringConvertible, LocalizedError {
     }
 }
 
-/// Envolve um `llama_context` num ator.
-///
-/// **`llama_context` não é thread-safe** — mesmo cuidado do `ContextoWhisper`.
-/// O modelo fica residente entre resumos: são ~6,2 GB, e recarregar leva
-/// 10–30 s.
+/// Envolve um `llama_context` num ator. **`llama_context` não é thread-safe** — mesmo cuidado do `ContextoWhisper`. O modelo
+/// fica residente entre resumos: são ~6,2 GB, e recarregar leva 10–30 s.
 public actor ContextoLlama {
 #if OMU_PERF
     public typealias RegistradorDeEventoPerf = @Sendable (String, TimeInterval?) -> Void
@@ -67,11 +64,9 @@ public actor ContextoLlama {
     public static let janelaPadrao: UInt32 = 32_768
     public static let tetoDeEntrada = 28_000
 
-    /// Teto de tokens por chamada a `llama_decode`.
-    ///
-    /// `llama_decode` tem `GGML_ASSERT(n_tokens_all <= cparams.n_batch)` — um
-    /// prompt maior que isso **aborta o processo**, não devolve erro. Como o
-    /// passe único vai até 28k tokens, o prefill é obrigatoriamente fatiado.
+    /// Teto de tokens por chamada a `llama_decode`. `llama_decode` tem `GGML_ASSERT(n_tokens_all <= cparams.n_batch)` — um
+    /// prompt maior que isso **aborta o processo**, não devolve erro. Como o passe único vai até 28k tokens, o prefill é
+    /// obrigatoriamente fatiado.
     public static let tokensPorLote = 2_048
 
 #if OMU_PERF
@@ -170,11 +165,8 @@ public actor ContextoLlama {
         return Self.tokenizar(texto, vocab: vocab, adicionarEspeciais: true).count
     }
 
-    /// Conta vários textos numa chamada só.
-    ///
-    /// Um salto para o ator por texto era o custo do `particionar` da engine
-    /// de resumo numa transcrição longa — centenas de idas e vindas. Aqui a
-    /// tokenização roda em lote e volta de uma vez.
+    /// Conta vários textos numa chamada só. Um salto para o ator por texto era o custo do `particionar` da engine de resumo
+    /// numa transcrição longa — centenas de idas e vindas. Aqui a tokenização roda em lote e volta de uma vez.
     public func contarTokens(_ textos: [String]) throws -> [Int] {
         try carregar()
         guard let modelo = caixa.modelo else { throw ErroLlama.contextoNaoCriado }
@@ -184,12 +176,9 @@ public actor ContextoLlama {
         }
     }
 
-    /// Gera texto a partir de um prompt, opcionalmente restringindo a saída a
-    /// uma gramática GBNF.
-    ///
-    /// A gramática é o que torna a saída estruturada **confiável**: em vez de
-    /// pedir JSON no prompt e torcer, o decodificador só pode emitir tokens que
-    /// a gramática aceita. `@Generable` do `FoundationModels` não existe aqui.
+    /// Gera texto a partir de um prompt, opcionalmente restringindo a saída a uma gramática GBNF. A gramática é o que torna a
+    /// saída estruturada **confiável**: em vez de pedir JSON no prompt e torcer, o decodificador só pode emitir tokens que a
+    /// gramática aceita. `@Generable` do `FoundationModels` não existe aqui.
     public func completar(
         prompt: String,
         gramatica: String? = nil,
@@ -205,8 +194,7 @@ public actor ContextoLlama {
         }
         let vocab = llama_model_get_vocab(modelo)
 
-        // Também limpa em erro/cancelamento: o próximo prompt não pode herdar
-        // um prefill parcial da chamada anterior.
+        // Também limpa em erro/cancelamento: o próximo prompt não pode herdar um prefill parcial da chamada anterior.
         llama_memory_clear(llama_get_memory(contexto), true)
         defer { llama_memory_clear(llama_get_memory(contexto), true) }
         var tokens = Self.tokenizar(prompt, vocab: vocab, adicionarEspeciais: true)
@@ -216,8 +204,7 @@ public actor ContextoLlama {
             )
         }
 
-        // Cadeia de fallback: filtra o vocabulário pela gramática e escolhe
-        // o token elegível de maior pontuação.
+        // Cadeia de fallback: filtra o vocabulário pela gramática e escolhe o token elegível de maior pontuação.
         let cadeia = llama_sampler_chain_init(llama_sampler_chain_default_params())
         defer { llama_sampler_free(cadeia) }
 
@@ -237,9 +224,8 @@ public actor ContextoLlama {
 
         func amostrar() -> llama_token {
             if let filtroGramatical {
-                // Se o máximo global é elegível, também é o máximo depois
-                // do filtro. Verificar só esse token evita varrer a gramática
-                // contra todo o vocabulário na maioria dos passos.
+                // Se o máximo global é elegível, também é o máximo depois do filtro. Verificar só esse token evita varrer a
+                // gramática contra todo o vocabulário na maioria dos passos.
                 let token = llama_sampler_sample(greedy, contexto, -1)
                 var candidato = llama_token_data(id: token, logit: 0, p: 0)
                 let elegivel = withUnsafeMutablePointer(to: &candidato) { dados in
@@ -259,8 +245,7 @@ public actor ContextoLlama {
             return llama_sampler_sample(cadeia, contexto, -1)
         }
 
-        // Prefill em fatias de `tokensPorLote`. As posições avançam sozinhas
-        // entre chamadas consecutivas de `llama_decode`.
+        // Prefill em fatias de `tokensPorLote`. As posições avançam sozinhas entre chamadas consecutivas de `llama_decode`.
         var offset = 0
         while offset < tokens.count {
             try Task.checkCancellation()
@@ -291,10 +276,8 @@ public actor ContextoLlama {
             gerados += 1
         }
 
-        // Sessão nova a cada chamada: no modo map-reduce, o contexto de um
-        // chunk não pode vazar para o próximo.
-        // Tokens são fragmentos de bytes; um acento pode atravessar dois.
-        // Decodificar antes de reuni-los produz U+FFFD irreversível.
+        // Sessão nova a cada chamada: no modo map-reduce, o contexto de um chunk não pode vazar para o próximo. Tokens são
+        // fragmentos de bytes; um acento pode atravessar dois. Decodificar antes de reuni-los produz U+FFFD irreversível.
         return String(decoding: saida, as: UTF8.self)
     }
 

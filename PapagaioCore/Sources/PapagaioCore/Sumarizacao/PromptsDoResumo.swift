@@ -1,11 +1,8 @@
 import Foundation
 
-/// O texto das instruções do resumo, sem a moldura de nenhum modelo.
-///
-/// O Qwen embrulha isto em ChatML (`QwenEngine.prompt`); a nuvem privada da
-/// Apple recebe `sistema` como instruções da sessão e `usuario` como prompt
-/// (`NuvemPrivadaEngine`). O conteúdo mora num lugar só para que as duas
-/// engines nunca passem a resumir com regras diferentes.
+/// O texto das instruções do resumo, sem a moldura de nenhum modelo. O Qwen embrulha isto em ChatML (`QwenEngine.prompt`); a
+/// nuvem privada da Apple recebe `sistema` como instruções da sessão e `usuario` como prompt (`NuvemPrivadaEngine`). O conteúdo
+/// mora num lugar só para que as duas engines nunca passem a resumir com regras diferentes.
 public enum PromptsDoResumo {
     public struct Mensagens: Sendable, Equatable {
         public let sistema: String
@@ -16,8 +13,7 @@ public enum PromptsDoResumo {
             self.usuario = usuario
         }
 
-        /// Quanto as duas partes ocupam juntas — é o que o orçamento de
-        /// tokens da nuvem estima.
+        /// Quanto as duas partes ocupam juntas — é o que o orçamento de tokens da nuvem estima.
         public var texto: String { sistema + "\n" + usuario }
     }
 
@@ -93,9 +89,8 @@ public enum PromptsDoResumo {
         )
     }
 
-    /// `nil` preserva o idioma detectado na transcrição. Isso é diferente de
-    /// "português por padrão": um sistema em inglês falando inglês não deve
-    /// receber uma ata traduzida só porque o prompt foi escrito em português.
+    /// `nil` preserva o idioma detectado na transcrição. Isso é diferente de "português por padrão": um sistema em inglês
+    /// falando inglês não deve receber uma ata traduzida só porque o prompt foi escrito em português.
     static func instrucaoDeIdioma(_ idioma: IdiomaDeProcessamento?) -> String {
         guard let idioma else {
             return "Escreva no mesmo idioma predominante da transcrição; não a traduza."

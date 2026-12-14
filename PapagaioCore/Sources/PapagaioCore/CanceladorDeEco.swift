@@ -1,15 +1,8 @@
 import Accelerate
 
-/// Cancelador de eco acústico (AEC) em software.
-///
-/// Quando o usuário **não** está com fones, o áudio do sistema vaza para o
-/// microfone: o som dos alto-falantes é capturado junto com a voz. Este
-/// cancelador usa um filtro adaptativo NLMS (Normalized Least Mean Squares)
-/// para estimar e subtrair o sinal de eco do microfone.
-///
-/// **Pré-condições de uso:**
-/// - Ambos os sinais (microfone e sistema) devem estar em 16 kHz mono.
-/// - O sinal do sistema é o *reference*; o do microfone é o *input*.
+/// Cancelador de eco acústico (AEC) em software. Quando o usuário **não** está com fones, o áudio do sistema vaza para o microfone: o som dos alto-falantes é
+/// capturado junto com a voz. Este cancelador usa um filtro adaptativo NLMS (Normalized Least Mean Squares) para estimar e subtrair o sinal de eco do microfone.
+/// **Pré-condições de uso:** - Ambos os sinais (microfone e sistema) devem estar em 16 kHz mono. - O sinal do sistema é o *reference*; o do microfone é o *input*.
 public final class CanceladorDeEco {
 
     /// Tamanho do bloco processado por chamada.
@@ -24,13 +17,8 @@ public final class CanceladorDeEco {
     /// Coeficientes do filtro adaptativo.
     private var filtros: [Float]
 
-    /// Últimas amostras de referência (sistema), guardadas **em dobro** e da
-    /// mais recente para a mais antiga: `refBuffer[posicao ..< posicao + L]`
-    /// é sempre a janela do filtro, contígua.
-    ///
-    /// Antes a janela era remontada a cada amostra, com 4.096 leituras de um
-    /// buffer circular e um `%` em cada uma — era isso que fazia uma hora de
-    /// áudio custar centenas de bilhões de iterações escalares.
+    /// Últimas amostras de referência (sistema), guardadas **em dobro** e da mais recente para a mais antiga: `refBuffer[posicao ..< posicao + L]` é sempre a janela do filtro, contígua. Antes a
+    /// janela era remontada a cada amostra, com 4.096 leituras de um buffer circular e um `%` em cada uma — era isso que fazia uma hora de áudio custar centenas de bilhões de iterações escalares.
     private var refBuffer: [Float]
 
     /// Onde está a amostra mais recente dentro da primeira metade do buffer.
@@ -41,10 +29,8 @@ public final class CanceladorDeEco {
 
     // MARK: - Init
 
-    /// - Parameters:
-    ///   - tamanhoBloco: Número de amostras por chamada de `processar()`.
-    ///   - comprimentoFiltro: Número de taps do filtro adaptativo.
-    ///   - mu: Passo do NLMS (0 < μ ≤ 1).
+    /// - Parameters: - tamanhoBloco: Número de amostras por chamada de `processar()`. - comprimentoFiltro: Número de taps do
+    /// filtro adaptativo. - mu: Passo do NLMS (0 < μ ≤ 1).
     public init(
         tamanhoBloco: Int = 512,
         comprimentoFiltro: Int = 4096,
@@ -82,13 +68,11 @@ public final class CanceladorDeEco {
             refBuffer.withUnsafeMutableBufferPointer { referencia in
                 guard let w = filtro.baseAddress, let ref = referencia.baseAddress else { return }
 
-                // A norma incremental acumula erro de arredondamento; uma
-                // soma exata por bloco o mantém limitado.
+                // A norma incremental acumula erro de arredondamento; uma soma exata por bloco o mantém limitado.
                 vDSP_svesq(ref + posicao, 1, &normaQuadrada, tamanho)
 
                 for i in 0..<tamanhoBloco {
-                    // Avança a janela: a amostra nova entra na frente e a
-                    // mais antiga (que ocupava esta posição) sai.
+                    // Avança a janela: a amostra nova entra na frente e a mais antiga (que ocupava esta posição) sai.
                     posicao = (posicao == 0 ? comprimento : posicao) - 1
                     let nova = blocoSistema[i]
                     let antiga = ref[posicao]
@@ -116,12 +100,8 @@ public final class CanceladorDeEco {
         return saida
     }
 
-    /// Processa um canal completo sem perder a cauda ou o último bloco parcial.
-    /// A referência ausente equivale a silêncio, preservando a memória do filtro.
-    ///
-    /// Confere o cancelamento da tarefa a cada bloco: uma hora de gravação
-    /// são dezenas de segundos de filtro, e mover a conversa para a lixeira
-    /// não pode esperar isso terminar.
+    /// Processa um canal completo sem perder a cauda ou o último bloco parcial. A referência ausente equivale a silêncio, preservando a memória do filtro. Confere o
+    /// cancelamento da tarefa a cada bloco: uma hora de gravação são dezenas de segundos de filtro, e mover a conversa para a lixeira não pode esperar isso terminar.
     func processar(microfone: [Float], sistema: [Float]) throws -> [Float] {
         var saida: [Float] = []
         saida.reserveCapacity(microfone.count)

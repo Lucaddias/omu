@@ -2,29 +2,15 @@ import Accelerate
 import AVFoundation
 import Foundation
 
-/// Lê qualquer arquivo de áudio e devolve amostras no formato que o Whisper
-/// consome: PCM Float32 **mono 16 kHz**.
-///
-/// A decodificação foi portada do `AudioSampleLoader` do Eko: usa
-/// `AVAssetReader` em vez de `AVAudioFile` + `AVAudioConverter`. O
-/// `AVAudioFile`/`ExtAudioFile` falha ao decodificar certos contêineres
-/// AAC/.m4a "fora do padrão" (mesmo quando o `AVPlayer` toca o arquivo sem
-/// problema); o `AVAssetReader` usa o MESMO pipeline de decodificação do
-/// `AVPlayer`, pedindo direto PCM Float32 16 kHz mono como `outputSettings`
-/// — ele mesmo resolve o resample/downmix internamente.
-///
-/// O Whisper não reamostra por conta própria — mandar 48 kHz produz uma
-/// transcrição de lixo, não um erro. Por isso a conversão é obrigatória aqui.
+/// Solicite PCM Float32 mono a 16 kHz ao AVAssetReader. Ele reamostra, mistura canais e abre AAC/M4A que podem falhar no AVAudioFile.
+/// O Whisper espera essa taxa e não reamostra por conta própria.
 public enum DecodificadorDeAudio {
-    /// Arquivos `.pcm` legados do Papagaio são Float32 mono 16 kHz crus. Ler
-    /// é só reinterpretar os bytes.
+    /// Arquivos `.pcm` legados do Papagaio são Float32 mono 16 kHz crus. Ler é só reinterpretar os bytes.
     public static let extensaoCrua = "pcm"
 
-    /// Um trecho já normalizado para PCM Float32 mono a 16 kHz.
-    ///
-    /// A leitura em blocos é o caminho usado pela transcrição. Manter uma
-    /// reunião inteira em `[Float]` fazia uma hora de áudio ocupar centenas de
-    /// MiB antes mesmo de o Whisper começar a trabalhar.
+    /// Um trecho já normalizado para PCM Float32 mono a 16 kHz. A leitura em blocos é o caminho usado pela transcrição. Manter
+    /// uma reunião inteira em `[Float]` fazia uma hora de áudio ocupar centenas de MiB antes mesmo de o Whisper começar a
+    /// trabalhar.
     public struct Bloco: Sendable {
         public let inicio: TimeInterval
         public let amostras: [Float]
@@ -42,9 +28,8 @@ public enum DecodificadorDeAudio {
         return try await amostrasDecodificadas(de: url)
     }
 
-    /// Decodifica e entrega PCM canônico em blocos, sem acumular o arquivo
-    /// inteiro. O callback é serial: quem consome um bloco pode concluir VAD e
-    /// Whisper antes de o próximo ocupar memória.
+    /// Decodifica e entrega PCM canônico em blocos, sem acumular o arquivo inteiro. O callback é serial: quem consome um bloco
+    /// pode concluir VAD e Whisper antes de o próximo ocupar memória.
     public static func processarEmBlocos(
         de url: URL,
         amostrasPorBloco: Int = Int(FormatoAudio.taxaCanonica * 60),
@@ -124,9 +109,8 @@ public enum DecodificadorDeAudio {
         return analisarCabecalhoWAVCanonico(arquivo) != nil
     }
 
-    /// Lê diretamente um WAV RIFF/WAVE PCM 16 kHz mono (Int16 ou Float32 IEEE),
-    /// sem passar por `AVURLAsset`/`AVAssetReader`. Qualquer arquivo fora desse
-    /// formato ou com cabeçalho incoerente devolve `false` para cair no fallback.
+    /// Lê diretamente um WAV RIFF/WAVE PCM 16 kHz mono (Int16 ou Float32 IEEE), sem passar por `AVURLAsset`/`AVAssetReader`.
+    /// Qualquer arquivo fora desse formato ou com cabeçalho incoerente devolve `false` para cair no fallback.
     private static func tentarProcessarWAVCanonico(
         de url: URL,
         amostrasPorBloco: Int,

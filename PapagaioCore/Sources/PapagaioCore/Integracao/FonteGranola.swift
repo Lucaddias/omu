@@ -1,19 +1,7 @@
 import Foundation
 
-/// Mapeia as respostas JSON do MCP oficial do Granola (`https://mcp.granola.ai/mcp`)
-/// para os modelos de domínio do Papagaio.
-///
-/// O Granola não publica o schema JSON das respostas MCP (só a lista de tools);
-/// o mapeador é tolerante de propósito: tenta as chaves conhecidas em ordem,
-/// e em vez de quebrar em campo opcional, deixa `nil`. O que não pode faltar
-/// (o id) falha com `ErroMCP.respostaInvalida` e mensagem clara.
-///
-/// Nomes de campos usados:
-/// - `meeting_id`, `meeting_title`, `meeting_date`, `attendees`/`participants`
-/// - notas privadas e resumo vêm em `get_meetings` (chaves variam por versão —
-///   o mapeador testa candidatas)
-/// - transcrição: `speaker.{name,attribution}`, `text`, `start_time`, `end_time`
-///   (ISO 8601 absoluto — convertido para segundos relativos à reunião).
+/// O MCP do Granola não publica o schema JSON. Teste chaves conhecidas e aceite ausência de opcionais, mas exija ID.
+/// Converta timestamps ISO 8601 da transcrição para segundos relativos à reunião.
 struct MapeadorGranola {
     // MARK: - get_account_info
 
@@ -194,9 +182,8 @@ struct MapeadorGranola {
         return soData.date(from: texto)
     }
 
-    /// Momento do segmento: ISO 8601 absoluto ou segundos numericos —
-    /// devolvido como segundos relativos ao início da reunião (nil quando
-    /// não há como posicionar).
+    /// Momento do segmento: ISO 8601 absoluto ou segundos numericos — devolvido como segundos relativos ao início da reunião
+    /// (nil quando não há como posicionar).
     static func momento(de resposta: ValorJSON?, relativoA dataDaReuniao: Date?) -> TimeInterval? {
         if case .numero(let segundos)? = resposta {
             return segundos
@@ -209,15 +196,9 @@ struct MapeadorGranola {
     }
 }
 
-/// A fonte Granola por trás de `FonteDeReunioesExternas`.
-///
-/// Conecta no MCP oficial (`https://mcp.granola.ai/mcp`) com OAuth 2.0
-/// (authorization code + PKCE + DCR) e fala as tools `get_account_info`,
-/// `list_meetings`, `get_meetings` e `get_meeting_transcript`.
-///
-/// Nota de plano: transcrições só existem em planos pagos; no plano Basic,
-/// `get_meeting_transcript` falha com erro do servidor — e o Papagaio
-/// mostra a reunião sem transcrição.
+/// A fonte Granola por trás de `FonteDeReunioesExternas`. Conecta no MCP oficial (`https://mcp.granola.ai/mcp`) com OAuth 2.0 (authorization code +
+/// PKCE + DCR) e fala as tools `get_account_info`, `list_meetings`, `get_meetings` e `get_meeting_transcript`. Nota de plano: transcrições só
+/// existem em planos pagos; no plano Basic, `get_meeting_transcript` falha com erro do servidor — e o Papagaio mostra a reunião sem transcrição.
 public actor FonteGranola: FonteDeReunioesExternas {
     public nonisolated let identificador = "granola"
 
@@ -265,8 +246,7 @@ public actor FonteGranola: FonteDeReunioesExternas {
                     )
                 )
             } catch {
-                // Plano sem transcrição ou transcript temporariamente
-                // indisponível: a reunião continua útil sem ela.
+                // Plano sem transcrição ou transcript temporariamente indisponível: a reunião continua útil sem ela.
             }
         }
         return reuniao

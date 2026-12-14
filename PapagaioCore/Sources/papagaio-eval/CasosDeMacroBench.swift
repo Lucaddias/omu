@@ -291,9 +291,8 @@ enum CasosDeMacroBench {
         // —— Tradução local (mesmo Qwen; só quando há divergência de idioma) ——
         // O app não traduz mais; o Q2 (somenteQwen) não gasta tempo medindo tradução.
         if opcoes.incluirTraducao, !opcoes.somenteQwen, temQwen(pasta) {
-            // Lote curto: a gramática GBNF de tradução exige JSON com exatamente
-            // N saídas; 200 trechos sintéticos longos estouram maxTokens e o
-            // llama.cpp recusa a gramática. 40 trechos cabe no teto de 4096.
+            // Lote curto: a gramática GBNF de tradução exige JSON com exatamente N saídas; 200 trechos sintéticos longos
+            // estouram maxTokens e o llama.cpp recusa a gramática. 40 trechos cabe no teto de 4096.
             let trechos = sintetizarTrechos(quantidade: 40)
             do {
                 let engine = QwenEngine(modelo: modeloQwen(pasta))

@@ -2,15 +2,9 @@ import Darwin
 import Dispatch
 import Foundation
 
-/// Mantém os modelos residentes em memória entre execuções e os descarrega sob
-/// pressão de memória.
-///
-/// Por que residente: carregar o modelo do disco leva vários segundos. Fazer isso a cada
-/// resumo transformaria uma operação de segundos numa de meio minuto.
-///
-/// Por que descarregar: um modelo grande num Mac de 18 GB consome uma parte relevante da RAM. Sem
-/// reagir à pressão, o app vira o candidato óbvio do jetsam — e é o processo do
-/// usuário que morre, não o modelo.
+/// Mantém os modelos residentes em memória entre execuções e os descarrega sob pressão de memória. Por que residente: carregar o modelo do disco leva vários
+/// segundos. Fazer isso a cada resumo transformaria uma operação de segundos numa de meio minuto. Por que descarregar: um modelo grande num Mac de 18 GB
+/// consome uma parte relevante da RAM. Sem reagir à pressão, o app vira o candidato óbvio do jetsam — e é o processo do usuário que morre, não o modelo.
 public actor CicloDeVidaDeModelos {
     /// Um recurso caro que sabe se descarregar.
     public protocol Residente: AnyObject, Sendable {
@@ -33,9 +27,8 @@ public actor CicloDeVidaDeModelos {
             eventMask: [.warning, .critical],
             queue: .global(qos: .utility)
         )
-        // O evento em si não é consultado: `.warning` e `.critical` levam ao
-        // mesmo lugar. Não há meio termo útil com um modelo grande — ou ele
-        // está na memória, ou não está.
+        // O evento em si não é consultado: `.warning` e `.critical` levam ao mesmo lugar. Não há meio termo útil com um modelo
+        // grande — ou ele está na memória, ou não está.
         fonte.setEventHandler { [weak self] in
             Task { [weak self] in
                 await self?.descarregarTudo()
@@ -76,18 +69,8 @@ public actor CicloDeVidaDeModelos {
         ultimoDescarte = Date()
     }
 
-    /// Descarrega os modelos **antes** de o processo sair.
-    ///
-    /// Sem isto o app aborta ao ser fechado. O ggml guarda os dispositivos
-    /// Metal numa lista estática; ao sair, o destrutor dessa lista roda com o
-    /// contexto do llama ainda vivo, encontra buffers pendurados no conjunto
-    /// de residência e dispara `GGML_ASSERT([rsets->data count] == 0)` —
-    /// `ggml_abort`, SIGABRT, com o stack apontando para `exit`. Liberar
-    /// contexto e modelo enquanto o app ainda está de pé esvazia esse
-    /// conjunto, e o destrutor estático encontra tudo zerado.
-    ///
-    /// `atexit` não serve: roda tarde demais, junto dos destrutores estáticos.
-    /// O aviso do AppKit chega antes de qualquer um deles.
+    /// Libere contexto e modelos no aviso do AppKit, antes dos destruidores estáticos do ggml, para esvaziar a residência Metal.
+    /// atexit é tarde demais e pode deixar buffers ativos, causando SIGABRT.
     public func encerrarNaSaidaDoApp() {
         guard observadorDeSaida == nil else { return }
         observadorDeSaida = NotificationCenter.default.addObserver(
@@ -96,15 +79,8 @@ public actor CicloDeVidaDeModelos {
             queue: .main
         ) { [weak self] _ in
             guard let self else { return }
-            // Síncrono de propósito: depois deste retorno o processo sai, e uma
-            // Task assíncrona não teria tempo de rodar.
-            //
-            // **Com teto**: se o ator estiver ocupado (um descarregamento em
-            // voo, por exemplo), a espera sem timeout travava o encerramento
-            // para sempre. Dois segundos é mais que o suficiente para o
-            // descarregamento normal; passar disso significa que o que deu
-            // para liberar já foi liberado, e um unload parcial na saída é
-            // aceitável — pior é o app que não fecha.
+            // Síncrono de propósito: depois deste retorno o processo sai, e uma Task assíncrona não teria tempo de rodar. **Com teto**: se o ator estiver ocupado (um descarregamento em voo, por exemplo), a espera sem timeout travava o encerramento
+            // para sempre. Dois segundos é mais que o suficiente para o descarregamento normal; passar disso significa que o que deu para liberar já foi liberado, e um unload parcial na saída é aceitável — pior é o app que não fecha.
             let espera = DispatchSemaphore(value: 0)
             Task {
                 await self.descarregarTudo()

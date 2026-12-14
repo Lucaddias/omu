@@ -1,8 +1,7 @@
 import AVFoundation
 import Foundation
 
-/// Erros de manipulação de arquivo de áudio no container — portados do
-/// `AudioLibraryError` do Eko.
+/// Erros de manipulação de arquivo de áudio no container — portados do `AudioLibraryError` do Eko.
 public enum ErroAudioFile: LocalizedError {
     case armazenamentoIndisponivel
     case arquivoSemAudio
@@ -20,13 +19,7 @@ public enum ErroAudioFile: LocalizedError {
     }
 }
 
-/// Helpers de áudio do lado do arquivo — portados do `AudioLibrary` do Eko.
-///
-/// As funções de caminho (pasta, gravações, resolução de relativo) ficam em
-/// `Armazenamento`; aqui fica o que é transversal: pedir permissão de
-/// microfone e esperar um arquivo do iCloud terminar de baixar antes de uma
-/// cópia importada (copiar na hora baixa um arquivo incompleto, e a leitura
-/// falha no meio com um erro genérico e confuso).
+/// Centralize a permissão do microfone e aguarde o download iCloud antes de copiar uma importação para evitar arquivos parciais.
 enum AudioBiblioteca {
     static func pedirPermissaoDeMicrofone() async -> Bool {
         #if os(iOS)
@@ -51,9 +44,8 @@ enum AudioBiblioteca {
         #endif
     }
 
-    /// Espera até ~20 s por um arquivo do iCloud Drive terminar de baixar
-    /// para este Mac. Arquivos locais comuns (a grande maioria) não têm a
-    /// chave `ubiquitousItemDownloadingStatus` e voltam imediatamente.
+    /// Espera até ~20 s por um arquivo do iCloud Drive terminar de baixar para este Mac. Arquivos locais comuns (a grande
+    /// maioria) não têm a chave `ubiquitousItemDownloadingStatus` e voltam imediatamente.
     static func garantirBaixadoLocalmente(_ url: URL) async throws {
         guard let valores = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
               let status = valores.ubiquitousItemDownloadingStatus else {

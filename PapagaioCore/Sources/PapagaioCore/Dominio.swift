@@ -13,9 +13,8 @@ public struct EspacoID: Hashable, Sendable, Codable, RawRepresentable {
     public init(rawValue: UUID) { self.rawValue = rawValue }
     public init() { self.rawValue = UUID() }
 
-    /// Fallback fixo para registro legado sem a relação de espaço. Não pode
-    /// ser um `UUID()` novo a cada leitura: o mesmo arquivo trocaria de espaço
-    /// toda vez que fosse relido do banco.
+    /// Fallback fixo para registro legado sem a relação de espaço. Não pode ser um `UUID()` novo a cada leitura: o mesmo
+    /// arquivo trocaria de espaço toda vez que fosse relido do banco.
     public static let legado = EspacoID(
         rawValue: UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     )
@@ -23,11 +22,8 @@ public struct EspacoID: Hashable, Sendable, Codable, RawRepresentable {
 
 // MARK: - Palavra
 
-/// Uma palavra da transcrição com âncora de tempo **própria**.
-///
-/// `start`/`end` vêm do `token_timestamps` do Whisper — nunca são uma divisão
-/// do tempo do trecho — e são medidos em segundos desde o início do áudio,
-/// como `Trecho.start`.
+/// Uma palavra da transcrição com âncora de tempo **própria**. `start`/`end` vêm do `token_timestamps` do Whisper — nunca são
+/// uma divisão do tempo do trecho — e são medidos em segundos desde o início do áudio, como `Trecho.start`.
 public struct Palavra: Sendable, Identifiable, Codable, Equatable {
     public let id: UUID
     public let start: TimeInterval
@@ -39,11 +35,9 @@ public struct Palavra: Sendable, Identifiable, Codable, Equatable {
     /// Probabilidade de `no_speech` do segmento que originou a palavra, se aplicável.
     public let noSpeechProb: Float?
 
-    /// Falante atribuído pela **diarização acústica** (ex.: `"S1"`, `"S2"`).
-    ///
-    /// Não confundir com `Trecho.speaker`, que vem do canal de origem — ver a
-    /// regra em `SegmentoDeFalante`. `nil` = sem diarização (transcrição
-    /// legada, falante desconhecido no empate técnico, ou modelos ausentes).
+    /// Falante atribuído pela **diarização acústica** (ex.: `"S1"`, `"S2"`). Não confundir com `Trecho.speaker`, que vem do
+    /// canal de origem — ver a regra em `SegmentoDeFalante`. `nil` = sem diarização (transcrição legada, falante desconhecido
+    /// no empate técnico, ou modelos ausentes).
     public let falanteAcustico: String?
 
     public init(
@@ -82,15 +76,9 @@ public struct Palavra: Sendable, Identifiable, Codable, Equatable {
 
 // MARK: - Segmento de falante
 
-/// Um intervalo de fala atribuído a um falante pela diarização acústica.
-///
-/// `falanteId` usa a convenção do FluidAudio (`"S1"`, `"S2"`, …): serve para
-/// **comparar** falantes dentro da mesma gravação, não é um rótulo estável.
-///
-/// Regra dos dois rótulos (skill `papagaio-speaker-attribution`): `Trecho.speaker`
-/// continua sendo o canal de origem ("eu"/"interlocutor") e nunca é fundido com
-/// o falante acústico — um microfone pode conter duas vozes ("S1"/"S2"), e o
-/// mesmo "S1" pode aparecer no microfone e no tap do sistema.
+/// Um intervalo de fala atribuído a um falante pela diarização acústica. `falanteId` usa a convenção do FluidAudio (`"S1"`, `"S2"`, …): serve para **comparar** falantes dentro da
+/// mesma gravação, não é um rótulo estável. Regra dos dois rótulos (skill `papagaio-speaker-attribution`): `Trecho.speaker` continua sendo o canal de origem ("eu"/"interlocutor")
+/// e nunca é fundido com o falante acústico — um microfone pode conter duas vozes ("S1"/"S2"), e o mesmo "S1" pode aparecer no microfone e no tap do sistema.
 public struct SegmentoDeFalante: Sendable, Equatable {
     public let falanteId: String
     public let inicio: TimeInterval
@@ -112,16 +100,13 @@ public struct Trecho: Sendable, Identifiable, Codable, Equatable {
     public let end: TimeInterval
     public let texto: String
 
-    /// `"eu"` | `"interlocutor"` | `nil`.
-    ///
-    /// Vem do **canal de origem** da captura (microfone vs. tap do sistema),
-    /// não de um modelo de diarização — ver skill `papagaio-speaker-attribution`.
-    /// Use as constantes de `Speaker` em vez de literais soltos.
+    /// `"eu"` | `"interlocutor"` | `nil`. Vem do **canal de origem** da captura (microfone vs. tap do sistema), não de um
+    /// modelo de diarização — ver skill `papagaio-speaker-attribution`. Use as constantes de `Speaker` em vez de literais
+    /// soltos.
     public let speaker: String?
 
-    /// Palavras com timestamps próprios do Whisper, na ordem da fala.
-    ///
-    /// Vazio para transcrições legadas — a interface volta ao `Text` inteiro.
+    /// Palavras com timestamps próprios do Whisper, na ordem da fala. Vazio para transcrições legadas — a interface volta ao
+    /// `Text` inteiro.
     public let palavras: [Palavra]
 
     /// Confiança média do trecho (0..1), agregada das palavras por duração.
@@ -180,11 +165,8 @@ public struct Trecho: Sendable, Identifiable, Codable, Equatable {
 
     public var duracao: TimeInterval { end - start }
 
-    /// Cópia com outro texto e outras palavras, **sem perder** o que não
-    /// mudou: `noSpeechProb` segue o trecho e a confiança é recalculada das
-    /// palavras que ficaram (a do trecho original vale quando nenhuma palavra
-    /// traz confiança). Reconstruir o `Trecho` campo a campo era o que fazia
-    /// o selo de confiança sumir a cada transformação.
+    /// Cópia com outro texto e outras palavras, **sem perder** o que não mudou: `noSpeechProb` segue o trecho e a confiança é recalculada das palavras que ficaram (a do
+    /// trecho original vale quando nenhuma palavra traz confiança). Reconstruir o `Trecho` campo a campo era o que fazia o selo de confiança sumir a cada transformação.
     func com(texto novoTexto: String, palavras novas: [Palavra]) -> Trecho {
         Trecho(
             id: id,
@@ -198,8 +180,7 @@ public struct Trecho: Sendable, Identifiable, Codable, Equatable {
         )
     }
 
-    /// Cópia com outras palavras — usada pela diarização para trocar as
-    /// palavras do trecho pelas versões com `falanteAcustico`.
+    /// Cópia com outras palavras — usada pela diarização para trocar as palavras do trecho pelas versões com `falanteAcustico`.
     public func comPalavras(_ novas: [Palavra]) -> Trecho {
         Trecho(
             id: id,
@@ -229,12 +210,8 @@ public struct Trecho: Sendable, Identifiable, Codable, Equatable {
         return valid.map(\.0).reduce(0, +) / Float(valid.count)
     }
 
-    /// O rótulo acústico predominante nas palavras do trecho, ou `nil` sem
-    /// diarização.
-    ///
-    /// Derivado, nunca persistido: o fonte da verdade são os
-    /// `Palavra.falanteAcustico`. A UI usa isto para nomear o trecho quando o
-    /// canal tem mais de um falante.
+    /// O rótulo acústico predominante nas palavras do trecho, ou `nil` sem diarização. Derivado, nunca persistido: o fonte da
+    /// verdade são os `Palavra.falanteAcustico`. A UI usa isto para nomear o trecho quando o canal tem mais de um falante.
     public var falanteAcusticoDominante: String? {
         let contagens = palavras.reduce(into: [String: Int]()) { contagens, palavra in
             if let falante = palavra.falanteAcustico {
@@ -251,10 +228,8 @@ public struct Trecho: Sendable, Identifiable, Codable, Equatable {
     }
 }
 
-/// Os dois únicos valores válidos de `Trecho.speaker`.
-///
-/// O contrato mantém `speaker` como `String?` (é o que o prompt mestre define);
-/// isto existe para evitar literais divergentes espalhados pelo código.
+/// Os dois únicos valores válidos de `Trecho.speaker`. O contrato mantém `speaker` como `String?` (é o que o prompt mestre
+/// define); isto existe para evitar literais divergentes espalhados pelo código.
 public enum Speaker {
     public static let eu = "eu"
     public static let interlocutor = "interlocutor"
@@ -262,22 +237,17 @@ public enum Speaker {
 
 // MARK: - Notas da conversa
 
-/// O tipo visual de uma anotação feita durante a gravação.
-///
-/// O marcador registra um instante importante mesmo quando não há texto; a
-/// criticidade é uma propriedade separada de `NotaDaConversa`, pois tanto uma
-/// nota quanto um marcador podem ser críticos.
+/// O tipo visual de uma anotação feita durante a gravação. O marcador registra um instante importante mesmo quando não há
+/// texto; a criticidade é uma propriedade separada de `NotaDaConversa`, pois tanto uma nota quanto um marcador podem ser
+/// críticos.
 public enum TipoDeNotaDaConversa: String, Sendable, Codable, CaseIterable {
     case nota
     case marcador
 }
 
-/// Uma anotação criada enquanto a conversa ainda está sendo gravada.
-///
-/// `start` é medido em segundos a partir do início do áudio e pode ser
-/// ajustado para a duração final real quando a sessão é encerrada. Não é uma
-/// posição textual da transcrição: deve continuar apontando para o áudio mesmo
-/// antes de a transcrição terminar.
+/// Uma anotação criada enquanto a conversa ainda está sendo gravada. `start` é medido em segundos a partir do início do áudio e
+/// pode ser ajustado para a duração final real quando a sessão é encerrada. Não é uma posição textual da transcrição: deve
+/// continuar apontando para o áudio mesmo antes de a transcrição terminar.
 public struct NotaDaConversa: Sendable, Identifiable, Codable, Equatable {
     public let id: UUID
     public var texto: String
@@ -302,8 +272,7 @@ public struct NotaDaConversa: Sendable, Identifiable, Codable, Equatable {
 
 // MARK: - Resumo
 
-/// Saída estruturada da sumarização. O formato é forçado na decodificação por
-/// gramática GBNF e JSON Schema.
+/// Saída estruturada da sumarização. O formato é forçado na decodificação por gramática GBNF e JSON Schema.
 public struct Resumo: Sendable, Codable, Equatable {
     public let titulo: String
     public let visaoGeral: String
@@ -362,27 +331,21 @@ extension String {
         return resto.isEmpty ? self : resto
     }
 
-    /// Remove caracteres de emoji preservando texto legível.
-    ///
-    /// O Whisper às vezes gera emojis (💕, 😊, 🎵) como texto quando processa
-    /// silêncio ou ruído de fundo. Esta função remove sem perder o resto.
+    /// Remove caracteres de emoji preservando texto legível. O Whisper às vezes gera emojis (💕, 😊, 🎵) como texto quando
+    /// processa silêncio ou ruído de fundo. Esta função remove sem perder o resto.
     func removendoEmojis() -> String {
         String(filter { !$0.ehEmoji })
     }
 
-    /// `true` quando o texto é composto exclusivamente por emojis (sem letras,
-    /// números ou pontuação visível).
+    /// `true` quando o texto é composto exclusivamente por emojis (sem letras, números ou pontuação visível).
     var ehSomenteEmoji: Bool {
         removendoEmojis().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 
 extension Character {
-    /// `true` quando o caractere é um emoji Unicode.
-    ///
-    /// Verifica as escalares do caractere: se qualquer uma cai num range
-    /// conhecido de emoji, o caractere inteiro é emoji. Funciona para emojis
-    /// simples (😊) e compostos (👨‍👩‍👧, que usa zero-width joiners).
+    /// `true` quando o caractere é um emoji Unicode. Verifica as escalares do caractere: se qualquer uma cai num range conhecido de
+    /// emoji, o caractere inteiro é emoji. Funciona para emojis simples (😊) e compostos (👨‍👩‍👧, que usa zero-width joiners).
     var ehEmoji: Bool {
         for scalar in unicodeScalars {
             let block = scalar.value
@@ -439,10 +402,8 @@ public struct ProximoPasso: Sendable, Codable, Equatable {
 
 // MARK: - Arquivo
 
-/// Uma gravação com sua transcrição e seu resumo.
-///
-/// O `SwiftDataRepository` converte o `@Model` em um valor `Sendable` antes
-/// de retorná-lo pelo protocolo.
+/// Uma gravação com sua transcrição e seu resumo. O `SwiftDataRepository` converte o `@Model` em um valor `Sendable` antes de
+/// retorná-lo pelo protocolo.
 public struct Arquivo: Sendable, Identifiable, Codable, Equatable {
     public let id: ArquivoID
     public var titulo: String
@@ -458,54 +419,40 @@ public struct Arquivo: Sendable, Identifiable, Codable, Equatable {
     /// Anotações e marcadores criados durante a gravação, ancorados no áudio.
     public var notas: [NotaDaConversa]
     public var resumo: Resumo?
-    /// Identificadores das engines que produziram este arquivo, para os
-    /// metadados exigidos nos Passos 4 e 7.
+    /// Identificadores das engines que produziram este arquivo, para os metadados exigidos nos Passos 4 e 7.
     public var engineTranscricao: String?
     public var engineResumo: String?
-    /// `nil` enquanto aparece em Todos os arquivos. Quando preenchido, o
-    /// registro está na lixeira: seus dados e áudio ainda existem e podem ser
-    /// restaurados antes da exclusão definitiva.
+    /// `nil` enquanto aparece em Todos os arquivos. Quando preenchido, o registro está na lixeira: seus dados e áudio ainda
+    /// existem e podem ser restaurados antes da exclusão definitiva.
     public var apagadoEm: Date?
-    /// Só em arquivos importados: o momento em que a pessoa trouxe o arquivo
-    /// para dentro do app — distinto de `criadoEm`, que numa importação passa
-    /// a valer a data real da gravação (lida do próprio arquivo em disco,
-    /// quando disponível), e não o instante da importação.
-    ///
-    /// `nil` numa gravação feita pelo microfone: ali as duas datas são a
-    /// mesma coisa, e um segundo campo só repetiria `criadoEm`.
+    /// Só em arquivos importados: o momento em que a pessoa trouxe o arquivo para dentro do app — distinto de `criadoEm`, que numa importação
+    /// passa a valer a data real da gravação (lida do próprio arquivo em disco, quando disponível), e não o instante da importação. `nil` numa
+    /// gravação feita pelo microfone: ali as duas datas são a mesma coisa, e um segundo campo só repetiria `criadoEm`.
     public var importadoEm: Date?
 
-    /// Se o usuário estava com fones de ouvido (ou Bluetooth) durante a
-    /// gravação. Quando `true`, o áudio do sistema não vaza para o microfone
-    /// e o cancelamento de eco não é necessário. `nil` para arquivos
-    /// importados ou gravações anteriores à esta feature.
+    /// Se o usuário estava com fones de ouvido (ou Bluetooth) durante a gravação. Quando `true`, o áudio do sistema não vaza
+    /// para o microfone e o cancelamento de eco não é necessário. `nil` para arquivos importados ou gravações anteriores à esta
+    /// feature.
     public var usavaFones: Bool?
 
-    /// `true` quando o título foi escolhido pela pessoa (renomeou, preencheu
-    /// a ficha) ou veio de um evento do calendário. Enquanto for `nil`/`false`
-    /// o título é provisório ("Gravação de …") e o do resumo pode substituí-lo;
-    /// depois disso nenhum reprocessamento troca o título de novo.
+    /// `true` quando o título foi escolhido pela pessoa (renomeou, preencheu a ficha) ou veio de um evento do calendário.
+    /// Enquanto for `nil`/`false` o título é provisório ("Gravação de …") e o do resumo pode substituí-lo; depois disso nenhum
+    /// reprocessamento troca o título de novo.
     public var tituloManual: Bool?
 
-    /// O critério certo para ordenar "mais recente primeiro" na biblioteca.
-    ///
-    /// Não é `criadoEm`: numa importação, `criadoEm` passou a valer a data
-    /// real da gravação, que pode ser dias ou meses no passado — ordenar por
-    /// ela jogava um arquivo recém-importado para o meio da grade, longe de
-    /// onde a pessoa acabou de agir. Esta é a data do **gesto** (gravar ou
-    /// importar), que é o que "recente" quer dizer numa lista de atividade.
+    /// O critério certo para ordenar "mais recente primeiro" na biblioteca. Não é `criadoEm`: numa importação, `criadoEm` passou a valer a data
+    /// real da gravação, que pode ser dias ou meses no passado — ordenar por ela jogava um arquivo recém-importado para o meio da grade, longe de
+    /// onde a pessoa acabou de agir. Esta é a data do **gesto** (gravar ou importar), que é o que "recente" quer dizer numa lista de atividade.
     public var entradaNaBiblioteca: Date { importadoEm ?? criadoEm }
 
-    /// Identificador da reunião na fonte externa de onde o arquivo veio
-    /// (ex.: `"granola:2bf21a40"`). `nil` para gravações e importações de
-    /// áudio. É a âncora de idempotência da importação: sem ele a mesma
-    /// reunião seria duplicada a cada "importar".
+    /// Identificador da reunião na fonte externa de onde o arquivo veio (ex.: `"granola:2bf21a40"`). `nil` para gravações e
+    /// importações de áudio. É a âncora de idempotência da importação: sem ele a mesma reunião seria duplicada a cada
+    /// "importar".
     public let idExterno: String?
 
-    /// Verdadeiro para reuniões importadas de fontes externas (Granola etc.),
-    /// que não têm áudio: `pastaRelativa` vazia é a marca — não existe pasta
-    /// de mídia no container. O player some da UI e a transcrição vira só
-    /// leitura, sem destaque por palavra.
+    /// Verdadeiro para reuniões importadas de fontes externas (Granola etc.), que não têm áudio: `pastaRelativa` vazia é a
+    /// marca — não existe pasta de mídia no container. O player some da UI e a transcrição vira só leitura, sem destaque por
+    /// palavra.
     public var semAudio: Bool { pastaRelativa.isEmpty }
 
     public init(
