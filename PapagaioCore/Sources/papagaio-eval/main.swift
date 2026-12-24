@@ -28,6 +28,8 @@ func uso() {
                                 [--somente-caso aec.processarBlocos]
                                 [--modelos <dir>] [--saida <json>] [--comparar <baseline>]
     \(linhaSeed)
+      papagaio-eval biblioteca   tempo e memória da lista e da busca, com banco em arquivo (use Release)
+                                [--conversas 300] [--falas 120]
       papagaio-eval run          qualidade do pipeline: WER, DER e resumo
                                 [--dados <dir>] [--modelos <dir>] [--saida <json>]
                                 [--limite N] [--somente transcricao,falantes,resumo]
@@ -763,6 +765,9 @@ case "seed-library":
     }
     print("seed-library: \(quantidade) conversas, \(trechosPorArquivo) trechos cada, \(palavrasPorTrecho) palavras por trecho, \(totalPalavras) palavras no total, store em \(raiz.path)")
 #endif
+
+case "biblioteca":
+    try await MedicaoDaBiblioteca.rodar(argumentos)
 
 case "run":
     let raizDeAvaliacao = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("OmuPerf")

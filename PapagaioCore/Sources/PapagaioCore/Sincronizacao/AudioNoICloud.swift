@@ -81,7 +81,9 @@ public actor TransporteDeAudioNoICloudReal: TransporteDeAudioNoICloud {
     public func remover(id: String) async throws {
         let recordID = CKRecord.ID(recordName: id, zoneID: Self.zona)
         do {
-            _ = try await banco.modifyRecords(saving: [], deleting: [recordID])
+            // A chamada pode dar certo e o registro não: a falha dele vem à parte.
+            let resultado = try await banco.modifyRecords(saving: [], deleting: [recordID])
+            if case let .failure(erro)? = resultado.deleteResults[recordID] { throw erro }
         } catch let erro as CKError where erro.code == .unknownItem || erro.code == .zoneNotFound {
             return
         }
@@ -394,14 +396,18 @@ public actor SincronizadorDeAudioNoICloud {
     // MARK: - Remoção
 
     /// Apaga o áudio do iCloud quando a conversa é apagada para sempre.
-    public func remover(_ id: ArquivoID) async {
+    /// - Returns: `false` se ele ainda pode estar lá e vale tentar de novo.
+    @discardableResult
+    public func remover(_ id: ArquivoID) async -> Bool {
         do {
             try await transporte.remover(id: id.rawValue.uuidString)
             gravar(nil, para: id)
+            return true
         } catch {
             Self.logger.error(
                 "áudio de \(id.rawValue.uuidString, privacy: .public) não removido do iCloud: \(error.localizedDescription, privacy: .public)"
             )
+            return false
         }
     }
 }
