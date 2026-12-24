@@ -200,10 +200,35 @@ xcodebuild build \
   CODE_SIGNING_ALLOWED=NO
 ```
 
+O app do iPhone fica em `OmuIOS/` e tem os próprios testes, de unidade
+(`OmuIOSTests`) e de interface (`OmuIOSUITests`):
+
+```bash
+xcodebuild test \
+  -project Loro.xcodeproj \
+  -scheme OmuIOS \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -skipPackagePluginValidation
+```
+
+A fala da Apple não funciona no simulador. Em Debug, os argumentos de lançamento
+abrem o app numa biblioteca à parte, sem iCloud, com conversas prontas e um
+gravador simulado:
+
+```
+-OmuTeste -OmuSemente padrao -OmuGravadorSimulado
+```
+
+`-OmuSemente` aceita também `grande` (300 conversas) e `vazia`. Para percorrer os
+erros, use `-OmuFalhaAoAbrir`, `-OmuTranscricaoFalha` ou `-OmuResumoFalha`. Com
+`TEST_RUNNER_OMU_RETRATOS=<pasta>`, os testes guardam um retrato de cada tela e
+estado, em claro, escuro, iPhone pequeno, texto grande e deitado.
+
 O GitHub Actions configura o bootstrap, os testes dos scripts
 (`python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr`), os testes do
-`PapagaioCore`, os testes do app com `PAPAGAIO_TEST_MODE=1` e o build para pull
-requests direcionados a `main` ou a uma branch `abr/**`. No modo de teste, o lançamento usa um host vazio; os testes continuam
+`PapagaioCore`, os testes do app do Mac com `PAPAGAIO_TEST_MODE=1` e o build para pull
+requests direcionados a `main` ou a uma branch `abr/**`; os do iPhone ainda não
+rodam lá. No modo de teste, o lançamento usa um host vazio; os testes continuam
 responsáveis por injetar armazenamento temporário e serviços falsos.
 
 ## Limites conhecidos
