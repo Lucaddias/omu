@@ -8,6 +8,8 @@ public enum ErroCaptura: Error, CustomStringConvertible, LocalizedError {
     case formatoIndisponivel
     case semPermissaoMicrofone
     case semPermissaoAudioDoSistema
+    /// O disco não comporta uma gravação nova.
+    case semEspaco
     case arquivoInvalido(String)
 
     public var description: String {
@@ -22,6 +24,8 @@ public enum ErroCaptura: Error, CustomStringConvertible, LocalizedError {
             "permissão de microfone negada"
         case .semPermissaoAudioDoSistema:
             "permissão de captura de áudio do sistema negada"
+        case .semEspaco:
+            "Falta espaço no aparelho para gravar. Libere pelo menos 100 MB e tente de novo."
         case let .arquivoInvalido(motivo):
             "arquivo de áudio inválido: \(motivo)"
         }

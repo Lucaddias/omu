@@ -6,10 +6,11 @@ import Speech
 public enum TranscricaoApple {
     public static let identificador = "apple-speech-local"
 
-    enum Falha: LocalizedError {
+    /// Pública para a interface oferecer a ação certa: autorizar o reconhecimento ou trocar de idioma.
+    public enum Falha: LocalizedError, Equatable, Sendable {
         case permissao, idioma, tempo, audio
 
-        var errorDescription: String? {
+        public var errorDescription: String? {
             switch self {
             case .permissao: "Autorize o reconhecimento de fala em Privacidade e Segurança ou selecione o Whisper."
             case .idioma: "O reconhecimento local da Apple não está disponível neste idioma. Confira o Ditado nos Ajustes ou selecione o Whisper."
@@ -145,7 +146,13 @@ extension TranscricaoApple {
             try await FalaDoSistema.acompanhar(arquivo, idioma: idioma, aoReceber: aoReceber)
             return
         }
+        #if os(iOS)
+        // A gravação já está correndo e o alerta cobriria a tela: sem permissão, só não há prévia. Quem
+        // pede é `transcrever`, depois de concluir.
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized else { return }
+        #else
         try await autorizar()
+        #endif
         try Task.checkCancellation()
         let reconhecedor = try reconhecedor(locale)
         // A sessão pode durar horas. Renova o pedido antes de um minuto,
