@@ -16,9 +16,11 @@ struct OmuIOSApp: App {
 }
 
 private struct Raiz: View {
-    @State private var store = Antigo.OmuIOSStore()
+    @State private var store = OmuIOSStore()
+    @State private var navegador = NavegadorIOS()
 
     var body: some View {
-        Antigo.OmuIOSRootView(store: store)
+        OmuIOSRootView(store: store, navegador: navegador)
+            .environment(navegador)
     }
 }
