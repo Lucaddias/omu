@@ -29,6 +29,12 @@
 		F7AB08AD62D90DCBC38E1B30 /* MidiasDaConversaViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2941DEF211FCBF7301E1815F /* MidiasDaConversaViewModelTests.swift */; };
 		PA00000000000000000012 /* PapagaioCore in Frameworks */ = {isa = PBXBuildFile; productRef = PA00000000000000000011 /* PapagaioCore */; };
 		PA00000000000000000015 /* PapagaioCore in Embed Frameworks */ = {isa = PBXBuildFile; productRef = PA00000000000000000011 /* PapagaioCore */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		E10600000000000000000011 /* ServicoDeEquipesCloudKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000001 /* ServicoDeEquipesCloudKit.swift */; };
+		E10600000000000000000012 /* SincronizadorDaBibliotecaCloudKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000002 /* SincronizadorDaBibliotecaCloudKit.swift */; };
+		E10600000000000000000013 /* LoteCloudKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000003 /* LoteCloudKit.swift */; };
+		E10600000000000000000014 /* EquipeDisponivel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000004 /* EquipeDisponivel.swift */; };
+		E10600000000000000000015 /* MembroDaEquipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000005 /* MembroDaEquipe.swift */; };
+		E10600000000000000000016 /* EquipesDoUsuario.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000006 /* EquipesDoUsuario.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -110,6 +116,12 @@
 		PA00000000000000000006 /* Ōmu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Ōmu.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		PA00000000000000000013 /* Papagaio.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Papagaio.entitlements; sourceTree = "<group>"; };
 		PA00000000000000000020 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		E10600000000000000000001 /* ServicoDeEquipesCloudKit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ServicoDeEquipesCloudKit.swift; path = Papagaio/CloudKit/ServicoDeEquipesCloudKit.swift; sourceTree = SOURCE_ROOT; };
+		E10600000000000000000002 /* SincronizadorDaBibliotecaCloudKit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SincronizadorDaBibliotecaCloudKit.swift; path = Papagaio/CloudKit/SincronizadorDaBibliotecaCloudKit.swift; sourceTree = SOURCE_ROOT; };
+		E10600000000000000000003 /* LoteCloudKit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LoteCloudKit.swift; path = Papagaio/CloudKit/LoteCloudKit.swift; sourceTree = SOURCE_ROOT; };
+		E10600000000000000000004 /* EquipeDisponivel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EquipeDisponivel.swift; path = Papagaio/Modelos/Equipes/EquipeDisponivel.swift; sourceTree = SOURCE_ROOT; };
+		E10600000000000000000005 /* MembroDaEquipe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MembroDaEquipe.swift; path = Papagaio/Modelos/Equipes/MembroDaEquipe.swift; sourceTree = SOURCE_ROOT; };
+		E10600000000000000000006 /* EquipesDoUsuario.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EquipesDoUsuario.swift; path = Papagaio/Persistencia/EquipesDoUsuario.swift; sourceTree = SOURCE_ROOT; };
 		E10700000000000000000018 /* OmuIOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuIOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -219,12 +231,26 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		E10600000000000000000020 /* CompartilhadoComMac */ = {
+			isa = PBXGroup;
+			children = (
+				E10600000000000000000001 /* ServicoDeEquipesCloudKit.swift */,
+				E10600000000000000000002 /* SincronizadorDaBibliotecaCloudKit.swift */,
+				E10600000000000000000003 /* LoteCloudKit.swift */,
+				E10600000000000000000004 /* EquipeDisponivel.swift */,
+				E10600000000000000000005 /* MembroDaEquipe.swift */,
+				E10600000000000000000006 /* EquipesDoUsuario.swift */,
+			);
+			name = CompartilhadoComMac;
+			sourceTree = "<group>";
+		};
 		PA00000000000000000004 = {
 			isa = PBXGroup;
 			children = (
 				PA00000000000000000003 /* Papagaio */,
 				E10500000000000000000010 /* OmuIOS */,
 				E10700000000000000000010 /* OmuIOSTests */,
+				E10600000000000000000020 /* CompartilhadoComMac */,
 				PA00000000000000000014 /* Config */,
 				PA00000000000000000005 /* Products */,
 				D209E1BB87FC9E2EC5CAC4EE /* Frameworks */,
@@ -477,6 +503,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E10600000000000000000011 /* ServicoDeEquipesCloudKit.swift in Sources */,
+				E10600000000000000000012 /* SincronizadorDaBibliotecaCloudKit.swift in Sources */,
+				E10600000000000000000013 /* LoteCloudKit.swift in Sources */,
+				E10600000000000000000014 /* EquipeDisponivel.swift in Sources */,
+				E10600000000000000000015 /* MembroDaEquipe.swift in Sources */,
+				E10600000000000000000016 /* EquipesDoUsuario.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
