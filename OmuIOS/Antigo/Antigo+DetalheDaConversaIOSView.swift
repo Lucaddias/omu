@@ -1,6 +1,7 @@
 import PapagaioCore
 import SwiftUI
 
+extension Antigo {
 private enum AbaDetalheIOS: String, CaseIterable, Identifiable {
     case resumo = "Resumo"
     case transcricao = "Transcrição"
@@ -196,7 +197,7 @@ struct DetalheDaConversaIOSView: View {
             }
         }
         .padding(OmuIOSTema.Espaco.medio)
-        .cartaoOmu(raio: 14)
+        .cartaoAntigo(raio: 14)
     }
 
     private func alternarVelocidade(_ reprodutor: ReprodutorDeArquivo) {
@@ -246,7 +247,7 @@ struct DetalheDaConversaIOSView: View {
                     }
                     .padding(OmuIOSTema.Espaco.largo)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .cartaoOmu()
+                    .cartaoAntigo()
 
                     if !resumo.temas.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
@@ -270,7 +271,7 @@ struct DetalheDaConversaIOSView: View {
                         }
                         .padding(OmuIOSTema.Espaco.largo)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .cartaoOmu()
+                        .cartaoAntigo()
                     }
 
                     if !resumo.citacoes.isEmpty {
@@ -317,7 +318,7 @@ struct DetalheDaConversaIOSView: View {
                         }
                         .padding(OmuIOSTema.Espaco.largo)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .cartaoOmu()
+                        .cartaoAntigo()
                     }
 
                     if !resumo.proximosPassos.isEmpty {
@@ -347,7 +348,7 @@ struct DetalheDaConversaIOSView: View {
                         }
                         .padding(OmuIOSTema.Espaco.largo)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .cartaoOmu()
+                        .cartaoAntigo()
                     }
                 } else {
                     cartaoSemResumo(arquivo: arquivo, fase: fase, detalhe: status.detalhe)
@@ -425,7 +426,7 @@ struct DetalheDaConversaIOSView: View {
         }
         .padding(OmuIOSTema.Espaco.largo)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cartaoOmu()
+        .cartaoAntigo()
     }
 
     // MARK: - Aba Transcrição
@@ -465,7 +466,7 @@ struct DetalheDaConversaIOSView: View {
                     }
                     .padding(OmuIOSTema.Espaco.secao)
                     .frame(maxWidth: .infinity)
-                    .cartaoOmu()
+                    .cartaoAntigo()
                 } else {
                     ForEach(Array(arquivo.trechos.enumerated()), id: \.element.id) { indice, trecho in
                         let ativo = reprodutor?.indiceAtivo == indice
@@ -669,4 +670,5 @@ struct DetalheDaConversaIOSView: View {
         await store.atualizarNotas(de: arquivoID, notas: novasNotas)
         notasAlteradas = false
     }
+}
 }

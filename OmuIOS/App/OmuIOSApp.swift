@@ -2,11 +2,23 @@ import SwiftUI
 
 @main
 struct OmuIOSApp: App {
-    @State private var store = OmuIOSStore()
-
     var body: some Scene {
         WindowGroup {
-            OmuIOSRootView(store: store)
+            // Os testes de unidade rodam dentro do app e criam os próprios
+            // objetos: o hospedeiro não pode abrir a biblioteca de verdade.
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                Color.clear
+            } else {
+                Raiz()
+            }
         }
+    }
+}
+
+private struct Raiz: View {
+    @State private var store = Antigo.OmuIOSStore()
+
+    var body: some View {
+        Antigo.OmuIOSRootView(store: store)
     }
 }

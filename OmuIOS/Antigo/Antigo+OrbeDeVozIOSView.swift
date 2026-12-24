@@ -1,5 +1,6 @@
 import SwiftUI
 
+extension Antigo {
 struct OrbeDeVozIOSView: View {
     let nivel: Float
     let niveis: [Float]
@@ -264,4 +265,5 @@ struct OrbeDeVozIOSView: View {
     private func meio(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
         CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
     }
+}
 }

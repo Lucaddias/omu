@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+extension Antigo {
 struct GravacaoIOSView: View {
     @Bindable var store: OmuIOSStore
     let aoDescartarGravacao: () -> Void
@@ -182,4 +183,5 @@ struct GravacaoIOSView: View {
             .accessibilityLabel("Descartar gravação")
         }
     }
+}
 }

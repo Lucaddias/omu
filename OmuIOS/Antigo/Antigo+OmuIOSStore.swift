@@ -6,6 +6,7 @@ import PapagaioCore
 import SwiftData
 import UIKit
 
+extension Antigo {
 enum FaseDeProcessamentoIOS: Equatable, Sendable {
     case naFila
     case transcrevendo
@@ -998,4 +999,5 @@ final class OmuIOSStore {
         UserDefaults.standard.set(novo.uuidString, forKey: chave)
         return EspacoID(rawValue: novo)
     }
+}
 }

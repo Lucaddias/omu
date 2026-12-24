@@ -25,18 +25,6 @@
 		DD7A6AC074A5C8B7522B5B49 /* InterfaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337EA963DA385E396F282BA3 /* InterfaceTests.swift */; };
 		E1050000000000000000000B /* PapagaioCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1050000000000000000000A /* PapagaioCore */; };
 		E1050000000000000000000C /* PapagaioCore in Embed Frameworks */ = {isa = PBXBuildFile; productRef = E1050000000000000000000A /* PapagaioCore */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		E10500000000000000000041 /* OmuIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000021 /* OmuIOSApp.swift */; };
-		E10500000000000000000042 /* OmuIOSStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000022 /* OmuIOSStore.swift */; };
-		E10500000000000000000043 /* OmuIOSTema.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000023 /* OmuIOSTema.swift */; };
-		E10500000000000000000044 /* OmuIOSRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000024 /* OmuIOSRootView.swift */; };
-		E10500000000000000000045 /* BibliotecaIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000025 /* BibliotecaIOSView.swift */; };
-		E1050000000000000000004B /* BarraNavegacaoIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1050000000000000000002D /* BarraNavegacaoIOSView.swift */; };
-		E1050000000000000000004C /* OrbeDeVozIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1050000000000000000002E /* OrbeDeVozIOSView.swift */; };
-		E10500000000000000000046 /* GravacaoIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000026 /* GravacaoIOSView.swift */; };
-		E10500000000000000000047 /* DetalheDaConversaIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000027 /* DetalheDaConversaIOSView.swift */; };
-		E10500000000000000000048 /* ConfiguracoesIOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000028 /* ConfiguracoesIOSView.swift */; };
-		E10500000000000000000049 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E10500000000000000000029 /* Assets.xcassets */; };
-		E1050000000000000000004A /* fala_ola_mundo.wav in Resources */ = {isa = PBXBuildFile; fileRef = E1050000000000000000002A /* fala_ola_mundo.wav */; };
 		EB0CEB37BF911EE71BF22AA9 /* EquipesCloudKitAoVivoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DACC09D02E6072827F646017 /* EquipesCloudKitAoVivoTests.swift */; };
 		F7AB08AD62D90DCBC38E1B30 /* MidiasDaConversaViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2941DEF211FCBF7301E1815F /* MidiasDaConversaViewModelTests.swift */; };
 		PA00000000000000000012 /* PapagaioCore in Frameworks */ = {isa = PBXBuildFile; productRef = PA00000000000000000011 /* PapagaioCore */; };
@@ -58,6 +46,13 @@
 /* End PBXBuildRule section */
 
 /* Begin PBXContainerItemProxy section */
+		E10700000000000000000041 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PA00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10500000000000000000001;
+			remoteInfo = OmuIOS;
+		};
 		2BE708624F653EE4F9096854 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = PA00000000000000000001 /* Project object */;
@@ -109,33 +104,41 @@
 		D257F87A757A65CDDB068036 /* TarefasDaConversaViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TarefasDaConversaViewModelTests.swift; sourceTree = "<group>"; };
 		DACC09D02E6072827F646017 /* EquipesCloudKitAoVivoTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EquipesCloudKitAoVivoTests.swift; sourceTree = "<group>"; };
 		E10500000000000000000002 /* OmuIOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OmuIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		E10500000000000000000021 /* OmuIOSApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OmuIOSApp.swift; sourceTree = "<group>"; };
-		E10500000000000000000022 /* OmuIOSStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OmuIOSStore.swift; sourceTree = "<group>"; };
-		E10500000000000000000023 /* OmuIOSTema.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OmuIOSTema.swift; sourceTree = "<group>"; };
-		E10500000000000000000024 /* OmuIOSRootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OmuIOSRootView.swift; sourceTree = "<group>"; };
-		E10500000000000000000025 /* BibliotecaIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibliotecaIOSView.swift; sourceTree = "<group>"; };
-		E1050000000000000000002D /* BarraNavegacaoIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BarraNavegacaoIOSView.swift; sourceTree = "<group>"; };
-		E1050000000000000000002E /* OrbeDeVozIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbeDeVozIOSView.swift; sourceTree = "<group>"; };
-		E10500000000000000000026 /* GravacaoIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GravacaoIOSView.swift; sourceTree = "<group>"; };
-		E10500000000000000000027 /* DetalheDaConversaIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DetalheDaConversaIOSView.swift; sourceTree = "<group>"; };
-		E10500000000000000000028 /* ConfiguracoesIOSView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConfiguracoesIOSView.swift; sourceTree = "<group>"; };
-		E10500000000000000000029 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		E1050000000000000000002A /* fala_ola_mundo.wav */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = audio.wav; path = fala_ola_mundo.wav; sourceTree = "<group>"; };
-		E1050000000000000000002B /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		E1050000000000000000002C /* OmuIOS.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = OmuIOS.entitlements; sourceTree = "<group>"; };
 		EFC95792D15A8E5CF5FEE225 /* PastasDaBibliotecaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PastasDaBibliotecaTests.swift; sourceTree = "<group>"; };
 		F42B4CC7E5D3B0A8B6FB1109 /* PapagaioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PapagaioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F978E98D2CF3C2643BF64AF8 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		PA00000000000000000006 /* Ōmu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Ōmu.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		PA00000000000000000013 /* Papagaio.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Papagaio.entitlements; sourceTree = "<group>"; };
 		PA00000000000000000020 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		E10700000000000000000018 /* OmuIOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuIOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		E10500000000000000000051 /* Exceptions for "OmuIOS" folder in "OmuIOS" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Config/Info.plist,
+			);
+			target = E10500000000000000000001 /* OmuIOS */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		PA00000000000000000003 /* Papagaio */ = {
+		E10500000000000000000010 /* OmuIOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				E10500000000000000000051 /* Exceptions for "OmuIOS" folder in "OmuIOS" target */,
 			);
+			path = OmuIOS;
+			sourceTree = "<group>";
+		};
+		E10700000000000000000010 /* OmuIOSTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OmuIOSTests;
+			sourceTree = "<group>";
+		};
+		PA00000000000000000003 /* Papagaio */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Papagaio;
 			sourceTree = "<group>";
 		};
@@ -164,6 +167,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				PA00000000000000000012 /* PapagaioCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10700000000000000000013 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -209,80 +219,12 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		E10500000000000000000010 /* OmuIOS */ = {
-			isa = PBXGroup;
-			children = (
-				E10500000000000000000011 /* App */,
-				E10500000000000000000012 /* Config */,
-				E10500000000000000000013 /* Estado */,
-				E10500000000000000000014 /* Resources */,
-				E10500000000000000000015 /* Tema */,
-				E10500000000000000000016 /* Views */,
-				E10500000000000000000029 /* Assets.xcassets */,
-			);
-			path = OmuIOS;
-			sourceTree = "<group>";
-		};
-		E10500000000000000000011 /* App */ = {
-			isa = PBXGroup;
-			children = (
-				E10500000000000000000021 /* OmuIOSApp.swift */,
-			);
-			path = App;
-			sourceTree = "<group>";
-		};
-		E10500000000000000000012 /* Config */ = {
-			isa = PBXGroup;
-			children = (
-				E1050000000000000000002B /* Info.plist */,
-				E1050000000000000000002C /* OmuIOS.entitlements */,
-			);
-			path = Config;
-			sourceTree = "<group>";
-		};
-		E10500000000000000000013 /* Estado */ = {
-			isa = PBXGroup;
-			children = (
-				E10500000000000000000022 /* OmuIOSStore.swift */,
-			);
-			path = Estado;
-			sourceTree = "<group>";
-		};
-		E10500000000000000000014 /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				E1050000000000000000002A /* fala_ola_mundo.wav */,
-			);
-			path = Resources;
-			sourceTree = "<group>";
-		};
-		E10500000000000000000015 /* Tema */ = {
-			isa = PBXGroup;
-			children = (
-				E10500000000000000000023 /* OmuIOSTema.swift */,
-			);
-			path = Tema;
-			sourceTree = "<group>";
-		};
-		E10500000000000000000016 /* Views */ = {
-			isa = PBXGroup;
-			children = (
-				E10500000000000000000024 /* OmuIOSRootView.swift */,
-				E10500000000000000000025 /* BibliotecaIOSView.swift */,
-				E1050000000000000000002D /* BarraNavegacaoIOSView.swift */,
-				E1050000000000000000002E /* OrbeDeVozIOSView.swift */,
-				E10500000000000000000026 /* GravacaoIOSView.swift */,
-				E10500000000000000000027 /* DetalheDaConversaIOSView.swift */,
-				E10500000000000000000028 /* ConfiguracoesIOSView.swift */,
-			);
-			path = Views;
-			sourceTree = "<group>";
-		};
 		PA00000000000000000004 = {
 			isa = PBXGroup;
 			children = (
 				PA00000000000000000003 /* Papagaio */,
 				E10500000000000000000010 /* OmuIOS */,
+				E10700000000000000000010 /* OmuIOSTests */,
 				PA00000000000000000014 /* Config */,
 				PA00000000000000000005 /* Products */,
 				D209E1BB87FC9E2EC5CAC4EE /* Frameworks */,
@@ -296,6 +238,7 @@
 				PA00000000000000000006 /* Ōmu.app */,
 				F42B4CC7E5D3B0A8B6FB1109 /* PapagaioTests.xctest */,
 				E10500000000000000000002 /* OmuIOS.app */,
+				E10700000000000000000018 /* OmuIOSTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -356,6 +299,9 @@
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				E10500000000000000000010 /* OmuIOS */,
+			);
 			name = OmuIOS;
 			packageProductDependencies = (
 				E1050000000000000000000A /* PapagaioCore */,
@@ -390,6 +336,30 @@
 			productReference = PA00000000000000000006 /* Ōmu.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E10700000000000000000011 /* OmuIOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10700000000000000000015 /* Build configuration list for PBXNativeTarget "OmuIOSTests" */;
+			buildPhases = (
+				E10700000000000000000012 /* Sources */,
+				E10700000000000000000013 /* Frameworks */,
+				E10700000000000000000014 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E10700000000000000000043 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E10700000000000000000010 /* OmuIOSTests */,
+			);
+			name = OmuIOSTests;
+			packageProductDependencies = (
+				E1050000000000000000000A /* PapagaioCore */,
+			);
+			productName = OmuIOSTests;
+			productReference = E10700000000000000000018 /* OmuIOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -407,6 +377,10 @@
 								enabled = 1;
 							};
 						};
+					};
+					E10700000000000000000011 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = E10500000000000000000001;
 					};
 					PA00000000000000000002 = {
 						CreatedOnToolsVersion = 27.0;
@@ -439,6 +413,7 @@
 				PA00000000000000000002 /* Loro */,
 				09BC29A11B9B8DC9E13BDC1E /* PapagaioTests */,
 				E10500000000000000000001 /* OmuIOS */,
+				E10700000000000000000011 /* OmuIOSTests */,
 			);
 		};
 /* End PBXProject section */
@@ -455,12 +430,17 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E10500000000000000000049 /* Assets.xcassets in Resources */,
-				E1050000000000000000004A /* fala_ola_mundo.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		PA00000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10700000000000000000014 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -497,16 +477,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E10500000000000000000041 /* OmuIOSApp.swift in Sources */,
-				E10500000000000000000042 /* OmuIOSStore.swift in Sources */,
-				E10500000000000000000043 /* OmuIOSTema.swift in Sources */,
-				E10500000000000000000044 /* OmuIOSRootView.swift in Sources */,
-				E10500000000000000000045 /* BibliotecaIOSView.swift in Sources */,
-				E1050000000000000000004B /* BarraNavegacaoIOSView.swift in Sources */,
-				E1050000000000000000004C /* OrbeDeVozIOSView.swift in Sources */,
-				E10500000000000000000046 /* GravacaoIOSView.swift in Sources */,
-				E10500000000000000000047 /* DetalheDaConversaIOSView.swift in Sources */,
-				E10500000000000000000048 /* ConfiguracoesIOSView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -517,9 +487,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10700000000000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		E10700000000000000000043 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10500000000000000000001 /* OmuIOS */;
+			targetProxy = E10700000000000000000041 /* PBXContainerItemProxy */;
+		};
 		C8C99AD046826CB51AF10433 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = Loro;
@@ -761,6 +743,46 @@
 			};
 			name = Release;
 		};
+		E10700000000000000000016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.papagaio.Papagaio.testes-ios";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OmuIOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OmuIOS";
+			};
+			name = Debug;
+		};
+		E10700000000000000000017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.papagaio.Papagaio.testes-ios";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OmuIOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OmuIOS";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -796,6 +818,15 @@
 			buildConfigurations = (
 				PA0000000000000000000E /* Debug */,
 				PA0000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10700000000000000000015 /* Build configuration list for PBXNativeTarget "OmuIOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10700000000000000000016 /* Debug */,
+				E10700000000000000000017 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -13,6 +13,7 @@ private func corAdaptativa(
     })
 }
 
+extension Antigo {
 /// Tokens visuais do Ōmu para iOS — mesma identidade quente do macOS.
 enum OmuIOSTema {
     // MARK: - Cores
@@ -88,15 +89,17 @@ enum OmuIOSTema {
     static let raioDeCard: CGFloat = 16
 }
 
+}
+
 // MARK: - Helpers visuais
 
 extension View {
-    func cartaoOmu(
-        raio: CGFloat = OmuIOSTema.raioDeCard,
-        borda: Color = OmuIOSTema.borda
+    func cartaoAntigo(
+        raio: CGFloat = Antigo.OmuIOSTema.raioDeCard,
+        borda: Color = Antigo.OmuIOSTema.borda
     ) -> some View {
         background(
-            OmuIOSTema.superficie,
+            Antigo.OmuIOSTema.superficie,
             in: RoundedRectangle(cornerRadius: raio, style: .continuous)
         )
         .overlay {
@@ -106,6 +109,7 @@ extension View {
     }
 }
 
+extension Antigo {
 enum EstiloDeSeloIOS {
     case destaque
     case sucesso
@@ -165,4 +169,5 @@ enum FormatadorDeTempoIOS {
     static func dataComHora(_ data: Date) -> String {
         data.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year().hour().minute())
     }
+}
 }

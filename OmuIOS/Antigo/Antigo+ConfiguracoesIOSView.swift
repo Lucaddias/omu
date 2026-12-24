@@ -1,6 +1,7 @@
 import PapagaioCore
 import SwiftUI
 
+extension Antigo {
 struct ConfiguracoesIOSView: View {
     @Bindable var store: OmuIOSStore
     @State private var confirmandoRemocao = false
@@ -182,4 +183,5 @@ struct ConfiguracoesIOSView: View {
         if cota.proximaDoLimite { return "Próxima do limite" }
         return "Normal"
     }
+}
 }
