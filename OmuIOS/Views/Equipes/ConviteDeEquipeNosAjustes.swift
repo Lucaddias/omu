@@ -98,7 +98,7 @@ struct ConviteDeEquipeNosAjustes: View {
                 .allowsHitTesting(false)
             }
             TextField(
-                "Código da equipe", text: Binding(get: { codigo }, set: receber),
+                "Código da equipe", text: Binding(get: { codigo }, set: { receber($0) }),
                 prompt: Text("Código da equipe")
                     .foregroundStyle(tamanho.isAccessibilitySize ? OmuIOSTema.textoSecundario : .clear)
             )

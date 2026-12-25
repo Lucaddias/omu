@@ -226,10 +226,11 @@ estado, em claro, escuro, iPhone pequeno, texto grande e deitado.
 
 O GitHub Actions configura o bootstrap, os testes dos scripts
 (`python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr`), os testes do
-`PapagaioCore`, os testes do app do Mac com `PAPAGAIO_TEST_MODE=1` e o build para pull
-requests direcionados a `main` ou a uma branch `abr/**`; os do iPhone ainda não
-rodam lá. No modo de teste, o lançamento usa um host vazio; os testes continuam
-responsáveis por injetar armazenamento temporário e serviços falsos.
+`PapagaioCore`, os testes do app do Mac com `PAPAGAIO_TEST_MODE=1`, o build e os
+testes do app do iPhone, para pull requests direcionados a `main` ou a uma branch
+`abr/**`. Os do iPhone rodam no iOS 26, a versão mínima. No modo de teste, o
+lançamento usa um host vazio; os testes continuam responsáveis por injetar
+armazenamento temporário e serviços falsos.
 
 ## Limites conhecidos
 
