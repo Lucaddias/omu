@@ -155,6 +155,60 @@ public actor SwiftDataRepository: ArquivoRepository {
         }
     }
 
+    /// Troca só o título, sem ler nem regravar a transcrição. O do resumo acompanha, porque é ele que o Mac
+    /// mostra, e `tituloManual` impede que um resumo novo o troque. Título em branco não muda nada.
+    public func renomear(_ id: ArquivoID, para titulo: String) async throws {
+        let limpo = titulo.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !limpo.isEmpty else { return }
+        let persistido = try exigirPersistido(id: id)
+        let doResumo = persistido.temResumo ? limpo.removendoPrefixoAta() : persistido.resumoTitulo
+        guard persistido.titulo != limpo || persistido.tituloManual != true || persistido.resumoTitulo != doResumo
+        else { return }
+        persistido.titulo = limpo
+        persistido.tituloManual = true
+        persistido.resumoTitulo = doResumo
+        try salvarContexto()
+    }
+
+    /// Cria ou troca as notas dadas e apaga as pedidas. As outras ficam como estão: a mesma conversa pode estar
+    /// aberta em dois lugares, ou ter acabado de receber uma nota de outro aparelho. A transcrição não é tocada.
+    /// - Returns: todas as notas da conversa, na ordem do áudio.
+    @discardableResult
+    public func mudarNotas(
+        de id: ArquivoID, gravando: [NotaDaConversa] = [], apagando: Set<UUID> = []
+    ) async throws -> [NotaDaConversa] {
+        let persistido = try exigirPersistido(id: id)
+        var registros: [NotaPersistida] = []
+        for registro in persistido.notas ?? [] {
+            if apagando.contains(registro.id) { modelContext.delete(registro) } else { registros.append(registro) }
+        }
+        for nota in gravando where !apagando.contains(nota.id) {
+            if let registro = registros.first(where: { $0.id == nota.id }) {
+                registro.atualizar(com: nota, ordem: registro.ordem)
+            } else {
+                let registro = NotaPersistida(id: nota.id)
+                registro.arquivo = persistido
+                modelContext.insert(registro)
+                registro.atualizar(com: nota, ordem: .max)
+                registros.append(registro)
+            }
+        }
+        // No mesmo instante, a que entrou depois fica depois.
+        registros.sort { ($0.start, $0.ordem) < ($1.start, $1.ordem) }
+        for (ordem, registro) in registros.enumerated() where registro.ordem != ordem { registro.ordem = ordem }
+        if modelContext.hasChanges { try salvarContexto() }
+        return registros.map(\.noDominio)
+    }
+
+    /// O mesmo que `salvarResultadoDoProcessamento`, para quem só processa conversa que já está no banco: se ela
+    /// foi apagada para sempre enquanto isso, não volta.
+    /// - Returns: `false` se a conversa não existe mais.
+    public func salvarResultadoSeExistir(_ a: Arquivo, partes: PartesDoProcessamento) async throws -> Bool {
+        guard try buscarPersistido(id: a.id) != nil else { return false }
+        try await salvarResultadoDoProcessamento(a, partes: partes)
+        return true
+    }
+
     /// Ver `ArquivoRepository.salvarResultadoDoProcessamento`. Registro que ainda não existe (CLI, que
     /// processa sem ter salvo antes) é gravado por inteiro. O que já existe só recebe as partes pedidas.
     public func salvarResultadoDoProcessamento(
@@ -512,6 +566,14 @@ public actor SwiftDataRepository: ArquivoRepository {
         return try modelContext.fetch(descritor).first
     }
 
+    /// Numa edição, conversa ausente é erro: sem ele, o que a pessoa escreveu sumiria calado.
+    private func exigirPersistido(id: ArquivoID) throws -> ArquivoPersistido {
+        guard let persistido = try buscarPersistido(id: id) else {
+            throw ErroDaBiblioteca.conversaInexistente
+        }
+        return persistido
+    }
+
     private func espacoPersistido(_ id: EspacoID) throws -> EspacoPersistido {
         let alvo = id.rawValue
         let descritor = FetchDescriptor<EspacoPersistido>(
@@ -612,15 +674,7 @@ public actor SwiftDataRepository: ArquivoRepository {
                     ? $0.ordem < $1.ordem
                     : $0.start < $1.start
             }
-            .map {
-                NotaDaConversa(
-                    id: $0.id,
-                    texto: $0.texto,
-                    start: $0.start,
-                    critica: $0.critica,
-                    tipo: TipoDeNotaDaConversa(rawValue: $0.tipo) ?? .nota
-                )
-            }
+            .map(\.noDominio)
         var resumo: Resumo?
         if p.temResumo {
             resumo = Resumo(
@@ -684,6 +738,35 @@ public actor SwiftDataRepository: ArquivoRepository {
             indice = json.index(after: indice)
         }
         return indice < json.endIndex && json[indice] != 93
+    }
+}
+
+private extension NotaPersistida {
+    var noDominio: NotaDaConversa {
+        NotaDaConversa(
+            id: id, texto: texto, start: start, critica: critica, tipo: TipoDeNotaDaConversa(rawValue: tipo) ?? .nota
+        )
+    }
+
+    /// Escreve só o campo diferente: atribuir o mesmo valor já conta como mudança para o iCloud.
+    func atualizar(com nota: NotaDaConversa, ordem novaOrdem: Int) {
+        if texto != nota.texto { texto = nota.texto }
+        if start != nota.start { start = nota.start }
+        if critica != nota.critica { critica = nota.critica }
+        if tipo != nota.tipo.rawValue { tipo = nota.tipo.rawValue }
+        if ordem != novaOrdem { ordem = novaOrdem }
+    }
+}
+
+public enum ErroDaBiblioteca: LocalizedError, Equatable {
+    /// Apagada aqui ou em outro aparelho antes de a edição chegar ao banco.
+    case conversaInexistente
+
+    public var errorDescription: String? {
+        switch self {
+        case .conversaInexistente:
+            "Esta conversa não está mais na biblioteca."
+        }
     }
 }
 
