@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Loro.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E10700000000000000000021"
+               BuildableName = "OmuIOSUITests.xctest"
+               BlueprintName = "OmuIOSUITests"
+               ReferencedContainer = "container:Loro.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
