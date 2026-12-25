@@ -201,12 +201,3 @@ enum ViradaDoDia {
             .receive(on: DispatchQueue.main)
     }
 }
-
-extension View {
-    /// Conteúdo da lista que não é linha: sem fundo, sem traço e sem recuo.
-    func linhaSolta() -> some View {
-        listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-    }
-}
