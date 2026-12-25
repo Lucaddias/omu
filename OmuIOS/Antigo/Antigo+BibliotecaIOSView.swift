@@ -2,6 +2,7 @@ import PapagaioCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension Antigo {
 struct BibliotecaIOSView: View {
     @Bindable var store: OmuIOSStore
     let irParaGravacao: () -> Void
@@ -57,7 +58,7 @@ struct BibliotecaIOSView: View {
                             .buttonStyle(.plain)
                         }
                         .padding(12)
-                        .cartaoOmu(raio: 12, borda: OmuIOSTema.perigo.opacity(0.4))
+                        .cartaoAntigo(raio: 12, borda: OmuIOSTema.perigo.opacity(0.4))
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -271,7 +272,7 @@ struct BibliotecaIOSView: View {
             }
         }
         .padding(OmuIOSTema.Espaco.largo)
-        .cartaoOmu()
+        .cartaoAntigo()
     }
 
     // MARK: - Cartão da conversa
@@ -311,7 +312,7 @@ struct BibliotecaIOSView: View {
         }
         .padding(OmuIOSTema.Espaco.largo)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cartaoOmu()
+        .cartaoAntigo()
     }
 
     // MARK: - Estado vazio
@@ -365,6 +366,7 @@ struct BibliotecaIOSView: View {
         }
         .padding(OmuIOSTema.Espaco.secao)
         .frame(maxWidth: .infinity)
-        .cartaoOmu()
+        .cartaoAntigo()
     }
+}
 }

@@ -77,13 +77,13 @@ public enum ResultadoPreflight: Sendable, Equatable {
         case let .ramInsuficiente(instalada, minima):
             Self.mensagemDeRAM(instalada: instalada, minima: minima)
         case let .discoInsuficiente(livre, minimo):
-            "São necessários \(Preflight.gb(minimo)) livres neste Mac, e há "
+            "São necessários \(Preflight.gb(minimo)) livres neste \(Preflight.aparelho), e há "
                 + "\(Preflight.gb(livre)) disponíveis."
         case let .pesosFaltando(pesos):
             "Faltam baixar \(pesos.count) modelo(s): "
                 + pesos.map(\.nomeArquivo).joined(separator: ", ")
         case .termicoCritico:
-            "Seu Mac está muito quente. Transcrever agora vai ficar lento e esquentar mais. "
+            "Seu \(Preflight.aparelho) está muito quente. Transcrever agora vai ficar lento e esquentar mais. "
                 + "Dá para adiar."
         }
     }
@@ -98,23 +98,30 @@ extension ResultadoPreflight {
         nuvemDisponivel: Bool = NuvemPrivada.disponibilidade == .disponivel
     ) -> String {
         if minima < Preflight.ramMinima {
-            return "O Ōmu precisa de \(Preflight.gb(minima)) de memória para transcrever e este Mac tem "
-                + "\(Preflight.gb(instalada)). A transcrição roda inteiramente no seu Mac, e o modelo não cabe."
+            return "O Ōmu precisa de \(Preflight.gb(minima)) de memória para transcrever e este \(Preflight.aparelho) tem "
+                + "\(Preflight.gb(instalada)). A transcrição roda inteiramente no seu \(Preflight.aparelho), e o modelo não cabe."
         }
         if nuvemDisponivel, instalada >= Preflight.ramMinimaNaNuvem {
-            return "O resumo neste Mac precisa de \(Preflight.gb(minima)) de memória e este Mac tem "
+            return "O resumo neste \(Preflight.aparelho) precisa de \(Preflight.gb(minima)) de memória e este \(Preflight.aparelho) tem "
                 + "\(Preflight.gb(instalada)). Escolha o resumo pela nuvem privada da Apple em "
-                + "Configurações: a transcrição continua no seu Mac e o modelo do resumo não precisa caber aqui."
+                + "Configurações: a transcrição continua no seu \(Preflight.aparelho) e o modelo do resumo não precisa caber aqui."
         }
-        return "O Ōmu precisa de \(Preflight.gb(minima)) de memória e este Mac tem "
+        return "O Ōmu precisa de \(Preflight.gb(minima)) de memória e este \(Preflight.aparelho) tem "
             + "\(Preflight.gb(instalada)). Não há modo reduzido: a transcrição e o resumo "
-            + "rodam inteiramente no seu Mac, e os modelos não cabem."
+            + "rodam inteiramente no seu \(Preflight.aparelho), e os modelos não cabem."
     }
 }
 
 /// Preflight de hardware e de pesos. Verifica o hardware primeiro para evitar baixar modelos em um Mac
 /// incompatível.
 public struct Preflight: Sendable {
+    /// Como as mensagens chamam a máquina de quem lê.
+    #if os(macOS)
+    static let aparelho = "Mac"
+    #else
+    static let aparelho = "aparelho"
+    #endif
+
     /// Mantido conservadoramente durante a avaliação do Qwen3.5: só uma
     /// medição real pode autorizar reduzir o mínimo de hardware.
     public static let ramMinima: Int64 = 18 * 1_073_741_824

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+extension Antigo {
 struct BarraNavegacaoIOSView: View {
     @Binding var abaSelecionada: AbaOmuIOS
     let gravando: Bool
@@ -190,4 +191,5 @@ struct BarraNavegacaoIOSView: View {
         .accessibilityLabel(acessibilidade)
         .accessibilityAddTraits(selecionada ? .isSelected : [])
     }
+}
 }

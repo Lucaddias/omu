@@ -1,5 +1,6 @@
 import SwiftUI
 
+extension Antigo {
 enum AbaOmuIOS: Hashable {
     case conversas
     case gravar
@@ -125,4 +126,5 @@ struct OmuIOSRootView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(texto)
     }
+}
 }
