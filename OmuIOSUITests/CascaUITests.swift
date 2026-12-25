@@ -29,13 +29,14 @@ final class CascaUITests: XCTestCase {
     /// tem tela desde o primeiro instante e um caminho de volta.
     @MainActor
     func testGravarDuranteAAberturaTemTelaMesmoSeOBancoFalhar() {
-        let app = abrir("-OmuAtrasoDaAbertura", "4", "-OmuFalhaAoAbrir")
+        // Entre abrir o app e tocar na tela, a máquina do GitHub leva uns 8 segundos.
+        let app = abrir("-OmuAtrasoDaAbertura", "20", "-OmuFalhaAoAbrir")
         let bola = app.descendants(matching: .any)["Abrindo suas conversas"].firstMatch
         XCTAssertTrue(bola.waitForExistence(timeout: 20))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let minimizar = app.buttons["Ocultar, a gravação continua"]
         XCTAssertTrue(minimizar.waitForExistence(timeout: 5))
-        sleep(4)
+        sleep(20)
         XCTAssertTrue(app.buttons["gravacao.concluir"].isHittable)
         minimizar.tap()
         let voltar = app.buttons["Voltar para a gravação"]
