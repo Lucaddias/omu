@@ -814,19 +814,31 @@ enum ErroDeEquipeCloudKit: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .contaICloudIndisponivel:
+            #if os(macOS)
             "Entre no iCloud neste Mac para usar equipes compartilhadas.".localized
+            #else
+            "Entre no iCloud nos Ajustes deste iPhone para usar equipes compartilhadas."
+            #endif
         case .equipeAindaLocal:
             "Esta equipe ainda não foi publicada no CloudKit.".localized
         case .registroDaEquipeInvalido:
             "O convite não contém uma equipe válida do Ōmu.".localized
         case .zonaCompartilhadaIndisponivel:
+            #if os(macOS)
             "Não encontrei a zona compartilhada desta equipe no iCloud. Entre novamente com o código da equipe.".localized
+            #else
+            "O iCloud não encontrou o espaço compartilhado da equipe. Confira o código com quem administra a equipe e tente de novo."
+            #endif
         case .codigoInvalido:
             "Não encontramos uma equipe com esse código.".localized
         case .codigoAmbiguo:
             "Este código aponta para mais de uma equipe. Peça a quem administra a equipe para gerar um código novo.".localized
         case .conviteConflitaComEquipeLocal:
+            #if os(macOS)
             "Este convite usa a identidade de uma equipe que já existe neste Mac em outro lugar do iCloud. Ele foi recusado.".localized
+            #else
+            "Já existe uma equipe com este convite em outro espaço do iCloud. Peça um código novo a quem administra a equipe."
+            #endif
         case .conviteIndisponivel:
             "Não foi possível preparar o convite desta equipe.".localized
         case .apenasAdministrador:

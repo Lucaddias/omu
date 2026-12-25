@@ -223,22 +223,42 @@ enum DiagnosticoDaSincronizacaoCloudKit {
         let normalizado = texto.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         if normalizado.contains("cannot create new type conversa in production schema")
             || normalizado.contains("did not find record type: conversa") {
+            #if os(macOS)
             return "A equipe foi aceita, mas o tipo de registro “Conversa” ainda não está publicado no CloudKit de produção. Peça ao proprietário da equipe para publicar o esquema no CloudKit Dashboard; suas alterações continuam neste Mac até isso acontecer.".localized
+            #else
+            return "Você entrou na equipe, mas as conversas ainda não estão disponíveis no iCloud. Peça a quem administra a equipe para verificar o compartilhamento."
+            #endif
         }
         if normalizado.contains("cannot create new type equipeexcluida in production schema")
             || normalizado.contains("did not find record type: equipeexcluida") {
+            #if os(macOS)
             return "A exclusão ainda não pode ser concluída porque o tipo público “EquipeExcluida” não está publicado no CloudKit de produção. No CloudKit Dashboard, publique esse tipo e os campos equipeID, excluidaEm e estadoDaExclusao; nenhum dado foi apagado.".localized
+            #else
+            return "O iCloud ainda não permite concluir a exclusão desta equipe. Nenhum dado foi apagado. Peça a quem administra a equipe para verificar."
+            #endif
         }
         if normalizado.contains("nomesdosparticipantes")
             && (normalizado.contains("production schema") || normalizado.contains("field")) {
+            #if os(macOS)
             return "Para salvar nomes da equipe, publique o campo “nomesDosParticipantes” (Bytes) no tipo Equipe do CloudKit Dashboard. O nome atual continua preservado neste Mac.".localized
+            #else
+            return "O iCloud ainda não permite atualizar os nomes da equipe. O nome atual continua salvo."
+            #endif
         }
         if normalizado.contains("zone does not exist") {
+            #if os(macOS)
             return "A zona compartilhada desta equipe ainda não está disponível nesta Apple Account. Peça ao proprietário para confirmar o compartilhamento e entre novamente com o código da equipe.".localized
+            #else
+            return "A equipe ainda não aparece na sua Conta Apple. Confirme o compartilhamento com quem administra a equipe e entre novamente com o código."
+            #endif
         }
         if normalizado.contains("type is not marked indexable")
             && normalizado.contains("conversa") {
+            #if os(macOS)
             return "A versão instalada ainda tenta consultar o tipo de registro “Conversa”, mas ele não está indexado no CloudKit. Atualize o Ōmu para a versão que sincroniza diretamente a zona compartilhada; suas alterações locais permanecem neste Mac.".localized
+            #else
+            return "Esta versão não conseguiu carregar as conversas da equipe. Atualize o Ōmu e tente novamente."
+            #endif
         }
         return texto
     }
