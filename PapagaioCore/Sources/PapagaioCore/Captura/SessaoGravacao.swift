@@ -24,6 +24,11 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         /// Se o usuário estava com fones de ouvido (ou Bluetooth) no momento da gravação. Usado pelo
         /// pipeline para decidir se aplica cancelamento de eco no microfone.
         public let usavaFones: Bool
+        /// Uma ligação dividiu a gravação e as partes não couberam num arquivo só (quase sempre, falta de
+        /// espaço). Tudo continua na pasta, e `ContinuacoesDoMicrofone.juntar` pode ser tentada de novo.
+        public let partesPorJuntar: Bool
+        /// Um pedaço ficou com o cabeçalho estragado e não entrou no áudio. Está guardado na mesma pasta.
+        public let faltaUmPedaco: Bool
 
         public init(
             id: UUID,
@@ -32,7 +37,9 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             capturouAudioDoSistema: Bool,
             bytesMixagem: Int,
             avisos: [String],
-            usavaFones: Bool = false
+            usavaFones: Bool = false,
+            partesPorJuntar: Bool = false,
+            faltaUmPedaco: Bool = false
         ) {
             self.id = id
             self.pastaRelativa = pastaRelativa
@@ -41,11 +48,14 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             self.bytesMixagem = bytesMixagem
             self.avisos = avisos
             self.usavaFones = usavaFones
+            self.partesPorJuntar = partesPorJuntar
+            self.faltaUmPedaco = faltaUmPedaco
         }
     }
 
     public let id: UUID
     private let armazenamento: Armazenamento
+    private let aparelho: AparelhoDeCaptura
 
     /// Nível do microfone para a waveform ao vivo. Escrito pelo medidor do `AVAudioRecorder` a ~4 Hz e lido
     /// pela UI.
@@ -63,9 +73,33 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     private var ultimoFimMedido: TimeInterval = 0
 #endif
 
-    private var recorder: AVAudioRecorder?
+    private var recorder: (any GravadorDeAudio)?
     private var timer: Timer?
     private var pasta: URL?
+
+    #if os(iOS)
+    /// O sistema calou o microfone. O que foi gravado até ali já está fechado em disco.
+    public var aoInterromper: (@MainActor @Sendable (CapturaIOS.Interrupcao) -> Void)?
+    /// O microfone voltou e a gravação continuou sem a pessoa tocar em nada.
+    public var aoRetomarSozinha: (@MainActor @Sendable () -> Void)?
+
+    /// A gravação em curso, mesmo pausada ou interrompida. Enquanto existe, o player não toca.
+    public private(set) static weak var aberta: SessaoGravacao?
+
+    /// Abaixo do primeiro valor não começa; chegando ao segundo, para enquanto ainda dá para salvar a conversa.
+    nonisolated static let espacoParaComecar: Int64 = 100_000_000
+    nonisolated static let espacoParaContinuar: Int64 = 20_000_000
+
+    private var regra = RegraDaInterrupcao()
+    private var retomada: Task<Bool, Never>?
+    private var observadores: [any NSObjectProtocol] = []
+    private var vigiaDoEspaco: Task<Void, Never>?
+    private var medicoesParadas = 0
+    private var encerrada = false
+    private var desistiu = false
+    #endif
+    /// Duração das partes já fechadas de uma gravação interrompida: o relógio continua daqui.
+    private var tempoDasPartes: TimeInterval = 0
 
     #if os(macOS)
     private var systemTap: SystemAudioTap?
@@ -95,17 +129,38 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     /// É descartada do disco em vez de virar arquivo pequeno na lista.
     public nonisolated static let duracaoMinima: TimeInterval = 1.0
 
-    public init(id: UUID = UUID(), armazenamento: Armazenamento) {
+    public convenience init(id: UUID = UUID(), armazenamento: Armazenamento) {
+        self.init(id: id, armazenamento: armazenamento, aparelho: .real)
+    }
+
+    init(id: UUID = UUID(), armazenamento: Armazenamento, aparelho: AparelhoDeCaptura) {
         self.id = id
         self.armazenamento = armazenamento
+        self.aparelho = aparelho
     }
 
     // MARK: - Ciclo de vida
 
+    #if os(iOS)
+    /// A pessoa mudou de ideia enquanto a permissão era pedida ou o microfone abria: `iniciar()` lança
+    /// `CancellationError` antes de gravar o primeiro instante.
+    public func desistir() {
+        desistiu = true
+    }
+
+    private func seguirAbrindo() throws {
+        if desistiu { throw CancellationError() }
+    }
+    #endif
+
     public func iniciar() async throws {
-        guard await AudioBiblioteca.pedirPermissaoDeMicrofone() else {
+        guard await aparelho.pedirPermissao() else {
             throw ErroCaptura.semPermissaoMicrofone
         }
+        #if os(iOS)
+        guard await temEspaco(Self.espacoParaComecar) else { throw ErroCaptura.semEspaco }
+        try seguirAbrindo()
+        #endif
 
         let pasta = try armazenamento.criarPastaDaGravacao(id: id)
         self.pasta = pasta
@@ -116,61 +171,35 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             nome: Armazenamento.Nome.microfone
         )
         #if os(iOS)
-        let sessaoDeAudio = AVAudioSession.sharedInstance()
-        var sessaoAtivada = false
-        defer {
-            if recorder == nil {
-                if sessaoAtivada {
-                    try? sessaoDeAudio.setActive(false, options: .notifyOthersOnDeactivation)
-                }
-                try? FileManager.default.removeItem(at: pasta)
-                self.pasta = nil
-            }
+        let rec: any GravadorDeAudio
+        do {
+            try await aparelho.ativarSessao()
+            try seguirAbrindo()
+            rec = try await aparelho.criarGravador(urlMicrofone)
+            try seguirAbrindo()
+        } catch {
+            await aparelho.desativarSessao()
+            try? FileManager.default.removeItem(at: pasta)
+            self.pasta = nil
+            throw error
         }
-        try sessaoDeAudio.setCategory(
-            .playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP]
-        )
-        try sessaoDeAudio.setActive(true)
-        sessaoAtivada = true
+        #else
+        let rec = try await aparelho.criarGravador(urlMicrofone)
         #endif
-        let rec = try AVAudioRecorder(url: urlMicrofone, settings: FormatoAudio.microfoneWAV)
         rec.delegate = self
-        rec.isMeteringEnabled = true
-        rec.prepareToRecord()
         guard rec.record() else {
             // Libere o gravador antes de propagar a falha para que a tentativa seguinte encontre o microfone
             // livre.
             rec.stop()
+            #if os(iOS)
+            await aparelho.desativarSessao()
+            #endif
             try? FileManager.default.removeItem(at: pasta)
             self.pasta = nil
             throw ErroCaptura.arquivoInvalido("AVAudioRecorder recusou começar a gravar")
         }
         recorder = rec
-#if DEBUG
-        ultimoFimMedido = 0
-#endif
-        if let aoTranscreverAoVivo {
-            previa = Task { [weak self, idiomaDaPrevia] in
-                do {
-                    try await TranscricaoApple.acompanhar(urlMicrofone, locale: idiomaDaPrevia) { [weak self] texto, fim in
-                        guard let self, self.previa != nil, !self.pausada else { return }
-                        aoTranscreverAoVivo(texto)
-#if DEBUG
-                        // Atraso estimado até a publicação na UI. Jamais registra o conteúdo.
-                        if let fim, fim > self.ultimoFimMedido,
-                           let agora = self.recorder?.currentTime, agora >= fim {
-                            self.ultimoFimMedido = fim
-                            let atrasoMS = Int(((agora - fim) * 1_000).rounded())
-                            Self.metricas.info("atraso_ms=\(atrasoMS, privacy: .public)")
-                        }
-#endif
-                    }
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    self?.avisos.append("Prévia do microfone indisponível. " + error.localizedDescription)
-                }
-            }
-        }
+        iniciarPrevia(urlMicrofone)
         estavamFonesNoInicio = Self.detectarFonesDeOuvido()
 
         // 2. Áudio do sistema — desejável, não obrigatório. Sem crash, com aviso.
@@ -178,6 +207,45 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         iniciarSistemaSePossivel()
         #endif
 
+        ligarMedicao()
+        tempoDecorrido = 0
+        #if os(iOS)
+        observarSistema()
+        vigiarEspaco()
+        Self.aberta = self
+        #endif
+    }
+
+    private func iniciarPrevia(_ url: URL) {
+        guard let aoTranscreverAoVivo else { return }
+#if DEBUG
+        ultimoFimMedido = 0
+#endif
+        previa?.cancel()
+        previa = Task { [weak self, idiomaDaPrevia] in
+            do {
+                try await TranscricaoApple.acompanhar(url, locale: idiomaDaPrevia) { [weak self] texto, fim in
+                    guard let self, !Task.isCancelled, self.previa != nil, !self.pausada else { return }
+                    aoTranscreverAoVivo(texto)
+#if DEBUG
+                    // Atraso estimado até a publicação na UI. Jamais registra o conteúdo.
+                    if let fim, fim > self.ultimoFimMedido,
+                       let agora = self.recorder?.currentTime, agora >= fim {
+                        self.ultimoFimMedido = fim
+                        let atrasoMS = Int(((agora - fim) * 1_000).rounded())
+                        Self.metricas.info("atraso_ms=\(atrasoMS, privacy: .public)")
+                    }
+#endif
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.avisos.append("Prévia do microfone indisponível. " + error.localizedDescription)
+            }
+        }
+    }
+
+    private func ligarMedicao() {
+        timer?.invalidate()
         // Anexe o Timer em .common ao RunLoop principal porque scheduledTimer é indisponível em contexto
         // async. Capture a sessão fracamente para não reter o gravador e o tap em caso de falha.
         #if os(iOS)
@@ -192,7 +260,12 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         }
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
-        tempoDecorrido = 0
+    }
+
+    private func desligarMedicao() {
+        timer?.invalidate()
+        timer = nil
+        nivelMicrofone.definirNormalizado(0)
     }
 
     #if os(macOS)
@@ -239,6 +312,11 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         #endif
         pausada = true
         nivelMicrofone.definirNormalizado(0)
+        #if os(iOS)
+        regra.pausou()
+        interrompida = false
+        desligarMedicao()
+        #endif
     }
 
     public func continuar() async {
@@ -247,16 +325,26 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         // Retoma a escrita antes do recorder para não perder o primeiro buffer que o microfone ainda não
         // pediu.
         systemTap?.continuar()
-        #endif
-        recorder?.record()
+        _ = recorder?.record()
         pausada = false
+        #else
+        guard await !retomarCaptura(), !encerrada, pausada else { return }
+        // Outro app está com o microfone. O aviso vai no turno seguinte porque quem chamou ainda vai marcar
+        // "gravando" ao voltar daqui.
+        let motivo: CapturaIOS.Interrupcao = await temEspaco(Self.espacoParaContinuar)
+            ? .ligacaoOuOutroApp : .semEspaco
+        pausada = false
+        let passos = regra.interromper(motivo)
+        Task { self.executar(passos) }
+        #endif
     }
 
     public func descartar() async {
         #if os(macOS)
         _ = encerrarCaptura()
         #else
-        encerrarCaptura()
+        await encerrarCaptura()
+        await aparelho.desativarSessao()
         #endif
         if let pasta {
             try? FileManager.default.removeItem(at: pasta)
@@ -274,8 +362,19 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         #if os(macOS)
         let urlDoSistema = sistemaURL
         let estatisticasDoSistema = encerrarCaptura()
+        let (partesPorJuntar, faltaUmPedaco) = (false, false)
         #else
-        encerrarCaptura()
+        await encerrarCaptura()
+        if let pasta {
+            do {
+                try await Self.juntarPartes(em: pasta)
+            } catch {
+                avisos.append("Uma parte do áudio não pôde ser juntada ao resto: \(error.localizedDescription)")
+            }
+        }
+        let partesPorJuntar = pasta.map(ContinuacoesDoMicrofone.pendentes) ?? false
+        let faltaUmPedaco = pasta.map(ContinuacoesDoMicrofone.temIlegivel) ?? false
+        await aparelho.desativarSessao()
         #endif
         pausada = false
         // Com o gravador fechado, o cabeçalho do WAV está completo: o arquivo é a medida real do que foi
@@ -317,8 +416,9 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             .flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int) ?? nil }
             ?? 0
 
-        // Clique acidental: apaga em vez de deixar lixo na biblioteca.
-        if duracao < Self.duracaoMinima, let pasta {
+        // Clique acidental: apaga em vez de deixar lixo na biblioteca. Com partes soltas, a duração é só a da
+        // primeira.
+        if duracao < Self.duracaoMinima, !partesPorJuntar, !faltaUmPedaco, let pasta {
             try? FileManager.default.removeItem(at: pasta)
             self.pasta = nil
             return Resultado(
@@ -338,7 +438,9 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
             capturouAudioDoSistema: sistemaOk,
             bytesMixagem: bytes,
             avisos: avisos,
-            usavaFones: estavamFonesNoInicio
+            usavaFones: estavamFonesNoInicio,
+            partesPorJuntar: partesPorJuntar,
+            faltaUmPedaco: faltaUmPedaco
         )
     }
 
@@ -438,7 +540,7 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
 
     private func registrarTempoDoGravador() {
         guard let recorder else { return }
-        tempoDecorrido = max(tempoDecorrido, recorder.currentTime)
+        tempoDecorrido = max(tempoDecorrido, tempoDasPartes + recorder.currentTime)
     }
 
     private func encerrarGravador() {
@@ -460,12 +562,20 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         return estatisticas
     }
     #else
-    private func encerrarCaptura() {
-        let tinhaGravador = recorder != nil
+    private func encerrarCaptura() async {
+        encerrada = true
+        observadores.forEach(NotificationCenter.default.removeObserver)
+        observadores = []
+        vigiaDoEspaco?.cancel()
+        vigiaDoEspaco = nil
         encerrarGravador()
-        if tinhaGravador {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        // Uma retomada a caminho desiste ao ver `encerrada`, mas pode ainda estar criando o arquivo dela.
+        _ = await retomada?.value
+        if Self.aberta === self { Self.aberta = nil }
+    }
+
+    private nonisolated static func juntarPartes(em pasta: URL) async throws {
+        try ContinuacoesDoMicrofone.juntar(em: pasta)
     }
     #endif
 
@@ -473,9 +583,10 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
 
     private func atualizarMedicao() {
         guard let recorder, !pausada, !interrompida else { return }
-        tempoDecorrido = max(tempoDecorrido, recorder.currentTime)
+        registrarTempoDoGravador()
         recorder.updateMeters()
         #if os(iOS)
+        conferirGravador(recorder)
         let mediaDecibeis = recorder.averagePower(forChannel: 0)
         let picoDecibeis = recorder.peakPower(forChannel: 0)
         let media = max(0, min(1, (mediaDecibeis + 50) / 50))
@@ -495,27 +606,38 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
     public nonisolated func audioRecorderDidFinishRecording(
         _ recorder: AVAudioRecorder, successfully flag: Bool
     ) {
+        let gravador = ObjectIdentifier(recorder)
         Task { @MainActor [weak self] in
             // O mesmo delegate dispara quando o próprio app chama `stop()`.
             guard let self, !self.encerrandoPorPedido else { return }
+            #if os(iOS)
+            self.gravadorParou(gravador)
+            #else
             self.marcarInterrupcao(
                 "A gravação foi interrompida pelo sistema antes do esperado. O áudio gravado até ali foi preservado."
             )
+            #endif
         }
     }
 
     public nonisolated func audioRecorderEncodeErrorDidOccur(
         _ recorder: AVAudioRecorder, error: Error?
     ) {
+        let gravador = ObjectIdentifier(recorder)
         let motivo = error?.localizedDescription ?? "erro desconhecido"
         Task { @MainActor [weak self] in
             guard let self, !self.encerrandoPorPedido else { return }
+            #if os(iOS)
+            self.gravadorParou(gravador)
+            #else
             self.marcarInterrupcao(
                 "A gravação parou por um erro ao escrever o áudio (\(motivo)). O áudio gravado até ali foi preservado."
             )
+            #endif
         }
     }
 
+    #if os(macOS)
     private func marcarInterrupcao(_ aviso: String) {
         guard !interrompida else { return }
         interrompida = true
@@ -524,4 +646,192 @@ public final class SessaoGravacao: NSObject, AVAudioRecorderDelegate {
         nivelMicrofone.definirNormalizado(0)
         avisos.append(aviso)
     }
+    #endif
 }
+
+#if os(iOS)
+// MARK: - Interrupções no iPhone e no iPad
+
+extension SessaoGravacao {
+    /// O microfone está mesmo gravando neste instante.
+    public var gravandoAgora: Bool {
+        recorder?.isRecording == true && !pausada && !interrompida && !encerrada
+    }
+
+    /// Reativa o áudio e continua a mesma gravação. `false` quando o microfone ainda está com outro app ou
+    /// falta espaço: nada muda, e dá para tentar de novo.
+    @discardableResult
+    public func retomarDepoisDaInterrupcao() async -> Bool {
+        if case .interrompida = regra.situacao { _ = await retomarCaptura() }
+        // Outra ligação pode ter chegado entre o microfone abrir e esta resposta.
+        return gravandoAgora
+    }
+
+    private func observarSistema() {
+        func observar(_ nome: Notification.Name, _ fato: @escaping @Sendable (Notification) -> RegraDaInterrupcao.Fato?) {
+            // Na fila principal e na hora: a ordem entre "tomado" e "devolvido" importa.
+            observadores.append(NotificationCenter.default.addObserver(
+                forName: nome, object: nil, queue: .main
+            ) { [weak self] aviso in
+                guard let fato = fato(aviso) else { return }
+                MainActor.assumeIsolated { self?.receber(fato) }
+            })
+        }
+        observar(AVAudioSession.interruptionNotification) { .init(interrupcao: $0) }
+        observar(AVAudioSession.routeChangeNotification) { _ in
+            .rotaMudou(temEntrada: AVAudioSession.sharedInstance().isInputAvailable)
+        }
+        observar(AVAudioSession.mediaServicesWereResetNotification) { _ in .servicoReiniciado }
+        // Os nomes do UIKit por extenso: o núcleo não depende dele.
+        observar(Notification.Name("UIApplicationDidEnterBackgroundNotification")) { _ in .appSaiuDeCena }
+        observar(Notification.Name("UIApplicationDidBecomeActiveNotification")) { _ in .appVoltou }
+    }
+
+    private func receber(_ fato: RegraDaInterrupcao.Fato) {
+        guard !encerrada else { return }
+        executar(regra.receber(fato))
+    }
+
+    private func executar(_ passos: [RegraDaInterrupcao.Passo]) {
+        guard !encerrada else { return }
+        for passo in passos {
+            switch passo {
+            case .fecharParte:
+                fecharParte()
+            case .avisar(let motivo):
+                interrompida = true
+                if !avisos.contains(motivo.avisoNoFim) { avisos.append(motivo.avisoNoFim) }
+                aoInterromper?(motivo)
+            case .tentarRetomar:
+                Task { if await retomarCaptura(), gravandoAgora { aoRetomarSozinha?() } }
+            }
+        }
+    }
+
+    /// Fecha o arquivo em curso. O que foi gravado fica inteiro em disco, com o cabeçalho certo, mesmo que o app
+    /// seja encerrado enquanto o microfone está com outro.
+    private func fecharParte() {
+        guard let recorder, let pasta else { return }
+        registrarTempoDoGravador()
+        // Antes do `stop()`: o aviso que ele provoca é de um gravador que já não conta.
+        self.recorder = nil
+        recorder.delegate = nil
+        recorder.stop()
+        previa?.cancel()
+        previa = nil
+        desligarMedicao()
+
+        // Vale o que está em disco, que é onde a próxima parte vai emendar.
+        let partes = [pasta.appendingPathComponent(Armazenamento.Nome.microfone)]
+            + ContinuacoesDoMicrofone.listar(em: pasta)
+        tempoDasPartes = partes.reduce(0) { total, parte in
+            _ = try? ReparoDeWAV.acertarCabecalho(parte)
+            return total + (Self.duracaoDoMicrofone(em: parte) ?? 0)
+        }
+        tempoDecorrido = max(tempoDecorrido, tempoDasPartes)
+    }
+
+    /// Uma tentativa por vez: a do sistema e a da pessoa podem chegar juntas, e as duas esperam a mesma.
+    private func retomarCaptura() async -> Bool {
+        if let retomada { return await retomada.value }
+        let tentativa = Task { await reabrirMicrofone() }
+        retomada = tentativa
+        let deuCerto = await tentativa.value
+        retomada = nil
+        return deuCerto
+    }
+
+    private func reabrirMicrofone() async -> Bool {
+        guard let pasta, !encerrada, regra.situacao != .gravando else { return false }
+        let (situacao, tomadas) = (regra.situacao, regra.tomadas)
+        // Depois de cada espera o mundo pode ter mudado: gravação concluída, nova pausa, outra ligação.
+        func aindaVale() -> Bool { !encerrada && regra.situacao == situacao && regra.tomadas == tomadas }
+
+        guard await temEspaco(Self.espacoParaContinuar) else {
+            if aindaVale(), case .interrompida(let motivo) = situacao, motivo != .semEspaco {
+                let passos = regra.interromper(.semEspaco)
+                Task { self.executar(passos) }
+            }
+            return false
+        }
+        do { try await aparelho.ativarSessao() } catch {
+            regra.naoRetomou()
+            return false
+        }
+        guard aindaVale() else { return false }
+
+        // Pausa simples: o gravador ainda é o mesmo e o arquivo também.
+        if let recorder, recorder.record(), recorder.isRecording {
+            voltouAGravar()
+            return true
+        }
+        fecharParte()
+        let url = ContinuacoesDoMicrofone.proxima(em: pasta)
+        guard let gravador = try? await aparelho.criarGravador(url) else {
+            try? FileManager.default.removeItem(at: url)
+            regra.naoRetomou()
+            return false
+        }
+        gravador.delegate = self
+        guard aindaVale(), gravador.record() else {
+            gravador.delegate = nil
+            gravador.stop()
+            try? FileManager.default.removeItem(at: url)
+            if !encerrada { regra.naoRetomou() }
+            return false
+        }
+        recorder = gravador
+        iniciarPrevia(url)
+        voltouAGravar()
+        return true
+    }
+
+    private func voltouAGravar() {
+        regra.retomou()
+        pausada = false
+        interrompida = false
+        medicoesParadas = 0
+        ligarMedicao()
+    }
+
+    // MARK: Vigias
+
+    /// O gravador pode morrer sem avisar ninguém. Um segundo de folga: numa ligação ele para um instante antes
+    /// de o sistema contar o motivo, e disputar o microfone nessa hora seria pior.
+    private func conferirGravador(_ gravador: any GravadorDeAudio) {
+        medicoesParadas = gravador.isRecording ? 0 : medicoesParadas + 1
+        if medicoesParadas >= 20 {
+            medicoesParadas = 0
+            receber(.gravadorParou)
+        }
+    }
+
+    func gravadorParou(_ gravador: ObjectIdentifier) {
+        guard let recorder, ObjectIdentifier(recorder) == gravador else { return }
+        Task {
+            // Disco cheio também para o gravador, e aí tentar de novo não adianta.
+            let cabe = await temEspaco(Self.espacoParaContinuar)
+            guard let atual = self.recorder, ObjectIdentifier(atual) == gravador else { return }
+            receber(cabe ? .gravadorParou : .espacoAcabou)
+        }
+    }
+
+    private func vigiarEspaco() {
+        vigiaDoEspaco = Task { [weak self, intervalo = aparelho.intervaloDaVigia] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: intervalo)
+                guard !Task.isCancelled, let self else { return }
+                guard self.recorder != nil, !self.pausada else { continue }
+                if await !self.temEspaco(Self.espacoParaContinuar) { self.receber(.espacoAcabou) }
+            }
+        }
+    }
+
+    /// Conta também o que a junção das partes vai precisar. Sem resposta do sistema, não impede ninguém.
+    private func temEspaco(_ minimo: Int64) async -> Bool {
+        let pasta = armazenamento.pastaDaGravacao(id: id)
+        guard let livre = await aparelho.espacoLivre(pasta) else { return true }
+        return livre >= minimo + ContinuacoesDoMicrofone.bytes(em: pasta)
+    }
+}
+#endif
