@@ -22,7 +22,9 @@ struct ConversaParaCompartilhar: Sendable {
         if let resumo = conversa.resumo {
             partes.append("RESUMO\n\(resumo.visaoGeral)")
             if !resumo.proximosPassos.isEmpty {
-                partes.append("PRÓXIMOS PASSOS\n" + resumo.proximosPassos.map(Self.passo).joined(separator: "\n"))
+                partes.append("PRÓXIMOS PASSOS\n" + resumo.proximosPassos
+                    .map { linha(de: $0, vozes: transcricao.vozes) }
+                    .joined(separator: "\n"))
             }
         }
         if !conversa.notas.isEmpty {
@@ -39,8 +41,10 @@ struct ConversaParaCompartilhar: Sendable {
         return partes.joined(separator: "\n\n")
     }
 
-    private static func passo(_ passo: ProximoPasso) -> String {
-        guard let responsavel = passo.responsavel, !responsavel.isEmpty else { return "- \(passo.descricao)" }
+    private func linha(de passo: ProximoPasso, vozes: [VozDaConversa]) -> String {
+        guard let responsavel = ResponsavelIOS.nome(passo, vozes: vozes, nomes: nomes) else {
+            return "- \(passo.descricao)"
+        }
         return "- \(passo.descricao) (\(responsavel))"
     }
 
@@ -78,7 +82,8 @@ struct ConversaParaCompartilhar: Sendable {
             arquivo: limpa, opcoes: OpcoesDeExportacao(nomeDeVoz: { porRotulo[$0] ?? $0 })
         )
         guard let passos = conversa.resumo?.proximosPassos, !passos.isEmpty else { return documento }
-        let secao = "\n## Próximos passos\n\n" + passos.map(Self.passo).joined(separator: "\n") + "\n"
+        let secao = "\n## Próximos passos\n\n"
+            + passos.map { linha(de: $0, vozes: transcricao.vozes) }.joined(separator: "\n") + "\n"
         let corte = ["\n## Notas\n", "\n## Transcrição\n"].lazy.compactMap { documento.range(of: $0)?.lowerBound }.first
         guard let corte else { return documento + secao }
         return documento[..<corte] + secao + documento[corte...]

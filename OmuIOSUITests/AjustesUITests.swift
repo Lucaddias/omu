@@ -60,7 +60,11 @@ final class AjustesUITests: XCTestCase {
         restaurar.tap()
         XCTAssertTrue(app.staticTexts["Nenhuma conversa apagada"].waitForExistence(timeout: 5))
         app.navigationBars["Apagadas recentemente"].buttons.firstMatch.tap()
-        app.buttons["Concluir"].tap()
+        // O botão só existe depois que a volta para Ajustes termina; tocar antes falhava às vezes.
+        XCTAssertTrue(app.navigationBars["Ajustes"].waitForExistence(timeout: 5))
+        let concluir = app.buttons["Concluir"]
+        XCTAssertTrue(concluir.waitForExistence(timeout: 5))
+        concluir.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: titulo).firstMatch.waitForExistence(timeout: 5))
     }
 

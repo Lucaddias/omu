@@ -63,18 +63,12 @@ struct TarefaDaConversa: Identifiable, Codable, Equatable {
     var responsavelValido: String? { Self.responsavelSaneado(responsavel) }
 
     static func responsavelSaneado(_ texto: String?) -> String? {
-        guard let texto else { return nil }
-        let limpo = texto.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Além dos "nulos" escritos por extenso, o modelo devolve os rótulos de canal que recebeu na
-        // transcrição — "(interlocutor)", "desconhecido" — como se fossem o nome de alguém.
-        let chave = limpo.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "()[] "))
-        let naoSaoPessoas: Set<String> = [
-            "null", "nil", "n/a", "none", "",
-            Speaker.interlocutor, "desconhecido", "unknown", "other", "them",
-        ]
-        guard !naoSaoPessoas.contains(chave) else { return nil }
+        // A regra do que é gente mora no PapagaioCore, para o iPhone seguir a mesma.
+        switch ResponsavelDoPasso.interpretar(texto) {
+        case nil: return nil
         // O canal do microfone é a própria pessoa.
-        if chave == Speaker.eu || chave == "me" { return "Eu".localized }
-        return limpo
+        case .eu: return "Eu".localized
+        case .pessoa(let nome): return nome
+        }
     }
 }
