@@ -10,6 +10,7 @@ jobs:
   test-scripts:
     name: Testes dos scripts
     runs-on: macos-26
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -23,6 +24,7 @@ jobs:
   test-papagaio-core:
     name: Testes do PapagaioCore (SPM)
     runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -38,6 +40,7 @@ jobs:
   build-app:
     name: Build do app (Loro.xcodeproj)
     runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -69,3 +72,74 @@ jobs:
             -destination 'generic/platform=macOS' \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
+
+  # No iOS 26 de propósito: é a versão mínima do app, e há consulta do SwiftData que só falha nela.
+  test-iphone:
+    name: Testes do app do iPhone (iOS 26)
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DADOS: /private/tmp/omu-ci-iphone
+      # O prefixo leva a variável até os testes.
+      TEST_RUNNER_CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bootstrap runtimes (Silero VAD)
+        run: ./Scripts/bootstrap-runtimes.sh
+
+      # Ligar leva minutos: vai adiantando enquanto o app compila.
+      - name: Liga o simulador
+        run: |
+          # O último da lista é o do iOS mais novo que a imagem tem.
+          id=$(xcrun simctl list devices available | sed -nE 's/^ +iPhone 17 \(([0-9A-F-]+)\).*/\1/p' | tail -1)
+          echo "SIMULADOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+
+      - name: Compila o app e os testes
+        run: |
+          log="$RUNNER_TEMP/iphone-compila.log"
+          trap 'grep -E "error:|LLVM ERROR|While " "$log" | sort -u | head -40 || true' ERR
+          xcodebuild build-for-testing \
+            -project Loro.xcodeproj \
+            -scheme OmuIOS \
+            -destination "platform=iOS Simulator,id=$SIMULADOR" \
+            -skipPackagePluginValidation \
+            -derivedDataPath "$DADOS" > "$log" 2>&1
+
+      - name: Testes de unidade
+        run: |
+          set -o pipefail
+          xcrun simctl bootstatus "$SIMULADOR" -b > /dev/null
+          xcodebuild test-without-building \
+            -project Loro.xcodeproj \
+            -scheme OmuIOS \
+            -destination "platform=iOS Simulator,id=$SIMULADOR" \
+            -derivedDataPath "$DADOS" \
+            -only-testing:OmuIOSTests \
+            -resultBundlePath "$RUNNER_TEMP/unidade.xcresult" 2>&1 \
+            | grep -E "✘|error:|Test run with|TEST EXECUTE"
+
+      - name: Testes de interface
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Loro.xcodeproj \
+            -scheme OmuIOS \
+            -destination "platform=iOS Simulator,id=$SIMULADOR" \
+            -derivedDataPath "$DADOS" \
+            -only-testing:OmuIOSUITests \
+            -resultBundlePath "$RUNNER_TEMP/interface.xcresult" 2>&1 \
+            | grep -E "Test Case .*(passed|failed)|error:|Executed|TEST EXECUTE"
+
+      # Com as telas do momento da falha.
+      - name: Guarda o resultado
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testes-do-iphone
+          path: |
+            ${{ runner.temp }}/iphone-compila.log
+            ${{ runner.temp }}/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

@@ -9,7 +9,9 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct DesempenhoTests {
-    @Test func bibliotecaGrandeAbreEBuscaRapido() async throws {
+    /// Numa máquina dividida, como a do CI, o relógio mede os vizinhos.
+    @Test(.disabled(if: ProcessInfo.processInfo.environment["CI"] != nil))
+    func bibliotecaGrandeAbreEBuscaRapido() async throws {
         let ambiente = AmbienteOmuIOS.deTeste(semente: .grande)
         await OmuIOSStore(ambiente: ambiente).abrir()
 
