@@ -706,19 +706,16 @@ func falhaDaNuvemCaiNoModeloLocal() async throws {
 
 private actor BloqueioDeCancelamentoDaNuvem {
     private var entrou = false
-    private var esperaEntrada: CheckedContinuation<Void, Never>?
     private var liberado = false
     private var esperaLiberacao: CheckedContinuation<Void, Never>?
 
-    func registrarEntrada() {
-        entrou = true
-        esperaEntrada?.resume()
-        esperaEntrada = nil
-    }
+    func registrarEntrada() { entrou = true }
 
-    func aguardarEntrada() async {
-        guard !entrou else { return }
-        await withCheckedContinuation { esperaEntrada = $0 }
+    /// Com prazo: o pedido que nem chega à nuvem vira falha, em vez de prender a suíte.
+    func aguardarEntrada(ate limite: Duration = .seconds(10)) async -> Bool {
+        let fim = ContinuousClock.now + limite
+        while !entrou, ContinuousClock.now < fim { try? await Task.sleep(for: .milliseconds(10)) }
+        return entrou
     }
 
     func aguardarLiberacao() async {
@@ -755,7 +752,7 @@ func cancelarDuranteFalhaAdiavelNaoRegravaNaFila() async throws {
     }
 
     biblioteca.enfileirarNovoResumo(cenario.arquivo)
-    await bloqueio.aguardarEntrada()
+    try #require(await bloqueio.aguardarEntrada(), "o pedido não chegou à nuvem: \(biblioteca.erros)")
 
     // Mover para a lixeira cancela a execução em curso e remove o pedido da fila.
     let movido = await biblioteca.moverParaLixeira(cenario.arquivo)

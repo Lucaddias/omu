@@ -235,19 +235,7 @@ public struct Preflight: Sendable {
     }
 
     public var discoLivre: Int64 {
-        if let discoLivreInjetado { return discoLivreInjetado }
-        let valores = try? pastaDeModelos.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
-        )
-        if let importante = valores?.volumeAvailableCapacityForImportantUsage {
-            return Int64(importante)
-        }
-        // Fallback: a pasta pode ainda não existir.
-        let raiz = URL(fileURLWithPath: NSHomeDirectory())
-        let deRaiz = try? raiz.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
-        )
-        return Int64(deRaiz?.volumeAvailableCapacityForImportantUsage ?? 0)
+        discoLivreInjetado ?? Armazenamento.espacoLivre(em: pastaDeModelos) ?? 0
     }
 
     /// SHA-256 em streaming: um `Data(contentsOf:)` de vários GB estoura a memória justamente na máquina

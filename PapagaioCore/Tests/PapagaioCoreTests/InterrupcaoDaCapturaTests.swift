@@ -315,9 +315,9 @@ func juntaPartesSemPrimeira(primeiro: Data?) throws {
 // MARK: - Disco
 
 @Test("O espaço livre é lido mesmo antes de a pasta existir, e a falta dele tem mensagem clara")
-func espacoLivreNoDisco() async throws {
+func espacoLivreNoDisco() throws {
     let ausente = URL.temporaryDirectory.appendingPathComponent("nao/existe/\(UUID().uuidString)")
-    #expect(try #require(await Armazenamento.espacoLivre(em: ausente)) > 0)
+    #expect(try #require(Armazenamento.espacoLivre(em: ausente)) > 0)
     #expect(ErroCaptura.semEspaco.localizedDescription
         == "Falta espaço no aparelho para gravar. Libere pelo menos 100 MB e tente de novo.")
 }

@@ -270,6 +270,23 @@ func preflightDiscoSoPeloQueFaltaBaixar() throws {
     #expect(cheio.avaliar(pesos: [instalado]).bloqueia)
 }
 
+@Test("Disco externo, em que o sistema responde zero, não passa por disco cheio")
+func espacoLivreComPrimeiraLeituraZerada() {
+    #expect(Armazenamento.espacoLivre(podendoApagar: 0, semApagar: 5_000) == 5_000)
+    #expect(Armazenamento.espacoLivre(podendoApagar: nil, semApagar: 5_000) == 5_000)
+    // No disco interno a primeira é maior, porque conta o que o sistema apaga sozinho.
+    #expect(Armazenamento.espacoLivre(podendoApagar: 9_000, semApagar: 5_000) == 9_000)
+    // Cheio de verdade continua cheio, e "não sei" continua sem resposta.
+    #expect(Armazenamento.espacoLivre(podendoApagar: 0, semApagar: 0) == 0)
+    #expect(Armazenamento.espacoLivre(podendoApagar: nil, semApagar: nil) == nil)
+}
+
+@Test("O preflight mede o disco mesmo antes de a pasta de modelos existir")
+func preflightMedeODiscoSemAPasta() {
+    let ausente = URL.temporaryDirectory.appendingPathComponent("nao/existe/\(UUID().uuidString)")
+    #expect(Preflight(pastaDeModelos: ausente).discoLivre > 0)
+}
+
 @Test("Os pesos são baixados de um commit fixo, não do ramo (M-02)")
 func pesosApontamParaUmCommit() {
     for peso in Pesos.todos {

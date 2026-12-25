@@ -52,7 +52,7 @@ struct AparelhoDeCaptura {
             criarGravador: { try await prepararGravador($0) },
             ativarSessao: { try await ativarSessaoDeAudio() },
             desativarSessao: { await desativarSessaoDeAudio() },
-            espacoLivre: { await Armazenamento.espacoLivre(em: $0) },
+            espacoLivre: { await lerEspacoLivre(em: $0) },
             intervaloDaVigia: .seconds(10)
         )
     }
@@ -82,22 +82,9 @@ struct AparelhoDeCaptura {
         try? sessao.setPrefersNoInterruptionsFromSystemAlerts(false)
         try? sessao.setActive(false, options: .notifyOthersOnDeactivation)
     }
-    #endif
-}
 
-extension Armazenamento {
-    /// Quanto o sistema consegue liberar para algo que a pessoa pediu, contando o que ele pode apagar sozinho.
-    static func espacoLivre(em url: URL) async -> Int64? {
-        // A pasta pode ainda não existir: vale o volume de quem já existe acima dela.
-        var existente = url
-        while !FileManager.default.fileExists(atPath: existente.path), existente.pathComponents.count > 1 {
-            existente.deleteLastPathComponent()
-        }
-        let valores = try? existente.resourceValues(forKeys: [
-            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
-        ])
-        // Alguns volumes respondem zero ao primeiro mesmo com espaço de sobra.
-        return [valores?.volumeAvailableCapacityForImportantUsage, valores?.volumeAvailableCapacity.map(Int64.init)]
-            .compactMap(\.self).max()
+    private nonisolated static func lerEspacoLivre(em pasta: URL) async -> Int64? {
+        Armazenamento.espacoLivre(em: pasta)
     }
+    #endif
 }

@@ -48,6 +48,29 @@ public struct Armazenamento: Sendable {
         raiz.appendingPathComponent(Self.pastaModelos, isDirectory: true)
     }
 
+    /// Quanto cabe no disco para algo que a pessoa pediu, contando o que o sistema pode apagar sozinho; `nil`
+    /// quando ele não diz.
+    static func espacoLivre(em url: URL) -> Int64? {
+        // A pasta pode ainda não existir: vale o volume de quem já existe acima dela.
+        var existente = url
+        while !FileManager.default.fileExists(atPath: existente.path), existente.pathComponents.count > 1 {
+            existente.deleteLastPathComponent()
+        }
+        let valores = try? existente.resourceValues(forKeys: [
+            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
+        ])
+        return espacoLivre(
+            podendoApagar: valores?.volumeAvailableCapacityForImportantUsage,
+            semApagar: valores?.volumeAvailableCapacity
+        )
+    }
+
+    /// A primeira leitura vem zerada em disco externo, e no interno quando o serviço que a calcula falha, mesmo
+    /// com espaço de sobra. Por isso vale a maior.
+    static func espacoLivre(podendoApagar: Int64?, semApagar: Int?) -> Int64? {
+        [podendoApagar, semApagar.map(Int64.init)].compactMap(\.self).max()
+    }
+
     /// Resolve um caminho relativo guardado no modelo para a URL absoluta de agora.
     public func resolver(relativo: String) -> URL {
         raiz.appendingPathComponent(relativo, isDirectory: true)
