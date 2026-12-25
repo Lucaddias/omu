@@ -144,7 +144,3 @@ struct AudioParaCompartilhar: Transferable {
         return url
     }
 }
-
-extension NotaDaConversa {
-    var textoVisivel: String { texto.isEmpty ? "Momento marcado" : texto }
-}
