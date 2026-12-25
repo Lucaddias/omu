@@ -101,6 +101,43 @@ private func gerarM4A(segundos: Double, em pasta: URL) throws -> URL {
     return destino
 }
 
+/// Um tom no formato em que o app grava: WAV de 16 bits, 16 kHz, mono.
+private func gerarWAV(segundos: Double, em pasta: URL) throws -> URL {
+    let destino = pasta.appendingPathComponent("microfone.wav")
+    let taxa = FormatoAudio.taxaCanonica
+    let quadros = AVAudioFrameCount(segundos * taxa)
+    let arquivo = try AVAudioFile(forWriting: destino, settings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: taxa, AVNumberOfChannelsKey: 1,
+        AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+    ])
+    let buffer = AVAudioPCMBuffer(pcmFormat: arquivo.processingFormat, frameCapacity: quadros)!
+    buffer.frameLength = quadros
+    for quadro in 0..<Int(quadros) {
+        buffer.floatChannelData![0][quadro] = Float(0.2 * sin(2 * Double.pi * 220 * Double(quadro) / taxa))
+    }
+    try arquivo.write(from: buffer)
+    return destino
+}
+
+/// Quantas vezes o SwiftUI redesenharia quem lê um valor.
+@MainActor
+private final class ContadorDeAvisos {
+    private(set) var avisos = 0
+    private let ler: @MainActor () -> Void
+
+    init(_ ler: @escaping @MainActor () -> Void) {
+        self.ler = ler
+        observar()
+    }
+
+    private func observar() {
+        withObservationTracking(ler) { [weak self] in
+            MainActor.assumeIsolated { self?.avisos += 1 }
+            Task { @MainActor in self?.observar() }
+        }
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct TestesDoPlayer {
@@ -175,9 +212,9 @@ struct TestesDoPlayer {
         let audio = try gerarM4A(segundos: 5, em: pasta)
         let player = ReprodutorDeArquivo(audio: audio, trechos: trechosDeExemplo)
         await player.preparar()
-        #expect(player.observando)
 
         player.tocar()
+        #expect(player.observando)
         try await Task.sleep(for: .milliseconds(300))
         player.encerrar()
 
@@ -190,6 +227,141 @@ struct TestesDoPlayer {
         #expect(player.tempo == ultimo, "o observador continuou publicando depois do encerrar()")
 
         // Encerrar duas vezes não pode explodir — `onDisappear` pode repetir.
+        player.encerrar()
+    }
+
+    @Test("O observador só vive enquanto toca, e o fim do áudio volta ao começo", .timeLimit(.minutes(1)))
+    func observadorSoTocando() async throws {
+        let pasta = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+
+        // Um tique bem mais curto que a folga com que o áudio é agendado: o player não pode se dar por parado
+        // antes de o som começar.
+        let player = ReprodutorDeArquivo(audio: try gerarM4A(segundos: 3, em: pasta), trechos: [], intervalo: 0.005)
+        var transportes = 0
+        player.aoMudarTransporte = { transportes += 1 }
+        player.volume = 0
+        await player.preparar()
+        #expect(!player.observando, "parado não acorda a main")
+
+        player.tocar()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(player.observando && player.tocando && player.tempo > 0)
+        player.pausar()
+        #expect(!player.observando && !player.tocando)
+        #expect(transportes == 2)
+        player.pausar()
+        #expect(transportes == 2, "pausar o que já está parado não é mudança")
+
+        await player.saltar(paraSegundo: player.duracao - 0.3)
+        player.tocar()
+        for _ in 0..<40 where player.tocando { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(!player.tocando && !player.observando)
+        #expect(player.tempo == 0)
+        #expect(transportes == 5)
+
+        // E toca de novo do começo.
+        player.tocar()
+        #expect(player.tocando)
+        player.encerrar()
+    }
+
+    @Test("Quem observa o player só é avisado do que mudou", .timeLimit(.minutes(1)))
+    func semAvisoRepetido() async throws {
+        let pasta = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        // Fala longa e sem palavras: o destaque é o mesmo do começo ao fim.
+        let player = ReprodutorDeArquivo(
+            audio: try gerarM4A(segundos: 5, em: pasta), trechos: [Trecho(start: 0, end: 5, texto: "a")], intervalo: 0.02
+        )
+        player.volume = 0
+        await player.preparar()
+
+        let tempo = ContadorDeAvisos { _ = player.tempo }
+        let palavra = ContadorDeAvisos { _ = player.indiceDePalavraAtiva }
+        let tocando = ContadorDeAvisos { _ = player.tocando }
+
+        await player.saltar(paraSegundo: 0)
+        player.pausar()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(tempo.avisos == 0 && tocando.avisos == 0)
+
+        player.tocar()
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(tempo.avisos > 3)
+        #expect(palavra.avisos == 0)
+        #expect(tocando.avisos == 1)
+        player.encerrar()
+    }
+
+    @Test("Com dois canais, a conversa só acaba quando os dois acabam", .timeLimit(.minutes(1)))
+    func canaisDeTamanhosDiferentes() async throws {
+        let pasta = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let outra = pasta.appendingPathComponent("sistema")
+        try FileManager.default.createDirectory(at: outra, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let player = ReprodutorDeArquivo(
+            audio: try gerarM4A(segundos: 1, em: pasta), trechos: [], secundario: try gerarM4A(segundos: 3, em: outra)
+        )
+        player.volume = 0
+        await player.preparar()
+        #expect(player.duracao > 2.5)
+        player.tocar()
+        try await Task.sleep(for: .milliseconds(1_700))
+        #expect(player.tocando && player.tempo > 1.2, "parou em \(player.tempo)")
+
+        // Pausar depois que o canal mais curto acabou não leva o cursor de volta, e retomar segue dali.
+        let ponto = player.tempo
+        player.pausar()
+        #expect(!player.tocando && player.tempo >= ponto && player.tempo < ponto + 0.4)
+        player.tocar()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(player.tocando && player.tempo > ponto + 0.2, "retomou em \(player.tempo)")
+
+        // Voltar a um ponto em que os dois ainda falam segue tocando dali.
+        await player.saltar(paraSegundo: 0.2)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(player.tocando && player.tempo > 0.4 && player.tempo < 1, "voltou para \(player.tempo)")
+        player.encerrar()
+    }
+
+    /// Posto no próprio fim enquanto toca, o `AVAudioPlayer` para se o arquivo é M4A e recomeça do zero se é
+    /// WAV, que é como o app grava.
+    @Test("Avançar além do fim enquanto toca acaba a conversa, em vez de recomeçar", .timeLimit(.minutes(1)),
+          arguments: [[4.0], [4.0, 3.0], [3.0, 4.0]])
+    func saltoAlemDoFimTocando(canais: [Double]) async throws {
+        let pasta = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let outra = pasta.appendingPathComponent("sistema")
+        try FileManager.default.createDirectory(at: outra, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let player = ReprodutorDeArquivo(
+            audio: try gerarWAV(segundos: canais[0], em: pasta), trechos: [],
+            secundario: canais.count > 1 ? try gerarWAV(segundos: canais[1], em: outra) : nil
+        )
+        player.volume = 0
+        await player.preparar()
+        player.tocar()
+        try await Task.sleep(for: .milliseconds(200))
+
+        // Um ponto em que só o canal mais comprido ainda fala: o outro não volta por cima dele.
+        let ponto = player.duracao - 0.7
+        await player.saltar(paraSegundo: ponto)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(player.tocando && player.tempo > ponto, "foi parar em \(player.tempo)")
+        for _ in 0..<12 where player.tocando { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(!player.tocando && player.tempo == 0, "seguiu tocando em \(player.tempo)")
+
+        player.tocar()
+        try await Task.sleep(for: .milliseconds(200))
+        await player.avancar(60)
+        for _ in 0..<6 where player.tocando { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(!player.tocando && player.tempo == 0, "recomeçou e está em \(player.tempo)")
+
+        // Parado, o cursor vai mesmo até o fim.
+        await player.avancar(60)
+        #expect(player.tempo == player.duracao)
         player.encerrar()
     }
 
