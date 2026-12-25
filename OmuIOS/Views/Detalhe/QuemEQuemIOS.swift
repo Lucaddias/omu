@@ -14,7 +14,8 @@ struct QuemEQuemIOS: View {
 
     /// Os nomes que o resumo encontrou: quase sempre é gente da conversa.
     private var sugestoes: [String] {
-        let citados = (modelo.conversa?.resumo?.proximosPassos ?? []).compactMap(\.responsavel)
+        // Só nomes: "eu" e "interlocutor" são canais, não sugestões de nome.
+        let citados = (modelo.conversa?.resumo?.proximosPassos ?? []).compactMap(ResponsavelIOS.pessoa)
         let usados = Set(nomes.values.map { $0.lowercased() })
         return citados.reduce(into: [String]()) { lista, nome in
             let limpo = nome.trimmingCharacters(in: .whitespacesAndNewlines)

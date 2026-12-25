@@ -67,7 +67,7 @@ struct SecaoDoResumo: View {
                             .font(.body)
                             .lineSpacing(3)
                             .foregroundStyle(OmuIOSTema.texto)
-                        if let responsavel = passo.responsavel, !responsavel.isEmpty {
+                        if let responsavel = modelo.responsavel(de: passo) {
                             texto(responsavel, em: .responsavel(indice))
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(OmuIOSTema.textoSecundario)

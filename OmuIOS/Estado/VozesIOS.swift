@@ -65,6 +65,9 @@ struct VozDaConversa: Identifiable, Hashable, Sendable {
     /// Só voz separada recebe nome: o canal é um lado da chamada, com quantas
     /// pessoas houver.
     var renomeavel = true
+    /// A voz de quem gravou ("Você"): só existe numa chamada, quando o
+    /// microfone tem uma voz. É quem o resumo chama de "eu".
+    var ehDeQuemGravou = false
 }
 
 extension VozDaConversa {
@@ -85,7 +88,7 @@ extension VozDaConversa {
             // Numa chamada, cada lado conta as vozes a partir do 1.
             if usados.contains(nome) { nome = "Interlocutor \(numero(de: item.rotulo))" }
             usados.insert(nome)
-            return VozDaConversa(id: item.rotulo, padrao: nome, ordem: ordem)
+            return VozDaConversa(id: item.rotulo, padrao: nome, ordem: ordem, ehDeQuemGravou: sozinha)
         }
     }
 

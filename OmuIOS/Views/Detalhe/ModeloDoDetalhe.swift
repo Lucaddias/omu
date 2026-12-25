@@ -75,6 +75,11 @@ final class ModeloDoDetalhe: FazSomIOS {
     var podeEditar: Bool { store.podeEditar(id) }
     var situacao: SituacaoDaConversa { cartao.map(store.situacao(de:)) ?? .pronta }
 
+    /// O dono de um próximo passo como a tela e a busca mostram: sem rótulo de canal no lugar de nome.
+    func responsavel(de passo: ProximoPasso) -> String? {
+        ResponsavelIOS.nome(passo, vozes: transcricao.vozes, nomes: vozes.nomes)
+    }
+
     /// Para sair do app: a cópia lida do banco pode ser de antes da última nota.
     var conversaComNotas: Arquivo? {
         guard var completa = conversa else { return nil }
@@ -271,7 +276,8 @@ final class ModeloDoDetalhe: FazSomIOS {
             var textos: BuscaNaConversa.Textos = [(.visaoGeral, resumo.visaoGeral)]
             for (indice, passo) in resumo.proximosPassos.enumerated() {
                 textos.append((.passo(indice), passo.descricao))
-                if let responsavel = passo.responsavel { textos.append((.responsavel(indice), responsavel)) }
+                // O mesmo texto da tela: a marca da busca cai sobre o que está escrito ali.
+                if let responsavel = self.responsavel(de: passo) { textos.append((.responsavel(indice), responsavel)) }
             }
             for (indice, tema) in resumo.temas.enumerated() {
                 textos.append((.tema(indice), tema.titulo))

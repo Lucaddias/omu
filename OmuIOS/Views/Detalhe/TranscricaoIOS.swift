@@ -66,7 +66,7 @@ struct TranscricaoIOS: Equatable, Sendable {
     /// Num canal só, qualquer nome seria chute.
     private nonisolated static func porCanal(_ trechos: [Trecho]) -> TranscricaoIOS {
         let canais = Set(trechos.compactMap(\.speaker))
-        let eu = VozDaConversa(id: Speaker.eu, padrao: "Você", ordem: 0, renomeavel: false)
+        let eu = VozDaConversa(id: Speaker.eu, padrao: "Você", ordem: 0, renomeavel: false, ehDeQuemGravou: true)
         let outro = VozDaConversa(id: Speaker.interlocutor, padrao: "Interlocutor", ordem: 1, renomeavel: false)
         let ehChamada = canais.isSuperset(of: [Speaker.eu, Speaker.interlocutor])
         return TranscricaoIOS(
