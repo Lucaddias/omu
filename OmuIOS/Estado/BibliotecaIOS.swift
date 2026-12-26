@@ -36,6 +36,8 @@ final class BibliotecaIOS {
     /// Conversa nova com áudio neste aparelho: hora de transcrever.
     @ObservationIgnored var aoChegarConversa: @MainActor (ArquivoID) -> Void = { _ in }
     @ObservationIgnored var aoApagar: @MainActor (ArquivoID) -> Void = { _ in }
+    @ObservationIgnored var aoRenomear: @MainActor (ArquivoID) -> Void = { _ in }
+    @ObservationIgnored var aoRestaurar: @MainActor (ArquivoID) -> Void = { _ in }
     /// A gravação aberta ou que ainda está sendo guardada: a recuperação não
     /// mexe nela.
     @ObservationIgnored var gravadorCuidaDe: @MainActor (UUID) -> Bool = { _ in false }
@@ -144,6 +146,7 @@ final class BibliotecaIOS {
         do {
             try await repositorio.renomear(id, para: limpo)
             await atualizar(id)
+            aoRenomear(id)
             return true
         } catch {
             avisos.erro("O nome não foi salvo. Tente de novo.")
@@ -178,6 +181,13 @@ final class BibliotecaIOS {
             return nil
         }
         return arquivo.id
+    }
+
+    /// Guarda uma gravação recebida do Apple Watch e avisa na interface.
+    func guardarDoRelogio(_ arquivo: Arquivo) async -> Bool {
+        guard await acrescentar(arquivo) else { return false }
+        avisos.mostrar("Gravação do relógio recebida", simbolo: "applewatch", tom: .sucesso)
+        return true
     }
 
     /// A gravação descartada nasce na lixeira, num passo só: em nenhum momento
@@ -276,6 +286,7 @@ final class BibliotecaIOS {
                 substituir(cartao)
                 if !cartao.foiTranscrita, temAudioLocal(cartao) { aoChegarConversa(id) }
             }
+            aoRestaurar(id)
         } catch {
             avisos.erro("Não foi possível restaurar. Tente de novo.")
         }

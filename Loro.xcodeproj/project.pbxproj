@@ -156,6 +156,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		E10900000000000000000011 /* RelogioComum */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RelogioComum;
+			sourceTree = "<group>";
+		};
 		E10800000000000000000010 /* Comum */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Comum;
@@ -293,6 +298,7 @@
 				PA00000000000000000003 /* Papagaio */,
 				E10800000000000000000010 /* Comum */,
 				E10500000000000000000010 /* OmuIOS */,
+				E10900000000000000000011 /* RelogioComum */,
 				E10700000000000000000010 /* OmuIOSTests */,
 				E10700000000000000000020 /* OmuIOSUITests */,
 				E10600000000000000000020 /* CompartilhadoComMac */,
@@ -374,6 +380,7 @@
 			fileSystemSynchronizedGroups = (
 				E10800000000000000000010 /* Comum */,
 				E10500000000000000000010 /* OmuIOS */,
+				E10900000000000000000011 /* RelogioComum */,
 			);
 			name = OmuIOS;
 			packageProductDependencies = (

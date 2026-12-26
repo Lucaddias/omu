@@ -10,11 +10,15 @@ public enum ReparoDeWAV {
     ///   coerente ou se não é um WAV reconhecível (nesse caso nada é escrito).
     @discardableResult
     public static func reparar(_ url: URL) throws -> Bool {
+        #if os(watchOS)
+        return try acertarCabecalho(url)
+        #else
         let juntou = url.lastPathComponent == Armazenamento.Nome.microfone
             ? try ContinuacoesDoMicrofone.juntar(em: url.deletingLastPathComponent())
             : false
         let acertou = try acertarCabecalho(url)
         return juntou || acertou
+        #endif
     }
 
     @discardableResult
