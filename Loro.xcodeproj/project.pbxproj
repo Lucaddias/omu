@@ -93,6 +93,13 @@
 			remoteGlobalIDString = E10900000000000000000001;
 			remoteInfo = OmuRelogio;
 		};
+		E10900000000000000000039 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PA00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10900000000000000000001;
+			remoteInfo = OmuRelogio;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -169,6 +176,7 @@
 		E10700000000000000000018 /* OmuIOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuIOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10700000000000000000028 /* OmuIOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuIOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10900000000000000000002 /* OmuRelogio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OmuRelogio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10900000000000000000038 /* OmuRelogioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuRelogioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10900000000000000000015 /* ReparoDeWAV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PapagaioCore/Sources/PapagaioCore/Captura/ReparoDeWAV.swift; sourceTree = SOURCE_ROOT; };
 		E10900000000000000000019 /* OmuTema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Tema/OmuTema.swift; sourceTree = SOURCE_ROOT; };
 		E1090000000000000000001B /* BolaDeVoz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Componentes/BolaDeVoz.swift; sourceTree = SOURCE_ROOT; };
@@ -236,6 +244,11 @@
 			path = RelogioComum;
 			sourceTree = "<group>";
 		};
+		E10900000000000000000030 /* OmuRelogioUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OmuRelogioUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -279,6 +292,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E10900000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10900000000000000000033 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -362,6 +382,7 @@
 				E10700000000000000000020 /* OmuIOSUITests */,
 				E10900000000000000000010 /* OmuRelogio */,
 				E10900000000000000000011 /* RelogioComum */,
+				E10900000000000000000030 /* OmuRelogioUITests */,
 				E10600000000000000000020 /* CompartilhadoComMac */,
 				PA00000000000000000014 /* Config */,
 				PA00000000000000000005 /* Products */,
@@ -379,6 +400,7 @@
 				E10700000000000000000018 /* OmuIOSTests.xctest */,
 				E10700000000000000000028 /* OmuIOSUITests.xctest */,
 				E10900000000000000000002 /* OmuRelogio.app */,
+				E10900000000000000000038 /* OmuRelogioUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -551,6 +573,29 @@
 			productReference = E10900000000000000000002 /* OmuRelogio.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E10900000000000000000031 /* OmuRelogioUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10900000000000000000035 /* Build configuration list for PBXNativeTarget "OmuRelogioUITests" */;
+			buildPhases = (
+				E10900000000000000000032 /* Sources */,
+				E10900000000000000000033 /* Frameworks */,
+				E10900000000000000000034 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E1090000000000000000003A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E10900000000000000000030 /* OmuRelogioUITests */,
+			);
+			name = OmuRelogioUITests;
+			packageProductDependencies = (
+			);
+			productName = OmuRelogioUITests;
+			productReference = E10900000000000000000038 /* OmuRelogioUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -576,6 +621,10 @@
 					E10700000000000000000021 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = E10500000000000000000001;
+					};
+					E10900000000000000000031 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = E10900000000000000000001;
 					};
 					PA00000000000000000002 = {
 						CreatedOnToolsVersion = 27.0;
@@ -611,6 +660,7 @@
 				E10700000000000000000011 /* OmuIOSTests */,
 				E10700000000000000000021 /* OmuIOSUITests */,
 				E10900000000000000000001 /* OmuRelogio */,
+				E10900000000000000000031 /* OmuRelogioUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -652,6 +702,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E10900000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10900000000000000000034 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -737,6 +794,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10900000000000000000032 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -760,6 +824,11 @@
 			isa = PBXTargetDependency;
 			target = E10900000000000000000001 /* OmuRelogio */;
 			targetProxy = E1090000000000000000000D /* PBXContainerItemProxy */;
+		};
+		E1090000000000000000003A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10900000000000000000001 /* OmuRelogio */;
+			targetProxy = E10900000000000000000039 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1124,6 +1193,44 @@
 			};
 			name = Release;
 		};
+		E10900000000000000000036 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.papagaio.Papagaio.watchkitapp.testes-ui";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = OmuRelogio;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		E10900000000000000000037 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.papagaio.Papagaio.watchkitapp.testes-ui";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = OmuRelogio;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1186,6 +1293,15 @@
 			buildConfigurations = (
 				E10900000000000000000004 /* Debug */,
 				E10900000000000000000005 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10900000000000000000035 /* Build configuration list for PBXNativeTarget "OmuRelogioUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10900000000000000000036 /* Debug */,
+				E10900000000000000000037 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
