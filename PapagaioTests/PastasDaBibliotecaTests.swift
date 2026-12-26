@@ -67,35 +67,41 @@ struct PastasDaBibliotecaTests {
     }
 
     @MainActor
-    @Test("Restaurar só a conversa devolve sem rótulo, e a pasta para de reclamá-la")
+    @Test("Restaurar só uma conversa mantém a outra na pasta apagada")
     func restaurarConversaSoltaSemRotulo() async throws {
         let biblioteca = try bibliotecaDeTeste()
         let nome = "PastaTeste-\(UUID().uuidString.prefix(6))"
 
-        let arquivo = try #require(
-            await biblioteca.registrar(
-                titulo: "Só ela",
-                pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()),
-                duracao: 30
+        let arquivo = try #require(await biblioteca.registrar(
+            titulo: "Só ela", pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()), duracao: 30
+        ))
+        let outra = try #require(await biblioteca.registrar(
+            titulo: "Fica na pasta", pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()), duracao: 40
+        ))
+        defer {
+            PreferenciasVisuaisDoArquivo.definirPasta(nil, para: arquivo.id)
+            PreferenciasVisuaisDoArquivo.definirPasta(nil, para: outra.id)
+            if let pasta = LixeiraDePastas.itens().first(where: { $0.nome == nome }) { LixeiraDePastas.remover(pasta) }
+            UserDefaults.standard.set(
+                PreferenciasVisuaisDoArquivo.pastas().filter { $0 != nome }, forKey: "pastasDaBiblioteca"
             )
-        )
+            AparenciaDasPastas.esquecer(nome)
+        }
         PreferenciasVisuaisDoArquivo.definirPasta(nome, para: arquivo.id)
+        PreferenciasVisuaisDoArquivo.definirPasta(nome, para: outra.id)
         #expect(await PastasDaBiblioteca.apagar(nome, biblioteca: biblioteca))
 
         await PastasDaBiblioteca.restaurarConversa(arquivo, biblioteca: biblioteca)
 
-        // Voltou para "Todas" sem rótulo — a pasta não existe mais.
         #expect(biblioteca.arquivos.map(\.id) == [arquivo.id])
         #expect(PreferenciasVisuaisDoArquivo.pasta(arquivo.id) == nil)
-
-        // E o retrato na lixeira deixou de apontar para ela.
+        #expect(biblioteca.arquivosNaLixeira.map(\.id) == [outra.id])
         let retrato = try #require(LixeiraDePastas.itens().first { $0.nome == nome })
-        #expect(!retrato.conversas.contains(arquivo.id.rawValue))
+        #expect(retrato.conversas == [outra.id.rawValue])
 
-        // Limpeza do rastro nas chaves globais.
-        LixeiraDePastas.remover(retrato)
-        let restantes = PreferenciasVisuaisDoArquivo.pastas().filter { $0 != nome }
-        UserDefaults.standard.set(restantes, forKey: "pastasDaBiblioteca")
+        #expect(await PastasDaBiblioteca.restaurar(retrato, biblioteca: biblioteca))
+        #expect(PreferenciasVisuaisDoArquivo.pasta(outra.id) == nome)
+        #expect(PreferenciasVisuaisDoArquivo.pasta(arquivo.id) == nil)
     }
 
     @MainActor
@@ -144,9 +150,15 @@ struct PastasDaBibliotecaTests {
         defer { AparenciaDasPastas.esquecer(origem); AparenciaDasPastas.esquecer(destino) }
         UserDefaults.standard.set("ajustar", forKey: "ajusteDaCapaDaPasta." + origem)
         AparenciaDasPastas.definirFavorita(true, para: origem)
+        UserDefaults.standard.set("#278153", forKey: "corLivreDaPasta." + origem)
+        UserDefaults.standard.set(Data([1, 2, 3]), forKey: "capaDaPasta." + origem)
+        UserDefaults.standard.set("ajustar", forKey: "ajusteDaCapaDaPasta." + origem)
         let retrato = AparenciaDasPastas.estado(de: origem)
         let dados = try JSONEncoder().encode(retrato)
         let decodificado = try JSONDecoder().decode(AparenciaDasPastas.Estado.self, from: dados)
+        #expect(decodificado.corLivre == "#278153")
+        #expect(decodificado.capa == Data([1, 2, 3]))
+        #expect(decodificado.ajuste == "ajustar")
 
         AparenciaDasPastas.renomear(de: origem, para: destino)
         #expect(AparenciaDasPastas.estado(de: destino) == retrato)
@@ -159,5 +171,65 @@ struct PastasDaBibliotecaTests {
         AparenciaDasPastas.restaurar(legado, para: destino)
         #expect(!AparenciaDasPastas.favorita(destino))
         #expect(UserDefaults.standard.object(forKey: "ajusteDaCapaDaPasta." + destino) == nil)
+    }
+
+    @MainActor
+    @Test("Apagar pasta num espaço não remove rótulos nem a pasta global usada em outro espaço")
+    func apagarPastaPreservaOutroEspaco() async throws {
+        let biblioteca = try bibliotecaDeTeste()
+        let espacoA = biblioteca.espaco
+        let espacoB = EspacoID()
+        let nome = "Compartilhada-\(UUID().uuidString.prefix(6))"
+        let arquivoA = try #require(await biblioteca.registrar(
+            titulo: "Em A", pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()), duracao: 10
+        ))
+        await biblioteca.usarEspaco(espacoB)
+        let arquivoB = try #require(await biblioteca.registrar(
+            titulo: "Em B", pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()), duracao: 10
+        ))
+        defer {
+            PreferenciasVisuaisDoArquivo.definirPasta(nil, para: arquivoA.id)
+            PreferenciasVisuaisDoArquivo.definirPasta(nil, para: arquivoB.id)
+            for item in LixeiraDePastas.itens() where item.nome == nome { LixeiraDePastas.remover(item) }
+            UserDefaults.standard.set(
+                PreferenciasVisuaisDoArquivo.pastas().filter { $0 != nome }, forKey: "pastasDaBiblioteca"
+            )
+            AparenciaDasPastas.esquecer(nome)
+        }
+        PreferenciasVisuaisDoArquivo.definirPasta(nome, para: arquivoA.id)
+        PreferenciasVisuaisDoArquivo.definirPasta(nome, para: arquivoB.id)
+
+        await biblioteca.usarEspaco(espacoA)
+        #expect(await PastasDaBiblioteca.apagar(nome, biblioteca: biblioteca))
+
+        #expect(PreferenciasVisuaisDoArquivo.pasta(arquivoA.id) == nil)
+        #expect(PreferenciasVisuaisDoArquivo.pasta(arquivoB.id) == nome)
+        #expect(PreferenciasVisuaisDoArquivo.pastas().contains(nome))
+        let loja = LojaDoMac(
+            biblioteca: biblioteca, gravador: GravadorViewModel(armazenamento: biblioteca.armazenamento), avisos: Avisos()
+        )
+        loja.atualizarApagadas()
+        #expect(loja.apagadas == 2) // conversa A + retrato da pasta em A
+
+        await biblioteca.usarEspaco(espacoB)
+        loja.atualizarApagadas()
+        #expect(loja.apagadas == 0)
+        #expect(await PastasDaBiblioteca.apagar(nome, biblioteca: biblioteca))
+        #expect(!PreferenciasVisuaisDoArquivo.pastas().contains(nome))
+    }
+
+    @MainActor
+    @Test("Voltar cor da pasta para padrão remove também a chave legada corDaPasta")
+    func resetarCorRemoveChaveLegada() {
+        let pasta = "CorLegada-\(UUID().uuidString.prefix(6))"
+        defer { AparenciaDasPastas.esquecer(pasta) }
+        UserDefaults.standard.set("azul", forKey: "corDaPasta." + pasta)
+        AparenciaDasPastas.definirCorLivre(.red, para: pasta)
+        #expect(AparenciaDasPastas.cor(de: pasta) == .azul)
+
+        AparenciaDasPastas.definirCorLivre(nil, para: pasta)
+        #expect(UserDefaults.standard.object(forKey: "corDaPasta." + pasta) == nil)
+        #expect(UserDefaults.standard.object(forKey: "corLivreDaPasta." + pasta) == nil)
+        #expect(AparenciaDasPastas.cor(de: pasta) == .padrao)
     }
 }

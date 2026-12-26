@@ -140,6 +140,14 @@ final class GoogleCalendarViewModel {
         await carregarReunioes()
     }
 
+    #if DEBUG
+    func simular(estado: EstadoDaConexaoGoogleCalendar, reunioes: [ReuniaoPendenteCalendar] = [], falha: String? = nil) {
+        self.estado = estado
+        reunioesPendentes = reunioes
+        falhaDeImportacao = falha
+    }
+    #endif
+
     private func iniciarTimerSincronizacao() {
         timerDeSincronizacao?.cancel()
         timerDeSincronizacao = Task { @MainActor [weak self] in
@@ -194,7 +202,9 @@ final class GoogleCalendarViewModel {
         biblioteca: Biblioteca,
         duracao: TimeInterval? = nil,
         notas: [NotaDaConversa] = [],
-        usavaFones: Bool? = nil
+        usavaFones: Bool? = nil,
+        espacoDestino: EspacoID? = nil,
+        equipeDestino: EquipeDisponivel? = nil
     ) async -> Arquivo? {
         let id = UUID()
         let tarefa = Task { @MainActor [weak self, weak biblioteca] () -> Arquivo? in
@@ -205,7 +215,9 @@ final class GoogleCalendarViewModel {
                 biblioteca: biblioteca,
                 duracao: duracao,
                 notas: notas,
-                usavaFones: usavaFones
+                usavaFones: usavaFones,
+                espacoDestino: espacoDestino,
+                equipeDestino: equipeDestino
             )
         }
         tarefasDeImportacao[id] = tarefa
@@ -220,7 +232,9 @@ final class GoogleCalendarViewModel {
         biblioteca: Biblioteca,
         duracao: TimeInterval? = nil,
         notas: [NotaDaConversa] = [],
-        usavaFones: Bool? = nil
+        usavaFones: Bool? = nil,
+        espacoDestino: EspacoID? = nil,
+        equipeDestino: EquipeDisponivel? = nil
     ) async -> Arquivo? {
         guard !Task.isCancelled else { return nil }
         let arquivo = await biblioteca.criarArquivoDeReuniaoPendente(
@@ -228,7 +242,9 @@ final class GoogleCalendarViewModel {
             audioURL: audioURL,
             duracao: duracao,
             notas: notas,
-            usavaFones: usavaFones
+            usavaFones: usavaFones,
+            espacoDestino: espacoDestino,
+            equipeDestino: equipeDestino
         )
         if arquivo != nil {
             estadoDasReunioes.definir(.convertida, para: pendente)

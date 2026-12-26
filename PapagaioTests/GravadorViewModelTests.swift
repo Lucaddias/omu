@@ -23,7 +23,7 @@ func notasDuranteAPausa() throws {
     gravador.adicionarNota()
     gravador.inserirMarcador()
 
-    #expect(gravador.notasDaGravacao.map(\.texto) == ["decidir o fornecedor", "Marcador".localized])
+    #expect(gravador.notasDaGravacao.map(\.texto) == ["decidir o fornecedor", ""])
     #expect(gravador.notasDaGravacao.map(\.tipo) == [.nota, .marcador])
     #expect(gravador.rascunhoDaNota.isEmpty)
 }
@@ -116,4 +116,162 @@ func cancelamentoSemGravacao() async throws {
     gravador.confirmarCancelamento = { perguntas += 1; return true }
     await gravador.cancelarComConfirmacao()
     #expect(perguntas == 0)
+}
+
+@MainActor
+@Test("Gravando, as telas só se redesenham quando o segundo muda, e a nota continua presa ao instante exato")
+func relogioNaoRedesenhaATela() async throws {
+    let (gravador, raiz) = try gravadorDeTeste(.ocioso)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    gravador.criarSessao = { SessaoSimulada(armazenamento: $0) }
+    await gravador.alternarGravacao()
+
+    let contador = Contador()
+    contador.observar { _ = gravador.segundos }
+    let limite = Date(timeIntervalSinceNow: 15)
+    while gravador.segundos < 2, Date() < limite { try await Task.sleep(for: .milliseconds(20)) }
+    gravador.inserirMarcador()
+
+    // Dois segundos são quarenta leituras do relógio.
+    #expect((1...max(1, gravador.segundos)).contains(contador.vezes))
+    #expect(gravador.notasDaGravacao.first?.start == gravador.tempoDeGravacao)
+    #expect(gravador.tempoDeGravacao >= 2)
+    await gravador.cancelar()
+}
+
+/// Quantas vezes uma leitura faria a tela se redesenhar.
+@MainActor
+private final class Contador {
+    private(set) var vezes = 0
+
+    func observar(_ leitura: @escaping @MainActor () -> Void) {
+        withObservationTracking(leitura) { [weak self] in
+            Task { @MainActor in
+                self?.vezes += 1
+                self?.observar(leitura)
+            }
+        }
+    }
+}
+
+@MainActor
+private final class SessaoLenta: SessaoDeGravacaoDoMac {
+    let id = UUID()
+    let tempoDecorrido: TimeInterval = 2
+    let interrompida = false
+    let nivelNoMicrofone: Float = 0
+    let nivelNoSistema: Float = 0
+    var idiomaDaPrevia = Locale.current
+    var aoTranscreverAoVivo: (@MainActor @Sendable (String) -> Void)?
+    private var inicioContinuacao: CheckedContinuation<Void, Never>?
+
+    func iniciar() async throws {
+        await withCheckedContinuation { inicioContinuacao = $0 }
+    }
+
+    func liberarInicio() {
+        inicioContinuacao?.resume()
+        inicioContinuacao = nil
+    }
+
+    func pausar() async {}
+    func continuar() async {}
+    func descartar() async {}
+    func parar() async -> SessaoGravacao.Resultado {
+        SessaoGravacao.Resultado(
+            id: id, pastaRelativa: Armazenamento.caminhoRelativo(id: id), duracao: 2,
+            capturouAudioDoSistema: false, bytesMixagem: 0, avisos: []
+        )
+    }
+}
+
+@MainActor
+@Test("Duplo iniciar concorrente cria apenas uma sessão")
+func duploIniciarCriaUmaSessao() async throws {
+    let (gravador, raiz) = try gravadorDeTeste(.ocioso)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    var criadas: [SessaoLenta] = []
+    gravador.criarSessao = { _ in
+        let nova = SessaoLenta()
+        criadas.append(nova)
+        return nova
+    }
+
+    let primeira = Task { await gravador.alternarGravacao() }
+    let segunda = Task { await gravador.alternarGravacao() }
+    while criadas.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(gravador.iniciando)
+    criadas[0].liberarInicio()
+    await primeira.value
+    await segunda.value
+
+    #expect(criadas.count == 1)
+    #expect(gravador.gravando)
+    #expect(!gravador.iniciando)
+    await gravador.cancelar()
+}
+
+@MainActor
+@Test("Estado fica processando até o fim da entrega e EncerramentoDoApp aguarda")
+func estadoProcessandoDuranteEntrega() async throws {
+    let (gravador, raiz) = try gravadorDeTeste(.ocioso)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    gravador.criarSessao = { SessaoSimulada(armazenamento: $0) }
+    EncerramentoDoApp.registrar(gravador)
+
+    var entrouNaEntrega = false
+    var concluiuEntrega = false
+    var continuacao: CheckedContinuation<Void, Never>?
+    gravador.aoProduzirAudio = { _, _, _, _, _, _ in
+        entrouNaEntrega = true
+        await withCheckedContinuation { continuacao = $0 }
+        concluiuEntrega = true
+    }
+
+    await gravador.alternarGravacao()
+    let parada = Task { await gravador.parar() }
+    while !entrouNaEntrega { try await Task.sleep(for: .milliseconds(10)) }
+
+    #expect(gravador.estado == .processando)
+    #expect(gravador.finalizando)
+    #expect(EncerramentoDoApp.haGravacaoEmCurso)
+
+    let encerramento = Task { await EncerramentoDoApp.finalizarGravacao() }
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(!concluiuEntrega)
+    continuacao?.resume()
+    await encerramento.value
+    await parada.value
+
+    #expect(concluiuEntrega)
+    #expect(gravador.estado == .ocioso)
+    #expect(!gravador.finalizando)
+    #expect(!EncerramentoDoApp.haGravacaoEmCurso)
+}
+
+@MainActor
+@Test("DitadoDeNota bloqueia segundo iniciar concorrente")
+func ditadoDuploIniciar() async {
+    let ditado = DitadoDeNota()
+    var pedidos = 0
+    var continuacao: CheckedContinuation<Bool, Never>?
+    ditado.pedirMicrofone = {
+        pedidos += 1
+        return await withCheckedContinuation { continuacao = $0 }
+    }
+    ditado.pedirFala = { false }
+
+    let primeira = Task { await ditado.iniciar() }
+    while pedidos == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+    #expect(ditado.iniciando)
+    #expect(ditado.ocupado)
+    let segunda = Task { await ditado.iniciar() }
+    try? await Task.sleep(for: .milliseconds(15))
+    #expect(pedidos == 1)
+
+    continuacao?.resume(returning: false)
+    await primeira.value
+    await segunda.value
+    #expect(!ditado.iniciando)
+    #expect(!ditado.ocupado)
 }

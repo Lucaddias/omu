@@ -20,6 +20,7 @@ private func conversaDeTeste() -> Arquivo {
 func painelSalvaCriaEPersiste() {
     let vm = TarefasDoPainelViewModel()
     let conversa = conversaDeTeste()
+    defer { TarefasDaConversa.remover(conversa.id) }
     let tarefa = TarefaDaConversa(titulo: "Nova", origem: conversa.titulo, prioridade: .media, status: .emAndamento, responsavel: nil, prazo: nil)
 
     vm.salvar(tarefa, em: conversa, substituindo: false)
@@ -34,6 +35,7 @@ func painelSalvaCriaEPersiste() {
 func painelSalvaSubstitui() {
     let vm = TarefasDoPainelViewModel()
     let conversa = conversaDeTeste()
+    defer { TarefasDaConversa.remover(conversa.id) }
     let original = TarefaDaConversa(titulo: "Antes", origem: conversa.titulo, prioridade: .media, status: .emAndamento, responsavel: nil, prazo: nil)
     vm.salvar(original, em: conversa, substituindo: false)
 
@@ -46,16 +48,18 @@ func painelSalvaSubstitui() {
 
 @MainActor
 @Test("Alternar conclusão inverte o status")
-func painelAlternaConclusao() {
+func painelAlternaConclusao() throws {
     let vm = TarefasDoPainelViewModel()
     let conversa = conversaDeTeste()
+    defer { TarefasDaConversa.remover(conversa.id) }
     let tarefa = TarefaDaConversa(titulo: "Fazer", origem: conversa.titulo, prioridade: .media, status: .emAndamento, responsavel: nil, prazo: nil)
     vm.salvar(tarefa, em: conversa, substituindo: false)
 
-    vm.alternarConclusao(tarefa.id, em: conversa)
+    vm.alternarConclusao(tarefa, em: conversa)
     #expect(vm.tarefas(de: conversa).first?.status == .concluida)
 
-    vm.alternarConclusao(tarefa.id, em: conversa)
+    let concluida = try #require(vm.tarefas(de: conversa).first)
+    vm.alternarConclusao(concluida, em: conversa)
     #expect(vm.tarefas(de: conversa).first?.status == .emAndamento)
 }
 
@@ -64,6 +68,7 @@ func painelAlternaConclusao() {
 func painelMoveParaDestino() {
     let vm = TarefasDoPainelViewModel()
     let conversa = conversaDeTeste()
+    defer { TarefasDaConversa.remover(conversa.id) }
     let tarefa = TarefaDaConversa(titulo: "Mover", origem: conversa.titulo, prioridade: .media, status: .emAndamento, responsavel: nil, prazo: nil)
     vm.salvar(tarefa, em: conversa, substituindo: false)
 
@@ -80,10 +85,34 @@ func painelRecargaLimpaVazias() {
     let vm = TarefasDoPainelViewModel()
     let comTarefa = conversaDeTeste()
     let semTarefa = conversaDeTeste()
+    defer {
+        TarefasDaConversa.remover(comTarefa.id)
+        TarefasDaConversa.remover(semTarefa.id)
+    }
     vm.salvar(TarefaDaConversa(titulo: "Fica", origem: comTarefa.titulo, prioridade: .media, status: .emAndamento, responsavel: nil, prazo: nil), em: comTarefa, substituindo: false)
 
     vm.recarregar(conversas: [comTarefa, semTarefa])
 
     #expect(vm.tarefasPorConversa.keys.contains(comTarefa.id))
     #expect(!vm.tarefasPorConversa.keys.contains(semTarefa.id))
+}
+
+@MainActor
+@Test("Mudar prazo no quadro aplica a regra de promoção de prioridade")
+func painelMudarAplicaRegraDePrazo() throws {
+    let vm = TarefasDoPainelViewModel()
+    let conversa = conversaDeTeste()
+    defer { TarefasDaConversa.remover(conversa.id) }
+    let tarefa = TarefaDaConversa(
+        titulo: "Urgente", origem: conversa.titulo, prioridade: .baixa,
+        status: .naoIniciado, responsavel: nil, prazo: nil
+    )
+    vm.salvar(tarefa, em: conversa, substituindo: false)
+
+    vm.mudar(tarefa.id, em: conversa) {
+        $0.prazo = Calendar.current.date(byAdding: .day, value: 1, to: Date())
+    }
+
+    let atualizada = try #require(vm.tarefas(de: conversa).first)
+    #expect(atualizada.prioridade == .alta)
 }

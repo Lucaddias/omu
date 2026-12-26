@@ -28,9 +28,9 @@ enum PastasDaBiblioteca {
                 return false
             }
         }
-        // Depois de mover: `apagarPasta` lê quem ainda tem o rótulo para
-        // montar o retrato, e o rótulo sobrevive à ida para a lixeira.
-        PreferenciasVisuaisDoArquivo.apagarPasta(nome)
+        // Depois de mover: `apagarPasta` lê quem ainda tem o rótulo neste espaço para montar o retrato.
+        let idsDoEspaco = Set((biblioteca.arquivos + biblioteca.arquivosNaLixeira).map(\.id.rawValue))
+        PreferenciasVisuaisDoArquivo.apagarPasta(nome, idsDoEspaco: idsDoEspaco, espaco: biblioteca.espaco)
         return true
     }
 
@@ -58,12 +58,12 @@ enum PastasDaBiblioteca {
     /// Restaura primeiro as pastas, aguardando seus arquivos e devolvendo os rótulos. Só depois trata
     /// conversas avulsas.
     static func restaurarTudo(biblioteca: Biblioteca) async {
-        for pasta in LixeiraDePastas.itens() {
+        for pasta in LixeiraDePastas.itens(no: biblioteca.espaco) {
             _ = await restaurar(pasta, biblioteca: biblioteca)
         }
 
         let aindaVinculados = Set(
-            LixeiraDePastas.itens().flatMap(\.conversas).map(ArquivoID.init(rawValue:))
+            LixeiraDePastas.itens(no: biblioteca.espaco).flatMap(\.conversas).map(ArquivoID.init(rawValue:))
         )
         for arquivo in biblioteca.arquivosNaLixeira where !aindaVinculados.contains(arquivo.id) {
             guard await biblioteca.restaurarDaLixeira(arquivo) else { break }
@@ -74,17 +74,21 @@ enum PastasDaBiblioteca {
     /// existe mais, e inventar uma para ela criaria uma pasta que a pessoa não pediu.
     static func restaurarConversa(_ arquivo: Arquivo, biblioteca: Biblioteca) async {
         guard await biblioteca.restaurarDaLixeira(arquivo) else { return }
+        PreferenciasVisuaisDoArquivo.definirPasta(nil, para: arquivo.id)
         LixeiraDePastas.desvincular(arquivo.id)
     }
 
     /// As conversas de uma pasta, como arquivos prontos para sair do app. Um dossiê por conversa, com
     /// documento, áudios e anexos.
     static func pacote(_ nome: String, biblioteca: Biblioteca) async throws -> URL {
-        let conversas = biblioteca.arquivos
-            .filter { PreferenciasVisuaisDoArquivo.pasta($0.id) == nome }
-            .map { (arquivo: $0, audio: biblioteca.audio(de: $0)) }
-
-        guard !conversas.isEmpty else { throw Erro.pastaVazia }
+        let previews = biblioteca.arquivos.filter { PreferenciasVisuaisDoArquivo.pasta($0.id) == nome }
+        guard !previews.isEmpty else { throw Erro.pastaVazia }
+        var conversas: [(arquivo: Arquivo, audio: URL)] = []
+        conversas.reserveCapacity(previews.count)
+        for preview in previews {
+            let completo = await ExportacaoDaConversa.completo(preview, de: biblioteca)
+            conversas.append((arquivo: completo, audio: biblioteca.audio(de: completo)))
+        }
         return try await Task.detached {
             try DossieDaConversa.pastaComTudo(nome: nome, conversas: conversas)
         }.value

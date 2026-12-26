@@ -844,19 +844,20 @@ func fichaSemTrocarTituloNaoMarcaManual() async throws {
 }
 
 @MainActor
-@Test("Fechar a conversa sem editar as notas não regrava nem publica revisão")
-func notasIguaisNaoRegravam() async throws {
+@Test("Gravar uma nota não apaga a que chegou por outro caminho, e a falha não passa por salva")
+func notasDeCaminhosDiferentesConvivem() async throws {
     let (biblioteca, raiz) = try bibliotecaDeTeste()
     defer { try? FileManager.default.removeItem(at: raiz) }
     let aberta = try await conversaTranscrita(em: biblioteca)
-    let id = aberta.id.rawValue
-    let nota = NotaDaConversa(texto: "Decisão", start: 3)
-    await biblioteca.atualizarNotas([nota], de: aberta)
-    let revisao = biblioteca.revisao(de: id)
+    let daTela = NotaDaConversa(texto: "Decisão", start: 9)
+    let deFora = NotaDaConversa(texto: "Prazo", start: 3)
 
-    await biblioteca.atualizarNotas([nota], de: aberta)
+    #expect(await biblioteca.mudarNotas(de: aberta.id, gravando: [deFora]) == [deFora])
+    #expect(await biblioteca.mudarNotas(de: aberta.id, gravando: [daTela]) == [deFora, daTela])
+    #expect(await biblioteca.mudarNotas(de: aberta.id, apagando: [deFora.id]) == [daTela])
+    #expect(biblioteca.arquivo(id: aberta.id.rawValue)?.notas == [daTela])
 
-    #expect(biblioteca.revisao(de: id) == revisao)
+    #expect(await biblioteca.mudarNotas(de: ArquivoID(), gravando: [daTela]) == nil)
 }
 
 @MainActor
@@ -1187,4 +1188,109 @@ func primeiroUsoTranscreveComAppleSemPesos() async throws {
 
     let modelosDepois = (try? FileManager.default.contentsOfDirectory(atPath: armazenamento.pastaDeModelos.path)) ?? []
     #expect(modelosDepois.isEmpty, "nenhum peso pode aparecer: \(modelosDepois)")
+}
+
+@MainActor
+@Test("O número da barra conta tarefas aceitas e abertas apenas no espaço atual")
+func contagemDeTarefasAbertasDoEspaco() async throws {
+    let (biblioteca, raiz) = try bibliotecaDeTeste()
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    biblioteca.processamentoAutomatico = false
+    let loja = LojaDoMac(biblioteca: biblioteca, gravador: GravadorViewModel(armazenamento: biblioteca.armazenamento), avisos: Avisos())
+    let pessoal = try #require(await biblioteca.registrar(
+        titulo: "Pessoal", pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()), duracao: 10
+    ))
+    defer { TarefasDaConversa.remover(pessoal.id) }
+    var aberta = TarefaDaConversa(
+        titulo: "Revisar", origem: pessoal.titulo, prioridade: .media, status: .emAndamento, responsavel: nil, prazo: nil
+    )
+    var concluida = aberta
+    concluida.status = .concluida
+    var sugestao = aberta
+    sugestao.sugestaoPendente = true
+    TarefasGeraisStore.salvar([aberta, concluida, sugestao], para: pessoal.id)
+    loja.atualizarTarefasAbertas()
+    #expect(loja.tarefasAbertas == 1)
+
+    aberta.status = .concluida
+    TarefasDaConversa.salvar([aberta, concluida, sugestao], para: pessoal.id)
+    loja.atualizarTarefasAbertas()
+    #expect(loja.tarefasAbertas == 0)
+
+    aberta.status = .naoIniciado
+    TarefasDaConversa.salvar([aberta], para: pessoal.id)
+    loja.atualizarTarefasAbertas()
+    #expect(loja.tarefasAbertas == 1)
+
+    await biblioteca.usarEspaco(EspacoID())
+    loja.atualizarTarefasAbertas()
+    #expect(loja.tarefasAbertas == 0)
+
+    await biblioteca.usarEspaco(pessoal.espaco)
+    loja.atualizarTarefasAbertas()
+    #expect(loja.tarefasAbertas == 1)
+}
+
+@MainActor
+@Test("Ao trocar de espaço ou perder a conversa aberta, a seleção segue a biblioteca")
+func selecaoAcompanhaEspacoELixeira() async throws {
+    let (biblioteca, raiz) = try bibliotecaDeTeste()
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    biblioteca.processamentoAutomatico = false
+    let navegacao = NavegacaoDoMac()
+
+    func registrar(_ titulo: String, em data: Date) async throws -> Arquivo {
+        try #require(await biblioteca.registrar(
+            titulo: titulo, pastaRelativa: Armazenamento.caminhoRelativo(id: UUID()), duracao: 1, dataDeGravacao: data
+        ))
+    }
+
+    func reconciliar() throws {
+        let espaco = try #require(biblioteca.espacoDaListaCarregada)
+        navegacao.reconciliarSelecao(com: biblioteca.arquivos, no: espaco)
+    }
+
+    let pessoal = try await registrar("Pessoal", em: Date(timeIntervalSince1970: 10))
+    await biblioteca.carregar()
+    try reconciliar()
+    #expect(navegacao.aberta == pessoal.id)
+
+    let equipe = EspacoID()
+    await biblioteca.usarEspaco(equipe)
+    let antiga = try await registrar("Anterior", em: Date(timeIntervalSince1970: 20))
+    let recente = try await registrar("Mais nova", em: Date(timeIntervalSince1970: 30))
+    try reconciliar()
+    #expect(navegacao.aberta == recente.id)
+
+    navegacao.abrirGravacao()
+    #expect(await biblioteca.moverParaLixeira(recente))
+    try reconciliar()
+    #expect(navegacao.gravacaoAberta)
+    navegacao.ocultarGravacao()
+    #expect(navegacao.aberta == antiga.id)
+
+    await biblioteca.usarEspaco(EspacoID())
+    try reconciliar()
+    #expect(navegacao.selecao.isEmpty)
+}
+
+@MainActor
+@Test("Quem é quem oferece primeiro os participantes da ficha do Mac")
+func sugestoesDeVozPriorizamFichaDoMac() throws {
+    let (biblioteca, raiz) = try bibliotecaDeTeste()
+    defer { try? FileManager.default.removeItem(at: raiz) }
+    let loja: any LojaDeConversas = LojaDoMac(
+        biblioteca: biblioteca, gravador: GravadorViewModel(armazenamento: biblioteca.armazenamento), avisos: Avisos()
+    )
+    let id = ArquivoID()
+    defer { PreferenciasVisuaisDoArquivo.remover(id) }
+    PreferenciasVisuaisDoArquivo.definirMetadados(
+        MetadadosVisuaisDoArquivo(entrevistado: " Ana, Beto", entrevistadores: "Carla\n\nDavi "), para: id
+    )
+
+    #expect(QuemEQuem.sugestoes(
+        daFicha: loja.participantesDaFicha(id),
+        doResumo: ["Elisa", "ana", "Elisa", "  "],
+        nomes: ["S1": "beto"]
+    ) == ["Ana", "Carla", "Davi", "Elisa"])
 }

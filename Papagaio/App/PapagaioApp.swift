@@ -4,6 +4,9 @@ import SwiftUI
 
 extension Notification.Name {
     static let abrirGravacaoNoApp = Notification.Name("abrirGravacaoNoApp")
+    #if DEBUG
+    static let mostrarPainelDemonstracao = Notification.Name("mostrarPainelDemonstracao")
+    #endif
 }
 
 /// Escolhe o host antes de construir qualquer estado ou cena de produção.
@@ -16,6 +19,11 @@ enum InicializacaoDoPapagaio {
         let modoPerf = PerfProbe.ativada
 #else
         let modoPerf = false
+#endif
+#if DEBUG
+        let demonstracao = Demonstracao.ativa
+#else
+        let demonstracao = false
 #endif
 #if DEBUG
         // `-OmuInicializarEsquemaCloudKit`: cria no CloudKit de desenvolvimento
@@ -38,7 +46,7 @@ enum InicializacaoDoPapagaio {
         }
 #endif
         let politica = PoliticaDeInicializacaoExterna()
-        if politica.permiteServicosExternos || modoPerf {
+        if politica.permiteServicosExternos || modoPerf || demonstracao {
             PapagaioApp.main()
         } else {
             // Os testes comparam cópias PT-BR das mensagens. Registra apenas
@@ -61,27 +69,31 @@ private struct HostDeTestesDoPapagaio: App {
 struct PapagaioApp: App {
     @NSApplicationDelegateAdaptor(DelegadoDeConvitesCloudKit.self) private var delegadoDeConvites
 
-    /// A janela e a barra de menus compartilham o gravador criado no app para manter uma única sessão.
-#if OMU_PERF
-    @State private var gravador = GravadorViewModel(
-        armazenamento: PerfProbe.configuracao.map { Armazenamento(raiz: $0.raiz) }
-    )
-#else
-    @State private var gravador = GravadorViewModel()
-#endif
+    /// Um só para a janela, os Ajustes, a barra de menus e o painel: a gravação é uma, e a biblioteca também.
+    @State private var ambiente: AmbienteDoMac
+    private var gravador: GravadorViewModel { ambiente.gravador }
 
-    /// O painel flutuante que acompanha a gravação fora da janela do app.
-    @State private var painelFlutuante = JanelaFlutuanteDeGravacao()
-    /// Ligado por padrão: gravar com o app atrás de outro programa é o caso
-    /// comum aqui, e é justamente quando não há como pausar nem anotar.
-    @AppStorage("painelFlutuanteDuranteGravacao") private var painelHabilitado = true
+    private static func criarGravador() -> GravadorViewModel {
+#if OMU_PERF
+        return GravadorViewModel(armazenamento: PerfProbe.configuracao.map { Armazenamento(raiz: $0.raiz) })
+#elseif DEBUG
+        return Demonstracao.ativa ? Demonstracao.gravador() : GravadorViewModel()
+#else
+        return GravadorViewModel()
+#endif
+    }
 
     init() {
+        let novoAmbiente = AmbienteDoMac(gravador: Self.criarGravador())
+        _ambiente = State(initialValue: novoAmbiente)
 #if OMU_PERF
         PerfProbe.shared.registrarInicioDoApp()
         // A build de perf usa armazenamento e defaults isolados. Não execute
         // migrações do perfil real nem altere preferências nesta build.
-        if PerfProbe.ativada { return }
+        if PerfProbe.ativada {
+            novoAmbiente.iniciarObservadoresDoApp()
+            return
+        }
 #endif
         // Modo de diagnóstico do R-11: roda a matriz de configurações do tap
         // dentro deste bundle (que tem a permissão de TCC) e encerra.
@@ -90,37 +102,15 @@ struct PapagaioApp: App {
             exit(0)
         }
 
-        // Também antes das views: campos de cartão criados nesta versão nascem
-        // ligados para quem já tinha personalizado a grade.
-        CamposDoCartao.ligarCamposNovos()
-
-        // Idem: tarefas gravadas antes de "Não iniciado" existir nasceram marcadas "Em andamento" pelo
+        // Antes das views: tarefas gravadas antes de "Não iniciado" existir nasceram marcadas "Em andamento" pelo
         // único padrão que havia então.
         MigracaoDeStatusDeTarefas.executarUmaVez()
+        novoAmbiente.iniciarObservadoresDoApp()
     }
 
     var body: some Scene {
-        WindowGroup("") {
-            ContentView(gravador: gravador)
-                .task { EncerramentoDoApp.registrar(gravador) }
-                // O painel aparece e some junto com a gravação.
-                .onChange(of: gravador.gravando) { _, gravando in
-                    if gravando, painelHabilitado {
-                        painelFlutuante.exibir(gravador: gravador) {
-                            // "Abrir no app" precisa fazer mais que ativar: a principal pode estar
-                            // minimizada, em outro Space ou em outra tela (Tarefas/Mídias/Config).
-                            NSApp.activate(ignoringOtherApps: true)
-                            for window in NSApp.windows {
-                                if let painel = window as? NSPanel, painel.level == .floating { continue }
-                                if window.isMiniaturized { window.deminiaturize(nil) }
-                                window.makeKeyAndOrderFront(nil)
-                            }
-                            NotificationCenter.default.post(name: .abrirGravacaoNoApp, object: nil)
-                        }
-                    } else {
-                        painelFlutuante.esconder(origem: gravador.origemDoPainelNaTela)
-                    }
-                }
+        WindowGroup("", id: "principal") {
+            ContentView(ambiente: ambiente)
         }
         .defaultSize(width: 1_000, height: 700)
         // Barra de título transparente pela janela inteira, e não só pela toolbar.
@@ -133,11 +123,13 @@ struct PapagaioApp: App {
             CommandGroup(replacing: .newItem) {}
         }
 
+        Settings { AjustesDoMac(ambiente: ambiente) }
+
         // Único sinal de que o microfone está ligado quando o app está atrás de outra janela ou
         // minimizado. Some quando não há gravação — item de menu permanente vira ruído.
         MenuBarExtra(isInserted: .constant(gravador.gravando)) {
             Text(gravador.pausado ? "Gravação pausada".localized : "Gravando agora".localized)
-            Text(gravador.tempoDeGravacao.comoCronometro)
+            Text(TimeInterval(gravador.segundos).comoCronometro)
 
             Divider()
 
@@ -152,8 +144,9 @@ struct PapagaioApp: App {
             }
 
             Button("Finalizar gravação".localized) {
-                Task { await gravador.alternarGravacao() }
+                Task { await ambiente.concluirGravacao() }
             }
+            .disabled(!gravador.gravando || gravador.finalizando)
 
             Button("Cancelar gravação".localized) {
                 Task { await gravador.cancelarComConfirmacao() }
@@ -162,7 +155,7 @@ struct PapagaioApp: App {
             // Ponto vermelho com o cronômetro: legível de canto de tela, sem depender de o app estar
             // visível.
             Label(
-                gravador.tempoDeGravacao.comoCronometro,
+                TimeInterval(gravador.segundos).comoCronometro,
                 systemImage: gravador.pausado ? "pause.circle.fill" : "record.circle"
             )
         }

@@ -50,6 +50,8 @@ jobs:
       - name: Testes isolados do app
         env:
           PAPAGAIO_TEST_MODE: "1"
+          # O prefixo leva a variável até os testes.
+          TEST_RUNNER_CI: "1"
         run: |
           set -o pipefail
           xcodebuild -version

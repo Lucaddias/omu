@@ -7,18 +7,69 @@ import Testing
 
 // MARK: - Atalhos e foco
 
-@Test("Space do player não captura um editor de texto")
+@Test("Space do player não captura campos de texto nem controles interativos")
 @MainActor
 func atalhoDoPlayerRespeitaFocoDeTexto() {
-    #expect(!ArquivoDetalheView.atalhoDeReproducaoEstaDisponivel(
-        primeiroRespondedor: NSTextView()
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSTextView()))
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSTextField()))
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSButton()))
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSSegmentedControl()))
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSSlider()))
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSPopUpButton()))
+    #expect(!ConversaNoMac.espacoToca(comFocoEm: NSComboBox()))
+    #expect(ConversaNoMac.espacoToca(comFocoEm: nil))
+    #expect(ConversaNoMac.espacoToca(comFocoEm: NSTableView()))
+}
+
+@Test("Esc só fecha a busca quando nenhuma edição de texto está aberta")
+@MainActor
+func escFechaBuscaRespeitaEdicoes() {
+    #expect(ConversaNoMac.escFechaBusca(
+        buscaAberta: true, editandoTitulo: false, emCorrecao: false, editandoNota: false
     ))
-    #expect(!ArquivoDetalheView.atalhoDeReproducaoEstaDisponivel(
-        primeiroRespondedor: NSTextField()
+    #expect(!ConversaNoMac.escFechaBusca(
+        buscaAberta: false, editandoTitulo: false, emCorrecao: false, editandoNota: false
     ))
-    #expect(ArquivoDetalheView.atalhoDeReproducaoEstaDisponivel(
-        primeiroRespondedor: nil
+    #expect(!ConversaNoMac.escFechaBusca(
+        buscaAberta: true, editandoTitulo: true, emCorrecao: false, editandoNota: false
     ))
+    #expect(!ConversaNoMac.escFechaBusca(
+        buscaAberta: true, editandoTitulo: false, emCorrecao: true, editandoNota: false
+    ))
+    #expect(!ConversaNoMac.escFechaBusca(
+        buscaAberta: true, editandoTitulo: false, emCorrecao: false, editandoNota: true
+    ))
+}
+
+@Test("PerfilViewModel cacheia a imagem do avatar e limpa ao excluir os dados")
+@MainActor
+func perfilCacheiaAvatarELimpaAoExcluir() throws {
+    let raiz = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: raiz) }
+
+    let imagemURL = raiz.appendingPathComponent("avatar.png")
+    let bitmap = try #require(NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ))
+    let png = try #require(bitmap.representation(using: .png, properties: [:]))
+    try png.write(to: imagemURL)
+
+    let suite = "PerfilAvatarTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let perfil = PerfilViewModel(defaults: defaults, usarKeychain: false)
+    perfil.escolherAvatar(imagemURL)
+    #expect(perfil.avatarImagem != nil)
+
+    let recarregado = PerfilViewModel(defaults: defaults, usarKeychain: false)
+    #expect(recarregado.avatarImagem != nil)
+
+    recarregado.excluirDadosDaConta()
+    #expect(recarregado.avatarImagem == nil)
 }
 
 // MARK: - Estado tipado
@@ -71,11 +122,6 @@ func descricoesDasFasesDeProcessamento() {
     #expect(EstadoDoArquivo.processando(.salvando).descricao == "salvando…".localized)
 }
 
-@Test("O editor sugere um e-mail pessoal válido para membros da equipe")
-func emailSugeridoNoEditorDeInformacoes() {
-    #expect(EditorDeInformacoesDoCard.emailSugeridoDaEquipe == "joao.santos@email.com")
-}
-
 // MARK: - Formatação de tempo
 
 // Existiam catorze cópias disto em seis arquivos, metade com `%d:%02d` e metade
@@ -104,31 +150,15 @@ func tempoPorExtenso() {
     #expect(TimeInterval(42).faladoPorExtenso == "42 s")
 }
 
-@Test("Canal confiável permanece na identidade visual e acessível da fala")
+@Test("Os dois canais identificam quem fala na transcrição de uma chamada")
 func identidadeDaFalaPreservaCanal() {
-    let fala = FalaDeFalante(
-        id: UUID(),
-        falanteAcustico: "S1",
-        inicio: 42,
-        fim: 45,
-        palavras: [],
-        texto: "Vamos começar",
-        speaker: Speaker.eu,
-        trechoIds: []
-    )
+    let transcricao = TranscricaoParaLer.montar([
+        Trecho(start: 42, end: 45, texto: "Vamos começar", speaker: Speaker.eu),
+        Trecho(start: 46, end: 49, texto: "Vamos", speaker: Speaker.interlocutor),
+    ], importada: false)
 
-    #expect(LinhaDeFala.rotuloDoCanal(Speaker.eu) == "Eu · microfone".localized)
-    #expect(
-        LinhaDeFala.rotuloDoCanal(Speaker.interlocutor)
-            == "Interlocutor · áudio do sistema".localized
-    )
-    #expect(
-        LinhaDeFala.identidadeAcessivel(
-            fala,
-            falantePreservado: nil,
-            nomesDeVoz: ["S1": "Luca"]
-        ) == "\(LinhaDeFala.rotuloDoCanal(Speaker.eu)), Luca"
-    )
+    #expect(transcricao.falas.map { $0.voz?.id } == [Speaker.eu, Speaker.interlocutor])
+    #expect(transcricao.falas.map { $0.voz?.padrao } == ["Você".localized, "Interlocutor".localized])
 }
 
 // MARK: - Tema
@@ -321,11 +351,12 @@ func copiaSeguraPreservaODestinoQuandoFalha() throws {
 @Test("O rótulo de velocidade mostra o valor exato (V-21)")
 @MainActor
 func rotuloDeVelocidadeNaoArredonda() {
-    #expect(BarraDeAudioDaConversa.rotuloDeVelocidade(0.75) == "0.75x")
-    #expect(BarraDeAudioDaConversa.rotuloDeVelocidade(1) == "1x")
-    #expect(BarraDeAudioDaConversa.rotuloDeVelocidade(1.25) == "1.25x")
-    #expect(BarraDeAudioDaConversa.rotuloDeVelocidade(1.5) == "1.5x")
-    #expect(BarraDeAudioDaConversa.rotuloDeVelocidade(2) == "2x")
+    let virgula = FormatadorDeTempo.locale.decimalSeparator ?? "."
+    #expect(SeletorDeVelocidade.rotulo(0.75) == "0\(virgula)75×")
+    #expect(SeletorDeVelocidade.rotulo(1) == "1×")
+    #expect(SeletorDeVelocidade.rotulo(1.25) == "1\(virgula)25×")
+    #expect(SeletorDeVelocidade.rotulo(1.5) == "1\(virgula)5×")
+    #expect(SeletorDeVelocidade.rotulo(2) == "2×")
 }
 
 @Test("O prompt de nomes prioriza a ficha e o evento; contatos só completam (PS-03)")
@@ -361,4 +392,19 @@ func preferenciaDoPromptDeNomes() throws {
     #expect(!PromptDeEntidades.habilitado(em: defaults))
     defaults.set(true, forKey: PromptDeEntidades.chaveDaPreferencia)
     #expect(PromptDeEntidades.habilitado(em: defaults))
+}
+
+@Test("A hora usa sistema de 12 horas com AM/PM em inglês e mantém 24 horas em português")
+func horaRespeitaSistemaDe12E24Horas() throws {
+    let calendario = Calendar.current
+    let tarde = try #require(calendario.date(from: DateComponents(year: 2025, month: 3, day: 3, hour: 14, minute: 20)))
+    let manha = try #require(calendario.date(from: DateComponents(year: 2025, month: 3, day: 3, hour: 9, minute: 5)))
+    let normalizar = { (texto: String) in texto.replacingOccurrences(of: "\u{202F}", with: " ") }
+
+    #expect(FormatadorDeTempo.hora(tarde) == FormatadorDeTempo.hora(tarde, locale: FormatadorDeTempo.locale))
+    #expect(FormatadorDeTempo.hora(tarde, locale: Locale(identifier: "pt_BR")) == "14:20")
+    #expect(FormatadorDeTempo.hora(manha, locale: Locale(identifier: "pt_BR")) == "09:05")
+    #expect(normalizar(FormatadorDeTempo.hora(tarde, locale: Locale(identifier: "en_US"))) == "2:20 PM")
+    #expect(normalizar(FormatadorDeTempo.hora(tarde, locale: Locale(identifier: "en_US@hours=h12"))) == "2:20 PM")
+    #expect(normalizar(FormatadorDeTempo.hora(manha, locale: Locale(identifier: "en_US"))) == "9:05 AM")
 }
