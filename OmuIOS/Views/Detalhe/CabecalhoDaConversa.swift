@@ -91,11 +91,11 @@ struct CabecalhoDaConversa: View {
     private var quando: (visto: String, falado: String)? {
         guard let data = modelo.cartao?.criadoEm ?? modelo.conversa?.criadoEm else { return nil }
         let duracao = modelo.cartao?.duracao ?? modelo.conversa?.duracao ?? 0
-        let dia = FormatadorDeTempoIOS.dataComHora(data)
+        let dia = FormatadorDeTempo.dataComHora(data)
         guard duracao > 0 else { return (dia, dia) }
         return (
-            "\(dia) · \(FormatadorDeTempoIOS.duracao(duracao))",
-            "\(dia), \(FormatadorDeTempoIOS.falado(duracao))"
+            "\(dia) · \(FormatadorDeTempo.duracao(duracao))",
+            "\(dia), \(FormatadorDeTempo.falado(duracao))"
         )
     }
 

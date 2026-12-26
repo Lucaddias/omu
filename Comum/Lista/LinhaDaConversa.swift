@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Uma conversa na lista: título, prévia e quando foi. A situação só aparece
 /// quando pede atenção, e aí toma o lugar da prévia.
-struct LinhaDaConversaIOS: View {
+struct LinhaDaConversa: View {
     let cartao: CartaoDaConversa
     let situacao: SituacaoDaConversa
     let regua: ReguaDeDatas
     /// O grupo em que a linha está, para não repetir o que o título dele diz.
     var grupo: FaixaDeData?
     var pasta: String?
+    var andamento: AndamentoEstimado?
     var aoAgir: (SituacaoDaConversa.Acao) -> Void = { _ in }
 
     @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
@@ -19,28 +20,28 @@ struct LinhaDaConversaIOS: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(cartao.titulo)
-                .font(.headline)
-                .foregroundStyle(OmuIOSTema.texto)
+                .font(OmuTema.Tipo.destaque)
+                .foregroundStyle(OmuTema.texto)
                 .lineLimit(textoEnorme ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
 
             if situacao.pedeAtencao {
-                SituacaoNaLinhaIOS(situacao: situacao, aoAgir: aoAgir)
-                    .padding(.top, OmuIOSTema.Espaco.minimo)
+                SituacaoNaLinha(situacao: situacao, andamento: andamento, aoAgir: aoAgir)
+                    .padding(.top, OmuTema.Espaco.minimo)
             } else if !textoEnorme, let previa = cartao.previa {
                 Text(previa)
-                    .font(.subheadline)
-                    .foregroundStyle(OmuIOSTema.textoSecundario)
+                    .font(OmuTema.Tipo.apoio)
+                    .foregroundStyle(OmuTema.textoSecundario)
                     .lineLimit(2)
                     .padding(.top, 3)
             }
 
-            MetadadosDaConversaIOS(
+            MetadadosDaConversa(
                 quando: regua.quando(cartao.criadoEm, no: grupo),
-                duracao: FormatadorDeTempoIOS.duracao(cartao.duracao),
+                duracao: FormatadorDeTempo.duracao(cartao.duracao),
                 pasta: pasta
             )
-            .padding(.top, OmuIOSTema.Espaco.curto)
+            .padding(.top, OmuTema.Espaco.curto)
         }
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,8 +63,8 @@ struct LinhaDaConversaIOS: View {
     var valorFalado: String {
         [
             regua.quandoFalado(cartao.criadoEm),
-            FormatadorDeTempoIOS.falado(cartao.duracao),
-            pasta.map { "pasta \($0)" },
+            FormatadorDeTempo.falado(cartao.duracao),
+            pasta.map { "pasta %@".localized($0) },
             situacao.pedeAtencao ? situacao.motivoCurto : nil,
         ]
         .compactMap { $0 }.joined(separator: ", ")
@@ -72,7 +73,7 @@ struct LinhaDaConversaIOS: View {
 
 /// "21:47 · 1 min 36 s · Time". Em texto de acessibilidade, uma linha para
 /// cada coisa.
-struct MetadadosDaConversaIOS: View {
+struct MetadadosDaConversa: View {
     let quando: String
     let duracao: String?
     let pasta: String?
@@ -91,10 +92,10 @@ struct MetadadosDaConversaIOS: View {
                 texto.lineLimit(1)
             }
         }
-        .font(.system(.footnote, design: .rounded))
+        .font(OmuTema.Tipo.relogio)
         .monospacedDigit()
         .imageScale(.small)
-        .foregroundStyle(OmuIOSTema.textoSecundario)
+        .foregroundStyle(OmuTema.textoSecundario)
     }
 
     private var texto: Text {
@@ -105,8 +106,9 @@ struct MetadadosDaConversaIOS: View {
 }
 
 /// Em que pé está, numa linha. Falha traz o motivo e o botão que resolve.
-struct SituacaoNaLinhaIOS: View {
+struct SituacaoNaLinha: View {
     let situacao: SituacaoDaConversa
+    let andamento: AndamentoEstimado?
     let aoAgir: (SituacaoDaConversa.Acao) -> Void
 
     var body: some View {
@@ -114,12 +116,12 @@ struct SituacaoNaLinhaIOS: View {
             // Lado a lado quando cabe; em tela estreita ou texto grande, o
             // botão desce.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: OmuIOSTema.Espaco.curto) {
+                HStack(spacing: OmuTema.Espaco.curto) {
                     motivo.lineLimit(1)
-                    Spacer(minLength: OmuIOSTema.Espaco.curto)
+                    Spacer(minLength: OmuTema.Espaco.curto)
                     botao(acao)
                 }
-                VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.curto) {
+                VStack(alignment: .leading, spacing: OmuTema.Espaco.curto) {
                     motivo
                     botao(acao)
                 }
@@ -136,17 +138,17 @@ struct SituacaoNaLinhaIOS: View {
             } else if situacao.estaTrabalhando {
                 // Sobre um símbolo invisível, que tem a linha de base do texto.
                 Image(systemName: "circle").hidden().overlay {
-                    ProgressView().controlSize(.mini).tint(OmuIOSTema.destaqueEscuro)
+                    ProgressView().controlSize(.mini).tint(OmuTema.destaqueEscuro)
                 }
             } else {
                 Image(systemName: situacao.simbolo)
             }
-            Text(situacao.motivoCurto)
-                .foregroundStyle(situacao.falhou ? OmuIOSTema.texto : OmuIOSTema.textoSecundario)
+            TextoComAndamento(texto: situacao.motivoCurto, andamento: andamento)
+                .foregroundStyle(situacao.falhou ? OmuTema.texto : OmuTema.textoSecundario)
         }
-        .font(.subheadline)
+        .font(OmuTema.Tipo.apoio)
         .imageScale(.small)
-        .foregroundStyle(situacao.falhou ? OmuIOSTema.perigo : OmuIOSTema.destaqueEscuro)
+        .foregroundStyle(situacao.falhou ? OmuTema.perigo : OmuTema.destaqueEscuro)
     }
 
     private func botao(_ acao: SituacaoDaConversa.Acao) -> some View {
@@ -159,14 +161,14 @@ struct SituacaoNaLinhaIOS: View {
 struct EstiloDeBotaoNaLinha: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(OmuIOSTema.destaqueEscuro)
+            .font(OmuTema.Tipo.apoio.weight(.semibold))
+            .foregroundStyle(OmuTema.destaqueEscuro)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
-            .background(OmuIOSTema.destaqueSuave, in: Capsule())
+            .background(OmuTema.destaqueSuave, in: Capsule())
             .opacity(configuration.isPressed ? 0.65 : 1)
             .contentShape(Rectangle().inset(by: -6))
-            .animation(OmuIOSTema.Movimento.rapido, value: configuration.isPressed)
+            .animation(OmuTema.Movimento.rapido, value: configuration.isPressed)
     }
 }
 
@@ -183,12 +185,12 @@ extension SituacaoDaConversa {
     var motivoCurto: String {
         guard case let .falhou(falha) = self else { return titulo }
         return switch falha {
-        case .semPermissaoDeFala: "Falta permissão para transcrever"
-        case .idiomaIndisponivel: "O iPhone não reconhece este idioma"
-        case .faltaModelo: "Falta baixar o Whisper"
-        case .audioAusente: "O áudio não está neste aparelho"
-        case .resumo: "O resumo não saiu"
-        case .outra: "A transcrição não saiu"
+        case .semPermissaoDeFala: "Falta permissão para transcrever".localized
+        case .idiomaIndisponivel: "O iPhone não reconhece este idioma".localized
+        case .faltaModelo: "Falta baixar o Whisper".localized
+        case .audioAusente: "O áudio não está neste aparelho".localized
+        case .resumo: "O resumo não saiu".localized
+        case .outra: "A transcrição não saiu".localized
         }
     }
 }

@@ -104,7 +104,7 @@ private struct MenuDaConversa: View {
         }
         .renomearConversa(modelo, aberto: $renomeando)
         .sheet(isPresented: $movendo) { SeletorDePastaIOS(store: modelo.store, arquivoID: modelo.id) }
-        .sheet(isPresented: $nomeando) { QuemEQuemIOS(modelo: modelo) }
+        .sheet(isPresented: $nomeando) { QuemEQuem(modelo: modelo) }
     }
 
     private func transcrever() {

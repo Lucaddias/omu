@@ -6,7 +6,7 @@ import PapagaioCore
 /// guarda o resultado, para ele continuar na tela na volta de uma conversa.
 @MainActor
 @Observable
-final class BuscaDaBibliotecaIOS {
+final class BuscaNaBiblioteca {
     struct Resultado: Equatable {
         /// O termo que achou isto. Enquanto a pessoa digita mais, é ele que
         /// continua marcado, e não o que está no campo.

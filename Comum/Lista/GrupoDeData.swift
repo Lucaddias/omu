@@ -43,15 +43,15 @@ struct ReguaDeDatas: Equatable, Sendable {
 
     func titulo(de faixa: FaixaDeData, exemplo data: Date) -> String {
         switch faixa {
-        case .hoje: "Hoje"
-        case .ontem: "Ontem"
-        case .semana: "Últimos 7 dias"
-        case .trintaDias: "Últimos 30 dias"
+        case .hoje: "Hoje".localized
+        case .ontem: "Ontem".localized
+        case .semana: "Últimos 7 dias".localized
+        case .trintaDias: "Últimos 30 dias".localized
         case .mes:
             Self.comMaiuscula(
                 mesmoAno(data)
-                    ? data.formatted(.dateTime.month(.wide).locale(Self.locale))
-                    : data.formatted(.dateTime.month(.wide).year().locale(Self.locale))
+                    ? data.formatted(.dateTime.month(.wide).locale(FormatadorDeTempo.locale))
+                    : data.formatted(.dateTime.month(.wide).year().locale(FormatadorDeTempo.locale))
             )
         }
     }
@@ -62,30 +62,30 @@ struct ReguaDeDatas: Equatable, Sendable {
     /// inteira.
     func quando(_ data: Date, no grupo: FaixaDeData? = nil) -> String {
         let faixa = faixa(de: data)
-        let hora = FormatadorDeTempoIOS.hora(data)
+        let hora = FormatadorDeTempo.hora(data)
         switch faixa {
-        case .hoje: return grupo == faixa ? hora : "Hoje, \(hora)"
-        case .ontem: return grupo == faixa ? hora : "Ontem, \(hora)"
-        case .semana: return "\(data.formatted(.dateTime.weekday(.abbreviated).locale(Self.locale))), \(hora)"
+        case .hoje: return grupo == faixa ? hora : "Hoje, %@".localized(hora)
+        case .ontem: return grupo == faixa ? hora : "Ontem, %@".localized(hora)
+        case .semana: return "\(data.formatted(.dateTime.weekday(.abbreviated).locale(FormatadorDeTempo.locale))), \(hora)"
         case .trintaDias, .mes:
             return grupo == faixa || mesmoAno(data)
-                ? data.formatted(.dateTime.day().month(.abbreviated).locale(Self.locale))
-                : data.formatted(.dateTime.day().month(.abbreviated).year().locale(Self.locale))
+                ? data.formatted(.dateTime.day().month(.abbreviated).locale(FormatadorDeTempo.locale))
+                : data.formatted(.dateTime.day().month(.abbreviated).year().locale(FormatadorDeTempo.locale))
         }
     }
 
     /// Para o VoiceOver, sempre com o dia: quem percorre a lista por linhas
     /// não ouve o título do grupo de novo.
     func quandoFalado(_ data: Date) -> String {
-        let hora = FormatadorDeTempoIOS.hora(data)
+        let hora = FormatadorDeTempo.hora(data)
         switch faixa(de: data) {
-        case .hoje: return "Hoje, \(hora)"
-        case .ontem: return "Ontem, \(hora)"
-        case .semana: return "\(Self.comMaiuscula(data.formatted(.dateTime.weekday(.wide).locale(Self.locale)))), \(hora)"
+        case .hoje: return "Hoje, %@".localized(hora)
+        case .ontem: return "Ontem, %@".localized(hora)
+        case .semana: return "\(Self.comMaiuscula(data.formatted(.dateTime.weekday(.wide).locale(FormatadorDeTempo.locale)))), \(hora)"
         case .trintaDias, .mes:
             return mesmoAno(data)
-                ? data.formatted(.dateTime.day().month(.wide).locale(Self.locale))
-                : data.formatted(.dateTime.day().month(.wide).year().locale(Self.locale))
+                ? data.formatted(.dateTime.day().month(.wide).locale(FormatadorDeTempo.locale))
+                : data.formatted(.dateTime.day().month(.wide).year().locale(FormatadorDeTempo.locale))
         }
     }
 
@@ -94,10 +94,9 @@ struct ReguaDeDatas: Equatable, Sendable {
     }
 
     private static func comMaiuscula(_ texto: String) -> String {
-        texto.prefix(1).uppercased(with: locale) + texto.dropFirst()
+        texto.prefix(1).uppercased(with: FormatadorDeTempo.locale) + texto.dropFirst()
     }
 
-    private static let locale = Locale(identifier: "pt_BR")
 }
 
 /// As conversas de uma mesma faixa, na ordem em que entraram na biblioteca.

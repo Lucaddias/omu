@@ -7,12 +7,12 @@ struct FlutuantesDaConversa: View {
     let modelo: ModeloDoDetalhe
 
     var body: some View {
-        VStack(spacing: OmuIOSTema.Espaco.curto) {
+        VStack(spacing: OmuTema.Espaco.curto) {
             VoltarAoPonto(modelo: modelo)
             PlayerDaConversa(modelo: modelo)
         }
-        .padding(.horizontal, OmuIOSTema.Espaco.medio)
-        .padding(.bottom, OmuIOSTema.Espaco.curto)
+        .padding(.horizontal, OmuTema.Espaco.medio)
+        .padding(.bottom, OmuTema.Espaco.curto)
         .frame(maxWidth: .infinity)
     }
 }
@@ -29,19 +29,19 @@ private struct VoltarAoPonto: View {
         Group {
             if aparece {
                 Button("Voltar ao ponto", systemImage: "arrow.uturn.backward") { modelo.voltarAoPonto() }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(OmuIOSTema.destaqueEscuro)
-                    .padding(.horizontal, OmuIOSTema.Espaco.largo)
+                    .font(OmuTema.Tipo.nota.weight(.semibold))
+                    .foregroundStyle(OmuTema.destaqueEscuro)
+                    .padding(.horizontal, OmuTema.Espaco.largo)
                     .frame(minHeight: 36)
-                    .background(OmuIOSTema.superficie, in: Capsule())
+                    .background(OmuTema.superficie, in: Capsule())
                     .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
-                    .frame(minHeight: OmuIOSTema.alvoDeToque)
+                    .frame(minHeight: OmuTema.alvoDeToque)
                     .contentShape(.rect)
                     .buttonStyle(.plain)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(OmuIOSTema.Movimento.padrao, value: aparece)
+        .animation(OmuTema.Movimento.padrao, value: aparece)
     }
 }
 
@@ -53,8 +53,8 @@ struct PlayerDaConversa: View {
     var body: some View {
         if modelo.leitura.lendo {
             faixa {
-                Image(systemName: "speaker.wave.2.fill").foregroundStyle(OmuIOSTema.destaqueEscuro)
-                aviso("Lendo em voz alta")
+                Image(systemName: "speaker.wave.2.fill").foregroundStyle(OmuTema.destaqueEscuro)
+                aviso("Lendo em voz alta".localized)
                 Button("Parar") { modelo.leitura.parar() }.buttonStyle(.omuSecundario)
             }
         } else {
@@ -63,22 +63,30 @@ struct PlayerDaConversa: View {
                 ControlesDoPlayer(modelo: modelo)
             case .procurando:
                 // Reserva o lugar: o conteúdo não pula quando o áudio abre.
-                faixa { Color.clear.frame(height: OmuIOSTema.alvoDeToque) }
+                faixa { Color.clear.frame(height: OmuTema.alvoDeToque) }
                     .opacity(0.6)
                     .accessibilityHidden(true)
             case .baixando:
                 faixa {
-                    ProgressView().tint(OmuIOSTema.destaqueEscuro)
-                    aviso("Baixando o áudio do iCloud…")
+                    ProgressView().tint(OmuTema.destaqueEscuro)
+                    aviso("Baixando o áudio do iCloud…".localized)
                 }
                 .accessibilityElement(children: .combine)
             case .foraDaqui(podeBaixar: true):
                 faixa {
-                    aviso("O áudio não está neste aparelho")
+                    aviso("O áudio não está %@".localized(Plataforma.aqui))
                     Button("Baixar") { modelo.baixarAudio() }
                         .buttonStyle(.omuSecundario)
                         .accessibilityLabel("Baixar o áudio do iCloud")
                 }
+            #if os(macOS)
+            case .foraDaqui(podeBaixar: false), .ilegivel:
+                faixa {
+                    Image(systemName: "speaker.slash").foregroundStyle(OmuTema.textoSecundario)
+                    aviso(modelo.loja.porqueSemAudio(modelo.id)).padding(.vertical, 5)
+                }
+                .accessibilityElement(children: .combine)
+            #endif
             case .foraDaqui, .comQuemGravou, .semAudio, .ilegivel:
                 EmptyView()
             }
@@ -87,28 +95,28 @@ struct PlayerDaConversa: View {
 
     private func aviso(_ texto: String) -> some View {
         Text(texto)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(OmuIOSTema.texto)
+            .font(OmuTema.Tipo.apoio.weight(.medium))
+            .foregroundStyle(OmuTema.texto)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func faixa(@ViewBuilder _ conteudo: () -> some View) -> some View {
-        HStack(spacing: OmuIOSTema.Espaco.medio, content: conteudo)
-            .padding(.leading, OmuIOSTema.Espaco.largo)
-            .padding(.trailing, OmuIOSTema.Espaco.curto)
+        HStack(spacing: OmuTema.Espaco.medio, content: conteudo)
+            .padding(.leading, OmuTema.Espaco.largo)
+            .padding(.trailing, OmuTema.Espaco.curto)
             .padding(.vertical, 6)
-            .frame(maxWidth: OmuIOSTema.Largura.barra)
+            .frame(maxWidth: OmuTema.Largura.barra)
             .fundoDoPlayer()
     }
 }
 
 extension View {
     func fundoDoPlayer() -> some View {
-        background(OmuIOSTema.superficie, in: .rect(cornerRadius: 28, style: .continuous))
+        background(OmuTema.superficie, in: .rect(cornerRadius: 28, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .strokeBorder(OmuIOSTema.borda.opacity(0.45), lineWidth: 0.5)
+                    .strokeBorder(OmuTema.borda.opacity(0.45), lineWidth: 0.5)
             }
             .shadow(color: .black.opacity(0.13), radius: 14, y: 4)
     }
@@ -130,7 +138,7 @@ private struct ControlesDoPlayer: View {
             if tamanhoDoTexto.isAccessibilitySize {
                 VStack(spacing: 0) {
                     linhaDoTempo
-                    HStack(spacing: OmuIOSTema.Espaco.medio) {
+                    HStack(spacing: OmuTema.Espaco.medio) {
                         botaoDeTocar
                         botaoDeVoltar
                         Spacer(minLength: 0)
@@ -139,21 +147,27 @@ private struct ControlesDoPlayer: View {
                     }
                 }
             } else {
-                HStack(spacing: OmuIOSTema.Espaco.minimo) {
+                HStack(spacing: OmuTema.Espaco.minimo) {
                     botaoDeTocar
                     botaoDeVoltar
+                    #if os(macOS)
+                    botaoDeAvancar
+                    #endif
                     linhaDoTempo
                     RelogioDoPlayer(escuta: escuta, arrasto: arrasto)
                     SeletorDeVelocidade(escuta: escuta)
+                    #if os(macOS)
+                    VolumeDoPlayer(escuta: escuta)
+                    #endif
                 }
             }
         }
         // Os controles têm lugar fixo: passando disto, o visor ampliado mostra.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(6)
-        .frame(maxWidth: OmuIOSTema.Largura.barra)
+        .frame(maxWidth: OmuTema.Largura.barra)
         .fundoDoPlayer()
-        .animation(OmuIOSTema.Movimento.rapido, value: arrasto == nil)
+        .animation(OmuTema.Movimento.rapido, value: arrasto == nil)
     }
 
     private var botaoDeTocar: some View {
@@ -161,31 +175,44 @@ private struct ControlesDoPlayer: View {
             Image(systemName: escuta.tocando ? "pause.fill" : "play.fill")
                 .font(.system(size: 18, weight: .bold))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(OmuIOSTema.textoSobrePrimario)
-                .frame(width: OmuIOSTema.alvoDeToque, height: OmuIOSTema.alvoDeToque)
-                .background(OmuIOSTema.preenchimentoPrimario, in: Circle())
+                .foregroundStyle(OmuTema.textoSobrePrimario)
+                .frame(width: OmuTema.alvoDeToque, height: OmuTema.alvoDeToque)
+                .background(OmuTema.preenchimentoPrimario, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(escuta.tocando ? "Pausar" : "Tocar")
+        .accessibilityLabel(escuta.tocando ? "Pausar".localized : "Tocar".localized)
     }
 
     private var botaoDeVoltar: some View {
-        Button { escuta.andar(-10) } label: {
-            Image(systemName: "gobackward.10")
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(OmuIOSTema.texto)
-                .frame(width: OmuIOSTema.alvoDeToque, height: OmuIOSTema.alvoDeToque)
+        saltar(-10, simbolo: "gobackward.10", rotulo: "Voltar 10 segundos".localized)
+    }
+
+    #if os(macOS)
+    private var botaoDeAvancar: some View {
+        saltar(10, simbolo: "goforward.10", rotulo: "Avançar 10 segundos".localized)
+    }
+    #endif
+
+    private func saltar(_ segundos: TimeInterval, simbolo: String, rotulo: String) -> some View {
+        Button { escuta.andar(segundos) } label: {
+            Image(systemName: simbolo)
+                .font(.system(size: Plataforma.comTeclado ? 17 : 20, weight: .medium))
+                .foregroundStyle(OmuTema.texto)
+                .frame(width: OmuTema.alvoDeToque, height: OmuTema.alvoDeToque)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Voltar 10 segundos")
+        #if os(macOS)
+        .help(rotulo)
+        #endif
+        .accessibilityLabel(rotulo)
     }
 
     private var linhaDoTempo: some View {
         LinhaDoTempo(escuta: escuta, notas: modelo.notas.lista, arrasto: $arrasto)
             .frame(minWidth: 60, maxWidth: .infinity)
-            .frame(height: OmuIOSTema.alvoDeToque)
+            .frame(height: OmuTema.alvoDeToque)
     }
 
     /// Arrastar às cegas por duas horas de reunião não acha nada: aqui aparece
@@ -193,27 +220,27 @@ private struct ControlesDoPlayer: View {
     private func espiada(_ instante: TimeInterval) -> some View {
         let fala = escuta.trechoFalado(em: instante)
         return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: OmuIOSTema.Espaco.curto) {
-                Text(FormatadorDeTempoIOS.relogio(instante))
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+            HStack(spacing: OmuTema.Espaco.curto) {
+                Text(FormatadorDeTempo.relogio(instante))
+                    .font(OmuTema.Tipo.relogioGrande)
                     .monospacedDigit()
-                    .foregroundStyle(OmuIOSTema.texto)
+                    .foregroundStyle(OmuTema.texto)
                 if let voz = fala?.voz {
                     Text(modelo.vozes.nome(de: voz))
-                        .font(.subheadline.weight(.semibold))
+                        .font(OmuTema.Tipo.apoio.weight(.semibold))
                         .foregroundStyle(voz.cor)
                 }
             }
             if let fala {
                 Text(fala.texto)
-                    .font(.subheadline)
-                    .foregroundStyle(OmuIOSTema.textoSecundario)
+                    .font(OmuTema.Tipo.apoio)
+                    .foregroundStyle(OmuTema.textoSecundario)
                     .lineLimit(2, reservesSpace: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, OmuIOSTema.Espaco.medio)
-        .padding(.top, OmuIOSTema.Espaco.curto)
+        .padding(.horizontal, OmuTema.Espaco.medio)
+        .padding(.top, OmuTema.Espaco.curto)
         .transition(.opacity)
         .accessibilityHidden(true)
     }
@@ -226,12 +253,12 @@ private struct RelogioDoPlayer: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            Text(FormatadorDeTempoIOS.relogio(arrasto ?? TimeInterval(escuta.segundo)))
-                .font(.system(.footnote, design: .rounded, weight: .semibold))
-                .foregroundStyle(OmuIOSTema.texto)
-            Text(FormatadorDeTempoIOS.relogio(escuta.duracao))
-                .font(.system(.caption2, design: .rounded))
-                .foregroundStyle(OmuIOSTema.textoSecundario)
+            Text(FormatadorDeTempo.relogio(arrasto ?? TimeInterval(escuta.segundo)))
+                .font(OmuTema.Tipo.relogio.weight(.semibold))
+                .foregroundStyle(OmuTema.texto)
+            Text(FormatadorDeTempo.relogio(escuta.duracao))
+                .font(OmuTema.Tipo.relogioMiudo)
+                .foregroundStyle(OmuTema.textoSecundario)
         }
         .monospacedDigit()
         .fixedSize()
@@ -240,7 +267,7 @@ private struct RelogioDoPlayer: View {
     }
 }
 
-private struct SeletorDeVelocidade: View {
+struct SeletorDeVelocidade: View {
     let escuta: EscutaDaConversa
 
     var body: some View {
@@ -250,25 +277,89 @@ private struct SeletorDeVelocidade: View {
             }
         } label: {
             Text(Self.rotulo(escuta.velocidade))
-                .font(.system(.footnote, design: .rounded, weight: .bold))
+                .font(OmuTema.Tipo.relogio.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(OmuIOSTema.destaqueEscuro)
+                .foregroundStyle(OmuTema.destaqueEscuro)
                 .lineLimit(1)
                 .fixedSize()
-                .frame(minWidth: OmuIOSTema.alvoDeToque, minHeight: OmuIOSTema.alvoDeToque)
+                .frame(minWidth: OmuTema.alvoDeToque, minHeight: OmuTema.alvoDeToque)
                 .contentShape(.rect)
         }
+        #if os(macOS)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        #endif
         .accessibilityLabel("Velocidade")
         .accessibilityValue(Self.falada(escuta.velocidade))
     }
 
     static func numero(_ valor: Float) -> String {
-        Double(valor).formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "pt_BR")))
+        Double(valor).formatted(.number.precision(.fractionLength(0...2)).locale(FormatadorDeTempo.locale))
     }
 
     static func rotulo(_ valor: Float) -> String { "\(numero(valor))×" }
-    static func falada(_ valor: Float) -> String { valor == 1 ? "Normal" : "\(numero(valor)) vezes" }
+    static func falada(_ valor: Float) -> String { valor == 1 ? "Normal".localized : "%@ vezes".localized(numero(valor)) }
 }
+
+#if os(macOS)
+/// O alto-falante cala com um clique, e a régua só aparece com o ponteiro por perto.
+private struct VolumeDoPlayer: View {
+    let escuta: EscutaDaConversa
+    @State private var comPonteiro = false
+    /// Para o segundo clique devolver o som onde ele estava.
+    @State private var antesDeCalar: Float = 1
+
+    private var simbolo: String {
+        switch escuta.volume {
+        case 0: "speaker.slash.fill"
+        case ..<0.5: "speaker.wave.1.fill"
+        default: "speaker.wave.2.fill"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: alternar) {
+                Image(systemName: simbolo)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(OmuTema.textoSecundario)
+                    .frame(width: OmuTema.alvoDeToque, height: OmuTema.alvoDeToque)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Volume: %@".localized(porcentagem))
+            .accessibilityLabel("Volume".localized)
+            .accessibilityValue(porcentagem)
+            .accessibilityAdjustableAction { escuta.definirVolume(escuta.volume + ($0 == .increment ? 0.1 : -0.1)) }
+            if comPonteiro {
+                Slider(value: Binding { escuta.volume } set: { escuta.definirVolume($0) }, in: 0...1)
+                    .controlSize(.mini)
+                    .frame(width: 72)
+                    .padding(.trailing, OmuTema.Espaco.curto)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(.rect)
+        .onHover { dentro in withAnimation(OmuTema.Movimento.rapido) { comPonteiro = dentro } }
+        .rodaDoMouse { passos in escuta.definirVolume(escuta.volume + Float(passos) * 0.03) }
+    }
+
+    private var porcentagem: String {
+        Double(escuta.volume).formatted(.percent.precision(.fractionLength(0)).locale(FormatadorDeTempo.locale))
+    }
+
+    private func alternar() {
+        if escuta.volume > 0 {
+            antesDeCalar = escuta.volume
+            escuta.definirVolume(0)
+        } else {
+            escuta.definirVolume(antesDeCalar)
+        }
+    }
+}
+#endif
 
 /// A onda como linha do tempo. É a única view que lê a posição exata, dez
 /// vezes por segundo.
@@ -294,7 +385,7 @@ private struct LinhaDoTempo: View {
         .accessibilityElement()
         .accessibilityLabel("Posição do áudio")
         .accessibilityValue(
-            "\(FormatadorDeTempoIOS.falado(TimeInterval(escuta.segundo))) de \(FormatadorDeTempoIOS.falado(duracao))"
+            "%@ de %@".localized(FormatadorDeTempo.falado(TimeInterval(escuta.segundo)), FormatadorDeTempo.falado(duracao))
         )
         .accessibilityAdjustableAction { direcao in
             switch direcao {
@@ -348,18 +439,18 @@ struct DesenhoDaOnda: View {
         GeometryReader { area in
             let largura = area.size.width
             ZStack(alignment: .leading) {
-                BarrasDaOnda(picos: picos).fill(OmuIOSTema.textoSecundario.opacity(0.34))
-                BarrasDaOnda(picos: picos).fill(OmuIOSTema.destaqueEscuro)
+                BarrasDaOnda(picos: picos).fill(OmuTema.textoSecundario.opacity(0.34))
+                BarrasDaOnda(picos: picos).fill(OmuTema.destaqueEscuro)
                     .mask(alignment: .leading) { Rectangle().frame(width: largura * fracao) }
                 ForEach(marcas, id: \.self) { marca in
                     Circle()
-                        .fill(marca.critica ? OmuIOSTema.aviso : OmuIOSTema.destaque)
+                        .fill(marca.critica ? OmuTema.aviso : OmuTema.destaque)
                         .frame(width: 5, height: 5)
                         .position(x: min(max(2.5, largura * marca.posicao), largura - 2.5), y: 3)
                 }
                 if arrastando {
                     Capsule()
-                        .fill(OmuIOSTema.texto)
+                        .fill(OmuTema.texto)
                         .frame(width: 2, height: area.size.height - 6)
                         .position(x: largura * fracao, y: area.size.height / 2)
                 }

@@ -11,13 +11,14 @@ struct SecaoDoResumo: View {
             if modelo.carga == .carregando {
                 Esqueleto(linhas: 6)
             } else if let resumo = modelo.conversa?.resumo {
-                VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.amplo) {
+                VStack(alignment: .leading, spacing: OmuTema.Espaco.amplo) {
                     if modelo.situacao.pedeAtencao { SituacaoNaSecao(modelo: modelo) }
                     visaoGeral(resumo)
                     if !resumo.proximosPassos.isEmpty { proximosPassos(resumo) }
                     if !resumo.temas.isEmpty { temas(resumo) }
                     if !resumo.citacoes.isEmpty { citacoes(resumo) }
                 }
+                .selecionavelNoMac()
             } else if modelo.situacao == .semResumo || modelo.situacao == .pronta {
                 ConviteParaResumir(modelo: modelo)
             } else {
@@ -27,17 +28,17 @@ struct SecaoDoResumo: View {
         .paginaDoDetalhe()
     }
 
-    private func texto(_ texto: String, em lugar: OcorrenciaIOS.Lugar) -> Text {
+    private func texto(_ texto: String, em lugar: OcorrenciaNaConversa.Lugar) -> Text {
         Text(TextoMarcado.montar(
             texto, faixas: modelo.busca.faixas[lugar] ?? [], atual: modelo.busca.faixaAtual(em: lugar)
         ))
     }
 
     private func bloco(_ titulo: String, @ViewBuilder conteudo: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.medio) {
+        VStack(alignment: .leading, spacing: OmuTema.Espaco.medio) {
             Text(titulo)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(OmuIOSTema.texto)
+                .font(OmuTema.Tipo.secao)
+                .foregroundStyle(OmuTema.texto)
                 .accessibilityAddTraits(.isHeader)
             conteudo()
         }
@@ -46,63 +47,63 @@ struct SecaoDoResumo: View {
 
     private func visaoGeral(_ resumo: Resumo) -> some View {
         texto(resumo.visaoGeral, em: .visaoGeral)
-            .font(.body)
+            .font(OmuTema.Tipo.leitura)
             .lineSpacing(6)
-            .foregroundStyle(OmuIOSTema.texto)
+            .foregroundStyle(OmuTema.texto)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
-            .id(OcorrenciaIOS.Lugar.visaoGeral)
+            .id(OcorrenciaNaConversa.Lugar.visaoGeral)
     }
 
     private func proximosPassos(_ resumo: Resumo) -> some View {
-        bloco("Próximos passos") {
+        bloco("Próximos passos".localized) {
             ForEach(Array(resumo.proximosPassos.enumerated()), id: \.offset) { indice, passo in
-                HStack(alignment: .firstTextBaseline, spacing: OmuIOSTema.Espaco.medio) {
+                HStack(alignment: .firstTextBaseline, spacing: OmuTema.Espaco.medio) {
                     Image(systemName: "arrow.right")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(OmuIOSTema.destaqueEscuro)
+                        .font(OmuTema.Tipo.nota.weight(.bold))
+                        .foregroundStyle(OmuTema.destaqueEscuro)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         texto(passo.descricao, em: .passo(indice))
-                            .font(.body)
+                            .font(OmuTema.Tipo.leitura)
                             .lineSpacing(3)
-                            .foregroundStyle(OmuIOSTema.texto)
+                            .foregroundStyle(OmuTema.texto)
                         if let responsavel = passo.responsavel, !responsavel.isEmpty {
                             texto(responsavel, em: .responsavel(indice))
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(OmuIOSTema.textoSecundario)
+                                .font(OmuTema.Tipo.apoio.weight(.medium))
+                                .foregroundStyle(OmuTema.textoSecundario)
                                 .accessibilityLabel("Responsável: \(responsavel)")
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
-                .id(OcorrenciaIOS.Lugar.passo(indice))
+                .id(OcorrenciaNaConversa.Lugar.passo(indice))
             }
         }
     }
 
     private func temas(_ resumo: Resumo) -> some View {
-        bloco("Temas") {
+        bloco("Temas".localized) {
             ForEach(Array(resumo.temas.enumerated()), id: \.offset) { indice, tema in
                 VStack(alignment: .leading, spacing: 2) {
                     texto(tema.titulo, em: .tema(indice))
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(OmuIOSTema.texto)
+                        .font(OmuTema.Tipo.leitura.weight(.semibold))
+                        .foregroundStyle(OmuTema.texto)
                     texto(tema.detalhe, em: .detalheDoTema(indice))
-                        .font(.body)
+                        .font(OmuTema.Tipo.leitura)
                         .lineSpacing(4)
-                        .foregroundStyle(OmuIOSTema.textoSecundario)
+                        .foregroundStyle(OmuTema.textoSecundario)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-                .id(OcorrenciaIOS.Lugar.tema(indice))
+                .id(OcorrenciaNaConversa.Lugar.tema(indice))
             }
         }
     }
 
     private func citacoes(_ resumo: Resumo) -> some View {
-        bloco("Citações") {
+        bloco("Citações".localized) {
             ForEach(Array(resumo.citacoes.enumerated()), id: \.offset) { indice, citacao in
                 LinhaDaCitacao(
                     modelo: modelo, citacao: citacao,
@@ -110,7 +111,7 @@ struct SecaoDoResumo: View {
                     // As aspas ficam fora: a marca da busca conta os bytes da citação.
                     texto: Text("“\(texto(citacao.texto, em: .citacao(indice)))”")
                 )
-                .id(OcorrenciaIOS.Lugar.citacao(indice))
+                .id(OcorrenciaNaConversa.Lugar.citacao(indice))
             }
         }
     }
@@ -126,26 +127,26 @@ private struct LinhaDaCitacao: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             texto
-                .font(.body.italic())
+                .font(OmuTema.Tipo.leitura.italic())
                 .lineSpacing(4)
-                .foregroundStyle(OmuIOSTema.texto)
+                .foregroundStyle(OmuTema.texto)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: OmuIOSTema.Espaco.curto) {
+            HStack(spacing: OmuTema.Espaco.curto) {
                 if let voz {
                     Text(modelo.vozes.nome(de: voz))
-                        .font(.subheadline.weight(.semibold))
+                        .font(OmuTema.Tipo.apoio.weight(.semibold))
                         .foregroundStyle(voz.cor)
                 }
                 if let inicio = citacao.start { InstanteDoAudio(modelo: modelo, instante: inicio) }
             }
-            .frame(minHeight: OmuIOSTema.alvoDeToque)
+            .frame(minHeight: OmuTema.alvoDeToque)
         }
-        .padding(.leading, OmuIOSTema.Espaco.largo)
+        .padding(.leading, OmuTema.Espaco.largo)
         .overlay(alignment: .leading) {
             Capsule()
-                .fill(voz?.cor ?? OmuIOSTema.borda)
+                .fill(voz?.cor ?? OmuTema.borda)
                 .frame(width: 3)
-                .padding(.bottom, OmuIOSTema.Espaco.medio)
+                .padding(.bottom, OmuTema.Espaco.medio)
         }
     }
 }
@@ -159,23 +160,23 @@ struct InstanteDoAudio: View {
     var body: some View {
         if modelo.escuta.audio == .pronto {
             Button { modelo.ouvir(de: instante) } label: {
-                Label(FormatadorDeTempoIOS.relogio(instante), systemImage: "play.fill")
+                Label(FormatadorDeTempo.relogio(instante), systemImage: "play.fill")
                     .labelStyle(InstanteCompacto())
-                    .foregroundStyle(OmuIOSTema.destaqueEscuro)
+                    .foregroundStyle(OmuTema.destaqueEscuro)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(OmuIOSTema.destaqueSuave, in: Capsule())
-                    .frame(minHeight: OmuIOSTema.alvoDeToque)
+                    .background(OmuTema.destaqueSuave, in: Capsule())
+                    .frame(minHeight: OmuTema.alvoDeToque)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Ouvir em \(FormatadorDeTempoIOS.falado(instante))")
+            .accessibilityLabel("Ouvir em \(FormatadorDeTempo.falado(instante))")
         } else {
-            Text(FormatadorDeTempoIOS.relogio(instante))
-                .font(.system(.footnote, design: .rounded))
+            Text(FormatadorDeTempo.relogio(instante))
+                .font(OmuTema.Tipo.relogio)
                 .monospacedDigit()
-                .foregroundStyle(OmuIOSTema.textoSecundario)
-                .accessibilityLabel(FormatadorDeTempoIOS.falado(instante))
+                .foregroundStyle(OmuTema.textoSecundario)
+                .accessibilityLabel(FormatadorDeTempo.falado(instante))
         }
     }
 
@@ -184,7 +185,7 @@ struct InstanteDoAudio: View {
             HStack(spacing: 5) {
                 configuration.icon.font(.system(size: 9, weight: .bold))
                 configuration.title
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .font(OmuTema.Tipo.relogio.weight(.semibold))
                     .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize()
@@ -198,43 +199,37 @@ struct InstanteDoAudio: View {
 private struct ConviteParaResumir: View {
     let modelo: ModeloDoDetalhe
 
-    private var disponibilidade: DisponibilidadeDaNuvemPrivada { NuvemPrivada.disponibilidade }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.largo) {
-            VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.curto) {
+        let oferta = modelo.loja.ofertaDeResumo
+        VStack(alignment: .leading, spacing: OmuTema.Espaco.largo) {
+            VStack(alignment: .leading, spacing: OmuTema.Espaco.curto) {
                 Text("Esta conversa ainda não tem resumo")
-                    .font(.headline)
-                    .foregroundStyle(OmuIOSTema.texto)
-                Text("Visão geral, próximos passos e temas, a partir da transcrição. O texto vai para a nuvem privada da Apple, sem o áudio.")
-                    .font(.subheadline)
-                    .foregroundStyle(OmuIOSTema.textoSecundario)
+                    .font(OmuTema.Tipo.destaque)
+                    .foregroundStyle(OmuTema.texto)
+                Text(oferta.explicacao)
+                    .font(OmuTema.Tipo.apoio)
+                    .foregroundStyle(OmuTema.textoSecundario)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !modelo.podeEditar {
-                aviso("Quem resume é a pessoa que gravou.", simbolo: "person.2")
-            } else if disponibilidade != .disponivel {
-                aviso(disponibilidade.mensagem, simbolo: "icloud.slash")
+                aviso("Quem resume é a pessoa que gravou.".localized, simbolo: "person.2")
+            } else if let impedimento = oferta.impedimento {
+                aviso(impedimento.texto, simbolo: impedimento.simbolo)
             } else {
-                Button("Resumir conversa", systemImage: "sparkles") { modelo.store.processador.resumir(modelo.id) }
+                Button("Resumir conversa", systemImage: "sparkles") { modelo.loja.resumir(modelo.id) }
                     .buttonStyle(.omuPrincipal(larguraTotal: true))
-                if NuvemPrivada.cota.limiteAtingido { aviso(limite, simbolo: "hourglass") }
+                if let ressalva = oferta.ressalva { aviso(ressalva.texto, simbolo: ressalva.simbolo) }
             }
         }
-        .padding(OmuIOSTema.Espaco.largo)
+        .padding(OmuTema.Espaco.largo)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cartaoOmu()
     }
 
-    private var limite: String {
-        guard let volta = NuvemPrivada.cota.reiniciaEm else { return "O limite de hoje acabou." }
-        return "O limite de hoje acabou. Volta \(FormatadorDeTempoIOS.dataComHora(volta).lowercased())."
-    }
-
     private func aviso(_ texto: String, simbolo: String) -> some View {
         Label(texto, systemImage: simbolo)
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(OmuIOSTema.textoSecundario)
+            .font(OmuTema.Tipo.nota.weight(.medium))
+            .foregroundStyle(OmuTema.textoSecundario)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -3,11 +3,6 @@ import Observation
 import PapagaioCore
 import UIKit
 
-@MainActor
-protocol FazSomIOS: AnyObject {
-    func calar()
-}
-
 /// Junta as peças do app e cuida do que atravessa mais de uma: abrir,
 /// concluir uma gravação, trocar de espaço, voltar do segundo plano.
 @MainActor
@@ -268,7 +263,7 @@ final class OmuIOSStore {
     // MARK: - Reprodução
 
     /// A conversa aberta, que pode estar tocando ou sendo lida em voz alta.
-    @ObservationIgnored weak var fonteDeSom: (any FazSomIOS)?
+    @ObservationIgnored weak var fonteDeSom: (any FazSom)?
 
     /// Para quem precisa de silêncio: começar a gravar ou trocar de aba.
     func calar() {

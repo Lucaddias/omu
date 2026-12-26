@@ -2,7 +2,7 @@ import Foundation
 import PapagaioCore
 
 /// Etapa do trabalho em andamento numa conversa.
-enum FaseDeProcessamentoIOS: Equatable, Sendable {
+enum FaseDoProcessamento: Equatable, Sendable {
     case naFila
     case transcrevendo
     case separandoVozes
@@ -20,11 +20,11 @@ enum FaseDeProcessamentoIOS: Equatable, Sendable {
 
     var texto: String {
         switch self {
-        case .naFila: "Na fila para transcrever"
-        case .transcrevendo: "Transcrevendo…"
-        case .separandoVozes: "Separando as vozes…"
-        case .resumindo: "Resumindo…"
-        case .salvando: "Salvando…"
+        case .naFila: "Na fila para transcrever".localized
+        case .transcrevendo: "Transcrevendo…".localized
+        case .separandoVozes: "Separando as vozes…".localized
+        case .resumindo: "Resumindo…".localized
+        case .salvando: "Salvando…".localized
         }
     }
 
@@ -41,7 +41,7 @@ enum FaseDeProcessamentoIOS: Equatable, Sendable {
 
 /// Por que uma conversa parou no meio do caminho. Fica guardado: quem reabre
 /// o app no dia seguinte ainda vê o motivo e o botão certo.
-enum FalhaDeProcessamentoIOS: Equatable, Sendable, Codable {
+enum FalhaDoProcessamento: Equatable, Sendable, Codable {
     case semPermissaoDeFala
     case idiomaIndisponivel
     case faltaModelo
@@ -68,12 +68,14 @@ enum FalhaDeProcessamentoIOS: Equatable, Sendable, Codable {
 enum SituacaoDaConversa: Equatable {
     case pronta
     case semResumo
-    case trabalhando(FaseDeProcessamentoIOS)
+    case trabalhando(FaseDoProcessamento)
     /// Ainda sem transcrição e sem ninguém trabalhando nela aqui. Acontece
     /// com conversas gravadas em outro aparelho.
     case esperando
     case semFala
-    case falhou(FalhaDeProcessamentoIOS)
+    /// Transcrita, com o resumo esperando rede ou cota. Sai sozinho; o texto é o motivo.
+    case resumoAdiado(String)
+    case falhou(FalhaDoProcessamento)
 
     /// O que a pessoa pode fazer agora.
     enum Acao: Equatable {
@@ -81,11 +83,11 @@ enum SituacaoDaConversa: Equatable {
 
         var titulo: String {
             switch self {
-            case .transcrever: "Tentar de novo"
-            case .resumir: "Tentar de novo"
-            case .abrirAjustesDoIOS: "Abrir Ajustes"
-            case .escolherTranscricao: "Ver opções"
-            case .baixarModelo: "Baixar modelo"
+            case .transcrever: "Tentar de novo".localized
+            case .resumir: "Tentar de novo".localized
+            case .abrirAjustesDoIOS: "Abrir Ajustes".localized
+            case .escolherTranscricao: "Ver opções".localized
+            case .baixarModelo: "Baixar modelo".localized
             }
         }
     }
@@ -94,7 +96,7 @@ enum SituacaoDaConversa: Equatable {
     var pedeAtencao: Bool {
         switch self {
         case .pronta, .semResumo, .semFala: false
-        case .trabalhando, .esperando, .falhou: true
+        case .trabalhando, .esperando, .resumoAdiado, .falhou: true
         }
     }
 
@@ -104,12 +106,13 @@ enum SituacaoDaConversa: Equatable {
 
     var titulo: String {
         switch self {
-        case .pronta: "Pronta"
-        case .semResumo: "Sem resumo"
+        case .pronta: "Pronta".localized
+        case .semResumo: "Sem resumo".localized
         case let .trabalhando(fase): fase.texto
-        case .esperando: "Ainda sem transcrição"
-        case .semFala: "Nenhuma fala encontrada"
-        case let .falhou(falha): falha.ehDoResumo ? "O resumo não saiu" : "Não deu para transcrever"
+        case .esperando: "Ainda sem transcrição".localized
+        case .semFala: "Nenhuma fala encontrada".localized
+        case .resumoAdiado: "O resumo sai depois".localized
+        case let .falhou(falha): falha.ehDoResumo ? "O resumo não saiu".localized : "Não deu para transcrever".localized
         }
     }
 
@@ -117,21 +120,22 @@ enum SituacaoDaConversa: Equatable {
         switch self {
         case .pronta: nil
         case .semResumo: nil
-        case .trabalhando(.naFila): "Começa assim que a conversa anterior terminar."
-        case .trabalhando(.resumindo): "A transcrição já está salva."
-        case .trabalhando: "Você pode sair desta tela: o áudio já está salvo."
-        case .esperando: "O áudio está guardado. Dá para transcrever quando quiser."
-        case .semFala: "O áudio está guardado, mas não encontramos voz nele."
+        case .trabalhando(.naFila): "Começa assim que a conversa anterior terminar.".localized
+        case .trabalhando(.resumindo): "A transcrição já está salva.".localized
+        case .trabalhando: "Você pode sair desta tela: o áudio já está salvo.".localized
+        case .esperando: "O áudio está guardado. Dá para transcrever quando quiser.".localized
+        case .semFala: "O áudio está guardado, mas não encontramos voz nele.".localized
+        case let .resumoAdiado(motivo): motivo
         case let .falhou(falha):
             switch falha {
             case .semPermissaoDeFala:
-                "O Ōmu precisa da permissão de Reconhecimento de Fala. O áudio está salvo."
+                "O Ōmu precisa da permissão de Reconhecimento de Fala. O áudio está salvo.".localized
             case .idiomaIndisponivel:
-                "O iPhone ainda não tem o reconhecimento de fala deste idioma. Ative o Ditado em Ajustes › Geral › Teclado, ou use o Whisper. O áudio está salvo."
+                "O iPhone ainda não tem o reconhecimento de fala deste idioma. Ative o Ditado em Ajustes › Geral › Teclado, ou use o Whisper. O áudio está salvo.".localized
             case .faltaModelo:
-                "A transcrição está no Whisper, mas o modelo não foi baixado. O áudio está salvo."
+                "A transcrição está no Whisper, mas o modelo não foi baixado. O áudio está salvo.".localized
             case .audioAusente:
-                "O áudio desta conversa não está neste aparelho."
+                "O áudio desta conversa não está neste aparelho.".localized
             case let .resumo(motivo), let .outra(motivo):
                 motivo
             }
@@ -145,13 +149,14 @@ enum SituacaoDaConversa: Equatable {
         case let .trabalhando(fase): fase.simbolo
         case .esperando: "waveform"
         case .semFala: "waveform.slash"
+        case .resumoAdiado: "hourglass"
         case .falhou: "exclamationmark.triangle.fill"
         }
     }
 
     var acao: Acao? {
         switch self {
-        case .pronta, .trabalhando, .semFala: nil
+        case .pronta, .trabalhando, .semFala, .resumoAdiado: nil
         case .semResumo: .resumir
         case .esperando: .transcrever
         case let .falhou(falha):

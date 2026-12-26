@@ -28,7 +28,7 @@ struct DesempenhoTests {
         let regua = ReguaDeDatas()
         let agrupar = relogio.measure { _ = GrupoDeData.agrupar(loja.biblioteca.cartoes, regua: regua) }
         let id = try #require(loja.biblioteca.cartoes.first).id
-        let modelo = ModeloDoDetalhe(store: loja, conversa: id)
+        let modelo = ModeloDoDetalhe(loja: loja, conversa: id)
         let conversa = await relogio.measure { await modelo.carregar() }
         print("300 conversas: abrir \(abrir), buscar \(buscar) (\(achados) achados), agrupar \(agrupar), abrir uma \(conversa)")
         #expect(abrir < .seconds(2) && buscar < .seconds(2))

@@ -7,9 +7,13 @@ struct DetalheDaConversaIOSView: View {
     let store: OmuIOSStore
     let arquivoID: ArquivoID
     var foco: FocoNaConversa?
+    @Environment(NavegadorIOS.self) private var navegador
 
     var body: some View {
         ConversaAberta(store: store, id: arquivoID, foco: foco)
+            .environment(\.agirNaConversa) { acao, id in
+                acao.executar(em: id, store: store, navegador: navegador)
+            }
             // Um aviso ou a busca pode trocar a conversa aberta por outra no
             // mesmo lugar da pilha.
             .id(DestinoIOS.conversa(arquivoID, foco: foco))
@@ -23,7 +27,7 @@ private struct ConversaAberta: View {
     @Environment(\.scenePhase) private var fase
 
     init(store: OmuIOSStore, id: ArquivoID, foco: FocoNaConversa?) {
-        _modelo = State(initialValue: ModeloDoDetalhe(store: store, conversa: id, foco: foco))
+        _modelo = State(initialValue: ModeloDoDetalhe(loja: store, conversa: id, foco: foco))
     }
 
     /// Muda quando a conversa muda no banco ou, na equipe, no que foi baixado.
@@ -156,42 +160,7 @@ struct TelaDaConversa: View {
         case .resumo: SecaoDoResumo(modelo: modelo)
         case .transcricao: SecaoDaTranscricao(modelo: modelo)
         case .notas: SecaoDasNotas(modelo: modelo)
-        }
-    }
-}
-
-/// Obedece aos pedidos de rolagem e segue a fala. É uma view à parte porque lê
-/// o que muda com o áudio correndo: a tela inteira não pode ler.
-struct RolagemDaConversa: View {
-    static let topoDaSecao = "topo-da-secao"
-
-    let modelo: ModeloDoDetalhe
-    let rolagem: ScrollViewProxy
-
-    @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
-    @Environment(\.accessibilityVoiceOverEnabled) private var comVoiceOver
-    @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
-
-    var body: some View {
-        Color.clear
-            .onChange(of: modelo.rolagem) { _, pedido in if let pedido { rolar(pedido) } }
-            .onChange(of: modelo.escuta.falaAtiva) { modelo.seguirAFala(comVoiceOver: comVoiceOver) }
-    }
-
-    private func rolar(_ pedido: ModeloDoDetalhe.Rolagem) {
-        let animacao = pedido.animada && !reduzirMovimento ? OmuIOSTema.Movimento.padrao : nil
-        // Com o tipo exato de cada id: dentro de `AnyHashable`, a pilha
-        // preguiçosa não acha a fala.
-        func ir(_ alvo: some Hashable, _ altura: CGFloat) {
-            withAnimation(animacao) { rolagem.scrollTo(alvo, anchor: UnitPoint(x: 0.5, y: altura)) }
-        }
-        switch pedido.destino {
-        // No terço de cima: sobra tela para o que vem depois. Com texto
-        // enorme, as seções presas no alto ocupam esse terço.
-        case let .fala(id): ir(id, tamanhoDoTexto.isAccessibilitySize ? 0.44 : 0.28)
-        case let .nota(id): ir(id, 0.4)
-        case let .resumo(lugar): ir(lugar, 0.3)
-        case .topoDaSecao: ir(Self.topoDaSecao, 0)
+        case .tarefas, .midias: EmptyView()
         }
     }
 }

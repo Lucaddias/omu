@@ -4,20 +4,21 @@ import SwiftUI
 /// cartão serve para transcrevendo, esperando, sem fala e falha.
 struct CartaoDeSituacao: View {
     let situacao: SituacaoDaConversa
+    var andamento: AndamentoEstimado?
     var aoAgir: (SituacaoDaConversa.Acao) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.medio) {
-            HStack(alignment: .top, spacing: OmuIOSTema.Espaco.medio) {
+        VStack(alignment: .leading, spacing: OmuTema.Espaco.medio) {
+            HStack(alignment: .top, spacing: OmuTema.Espaco.medio) {
                 icone
-                VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.minimo) {
-                    Text(situacao.titulo)
-                        .font(.headline)
-                        .foregroundStyle(OmuIOSTema.texto)
+                VStack(alignment: .leading, spacing: OmuTema.Espaco.minimo) {
+                    TextoComAndamento(texto: situacao.titulo, andamento: andamento)
+                        .font(OmuTema.Tipo.destaque)
+                        .foregroundStyle(OmuTema.texto)
                     if let detalhe = situacao.detalhe {
                         Text(detalhe)
-                            .font(.subheadline)
-                            .foregroundStyle(OmuIOSTema.textoSecundario)
+                            .font(OmuTema.Tipo.apoio)
+                            .foregroundStyle(OmuTema.textoSecundario)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -25,7 +26,10 @@ struct CartaoDeSituacao: View {
             .accessibilityElement(children: .combine)
 
             if let acao = situacao.acao {
-                VStack(spacing: OmuIOSTema.Espaco.curto) {
+                let lado = Plataforma.comTeclado
+                    ? AnyLayout(HStackLayout(spacing: OmuTema.Espaco.curto))
+                    : AnyLayout(VStackLayout(spacing: OmuTema.Espaco.curto))
+                lado {
                     Button(acao.titulo) { aoAgir(acao) }
                         .buttonStyle(.omuPrincipal(larguraTotal: true))
                     if let outra = situacao.outraAcao {
@@ -35,7 +39,7 @@ struct CartaoDeSituacao: View {
                 }
             }
         }
-        .padding(OmuIOSTema.Espaco.largo)
+        .padding(OmuTema.Espaco.largo)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cartaoOmu()
     }
@@ -44,7 +48,7 @@ struct CartaoDeSituacao: View {
     private var icone: some View {
         if situacao.estaTrabalhando {
             ProgressView()
-                .tint(OmuIOSTema.destaqueEscuro)
+                .tint(OmuTema.destaqueEscuro)
                 .frame(width: 24, height: 24)
         } else {
             Image(systemName: situacao.simbolo)
@@ -56,6 +60,6 @@ struct CartaoDeSituacao: View {
     }
 
     private var cor: Color {
-        if case .falhou = situacao { OmuIOSTema.perigo } else { OmuIOSTema.destaqueEscuro }
+        if case .falhou = situacao { OmuTema.perigo } else { OmuTema.destaqueEscuro }
     }
 }

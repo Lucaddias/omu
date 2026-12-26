@@ -3,11 +3,14 @@ import PapagaioCore
 
 /// Um parágrafo da transcrição: o que uma voz disse, sem interrupção. Fala
 /// longa vira vários, porque dez minutos de aula num bloco só não se lê.
-struct FalaIOS: Identifiable, Equatable, Sendable {
+struct FalaParaLer: Identifiable, Equatable, Sendable {
     struct Palavra: Equatable, Sendable {
+        let id: UUID
         let inicio: TimeInterval
         /// Posição no texto, em bytes UTF-8.
         let faixa: Range<Int>
+        /// O quanto quem transcreveu acredita nela, de 0 a 1. A Apple e o que foi corrigido à mão não dizem.
+        let confianca: Float?
     }
 
     let id: UUID
@@ -25,15 +28,26 @@ struct FalaIOS: Identifiable, Equatable, Sendable {
     func palavra(em tempo: TimeInterval) -> Int? {
         palavras.ultimoQueComecou(em: tempo, \.inicio)
     }
+
+    /// Média das palavras que têm confiança. `nil`: nenhuma tem.
+    var confianca: Float? {
+        let medidas = palavras.compactMap(\.confianca)
+        return medidas.isEmpty ? nil : medidas.reduce(0, +) / Float(medidas.count)
+    }
+
+    /// As palavras que vale conferir.
+    var duvidosas: [Range<Int>] {
+        palavras.filter { ($0.confianca ?? 1) <= 0.5 }.map(\.faixa)
+    }
 }
 
 /// A transcrição pronta para a tela. Montada fora da `MainActor`, uma vez por
 /// leitura do banco.
-struct TranscricaoIOS: Equatable, Sendable {
-    var falas: [FalaIOS] = []
+struct TranscricaoParaLer: Equatable, Sendable {
+    var falas: [FalaParaLer] = []
     var vozes: [VozDaConversa] = []
 
-    static let vazia = TranscricaoIOS()
+    static let vazia = TranscricaoParaLer()
 
     private enum Paragrafo {
         /// A partir daqui, o próximo fim de frase fecha o parágrafo.
@@ -45,7 +59,7 @@ struct TranscricaoIOS: Equatable, Sendable {
         static let minimoParaPausa = 15
     }
 
-    nonisolated static func montar(_ trechos: [Trecho], importada: Bool) -> TranscricaoIOS {
+    nonisolated static func montar(_ trechos: [Trecho], importada: Bool) -> TranscricaoParaLer {
         let ordenados = trechos.sorted { $0.start < $1.start }
         guard let turnos = FalasDaConversa.agrupar(ordenados) else { return porCanal(ordenados) }
 
@@ -56,7 +70,7 @@ struct TranscricaoIOS: Equatable, Sendable {
         }
         let vozes = VozDaConversa.identificar(rotulos, importada: importada)
         let porRotulo = Dictionary(uniqueKeysWithValues: vozes.map { ($0.id, $0) })
-        return TranscricaoIOS(
+        return TranscricaoParaLer(
             falas: paragrafos(turnos.map { ($0, $0.falanteAcustico.flatMap { porRotulo[$0] }) }),
             vozes: vozes
         )
@@ -64,12 +78,12 @@ struct TranscricaoIOS: Equatable, Sendable {
 
     /// Sem vozes separadas, só os dois lados de uma chamada dizem quem fala.
     /// Num canal só, qualquer nome seria chute.
-    private nonisolated static func porCanal(_ trechos: [Trecho]) -> TranscricaoIOS {
+    private nonisolated static func porCanal(_ trechos: [Trecho]) -> TranscricaoParaLer {
         let canais = Set(trechos.compactMap(\.speaker))
-        let eu = VozDaConversa(id: Speaker.eu, padrao: "Você", ordem: 0, renomeavel: false)
-        let outro = VozDaConversa(id: Speaker.interlocutor, padrao: "Interlocutor", ordem: 1, renomeavel: false)
+        let eu = VozDaConversa(id: Speaker.eu, padrao: "Você".localized, ordem: 0, renomeavel: false)
+        let outro = VozDaConversa(id: Speaker.interlocutor, padrao: "Interlocutor".localized, ordem: 1, renomeavel: false)
         let ehChamada = canais.isSuperset(of: [Speaker.eu, Speaker.interlocutor])
-        return TranscricaoIOS(
+        return TranscricaoParaLer(
             falas: paragrafos(trechos.map { trecho in
                 let turno = FalaDeFalante(
                     id: trecho.id, falanteAcustico: nil, inicio: trecho.start, fim: trecho.end,
@@ -85,12 +99,12 @@ struct TranscricaoIOS: Equatable, Sendable {
         )
     }
 
-    private nonisolated static func paragrafos(_ turnos: [(FalaDeFalante, VozDaConversa?)]) -> [FalaIOS] {
-        var falas: [FalaIOS] = []
+    private nonisolated static func paragrafos(_ turnos: [(FalaDeFalante, VozDaConversa?)]) -> [FalaParaLer] {
+        var falas: [FalaParaLer] = []
         var vozAnterior: VozDaConversa??
         for (turno, voz) in turnos {
             guard !turno.palavras.isEmpty else {
-                falas.append(FalaIOS(
+                falas.append(FalaParaLer(
                     id: turno.id, voz: voz, abreTurno: vozAnterior != .some(voz),
                     inicio: turno.inicio, fim: turno.fim, texto: turno.texto,
                     palavras: [], trechos: Set(turno.trechoIds)
@@ -134,17 +148,20 @@ struct TranscricaoIOS: Equatable, Sendable {
 
     private nonisolated static func paragrafo(
         _ palavras: ArraySlice<PalavraDeFala>, voz: VozDaConversa?, id: UUID, abreTurno: Bool
-    ) -> FalaIOS {
+    ) -> FalaParaLer {
         var texto = ""
-        var medidas: [FalaIOS.Palavra] = []
+        var medidas: [FalaParaLer.Palavra] = []
         medidas.reserveCapacity(palavras.count)
         for item in palavras {
             if !texto.isEmpty { texto += " " }
             let comeco = texto.utf8.count
             texto += item.palavra.texto
-            medidas.append(.init(inicio: item.palavra.start, faixa: comeco..<texto.utf8.count))
+            medidas.append(.init(
+                id: item.palavra.id, inicio: item.palavra.start, faixa: comeco..<texto.utf8.count,
+                confianca: (item.palavra.noSpeechProb ?? 0) < 0.6 ? item.palavra.confianca : nil
+            ))
         }
-        return FalaIOS(
+        return FalaParaLer(
             id: id, voz: voz, abreTurno: abreTurno,
             inicio: palavras.first?.palavra.start ?? 0, fim: palavras.last?.palavra.end ?? 0,
             texto: texto, palavras: medidas, trechos: Set(palavras.map(\.trechoId))
@@ -166,7 +183,7 @@ struct TranscricaoIOS: Equatable, Sendable {
         }
         let perto = falas[max(0, indice - 1)...min(indice + 1, falas.count - 1)]
             .sorted { abs($0.inicio - inicio) < abs($1.inicio - inicio) }
-        func com(_ palavras: String) -> [FalaIOS] {
+        func com(_ palavras: String) -> [FalaParaLer] {
             palavras.isEmpty ? [] : perto.filter { Self.soPalavras($0.texto).contains(palavras) }
         }
         var donas = com(Self.soPalavras(citacao.texto))

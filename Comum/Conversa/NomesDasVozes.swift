@@ -9,7 +9,7 @@ import PapagaioCore
 /// do mapa, e apagar o nome tira a entrada.
 @MainActor
 @Observable
-final class VozesIOS {
+final class NomesDasVozes {
     static let prefixo = "arquivoNomesDeVoz."
 
     private(set) var nomes: [String: String] = [:]
@@ -81,9 +81,9 @@ extension VozDaConversa {
         var usados: Set<String> = []
         return rotulos.enumerated().map { ordem, item in
             let sozinha = ehChamada && !importada && noMicrofone.count == 1 && noMicrofone[0].rotulo == item.rotulo
-            var nome = sozinha ? "Você" : "Falante \(numero(de: item.rotulo))"
+            var nome = sozinha ? "Você".localized : "Falante %@".localized(numero(de: item.rotulo))
             // Numa chamada, cada lado conta as vozes a partir do 1.
-            if usados.contains(nome) { nome = "Interlocutor \(numero(de: item.rotulo))" }
+            if usados.contains(nome) { nome = "Interlocutor %@".localized(numero(de: item.rotulo)) }
             usados.insert(nome)
             return VozDaConversa(id: item.rotulo, padrao: nome, ordem: ordem)
         }

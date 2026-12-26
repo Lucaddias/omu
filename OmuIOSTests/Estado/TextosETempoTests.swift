@@ -10,18 +10,18 @@ struct TextosETempoTests {
         (3_600, "1 h"), (5_412, "1 h 30 min"), (.nan, "0 s"), (.infinity, "0 s"), (-5, "0 s"),
     ])
     func duracaoParaLer(_ segundos: Double, _ esperado: String) {
-        #expect(FormatadorDeTempoIOS.duracao(segundos) == esperado)
+        #expect(FormatadorDeTempo.duracao(segundos) == esperado)
     }
 
     @Test func relogio() {
-        #expect(FormatadorDeTempoIOS.relogio(65) == "01:05")
-        #expect(FormatadorDeTempoIOS.relogio(3_661) == "1:01:01")
+        #expect(FormatadorDeTempo.relogio(65) == "01:05")
+        #expect(FormatadorDeTempo.relogio(3_661) == "1:01:01")
     }
 
     @Test func tempoFalado() {
-        #expect(FormatadorDeTempoIOS.falado(65) == "1 minuto e 5 segundos")
-        #expect(FormatadorDeTempoIOS.falado(3_725) == "1 hora, 2 minutos e 5 segundos")
-        #expect(FormatadorDeTempoIOS.falado(0) == "0 segundos")
+        #expect(FormatadorDeTempo.falado(65) == "1 minuto e 5 segundos")
+        #expect(FormatadorDeTempo.falado(3_725) == "1 hora, 2 minutos e 5 segundos")
+        #expect(FormatadorDeTempo.falado(0) == "0 segundos")
     }
 
     @Test func diaRelativo() throws {
@@ -29,13 +29,13 @@ struct TextosETempoTests {
         let agora = try #require(calendario.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 22)))
         let ontem = agora.addingTimeInterval(-86_400)
         let antigo = try #require(calendario.date(from: DateComponents(year: 2025, month: 3, day: 3, hour: 14, minute: 20)))
-        #expect(FormatadorDeTempoIOS.dia(agora, agora: agora) == "Hoje")
-        #expect(FormatadorDeTempoIOS.dia(ontem, agora: agora) == "Ontem")
-        #expect(FormatadorDeTempoIOS.dataComHora(antigo, agora: agora) == "3 de março de 2025, 14:20")
+        #expect(FormatadorDeTempo.dia(agora, agora: agora) == "Hoje")
+        #expect(FormatadorDeTempo.dia(ontem, agora: agora) == "Ontem")
+        #expect(FormatadorDeTempo.dataComHora(antigo, agora: agora) == "3 de março de 2025, 14:20")
     }
 
     @Test func todaFalhaTemSaidaOuExplicacao() {
-        let falhas: [FalhaDeProcessamentoIOS] = [
+        let falhas: [FalhaDoProcessamento] = [
             .semPermissaoDeFala, .idiomaIndisponivel, .faltaModelo, .audioAusente, .resumo("x"), .outra("y"),
         ]
         for falha in falhas {

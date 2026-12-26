@@ -2,22 +2,31 @@ import Foundation
 import Observation
 import PapagaioCore
 
-typealias SecaoDoDetalhe = FocoNaConversa.Secao
+typealias SecaoDaConversa = FocoNaConversa.Secao
 
-extension SecaoDoDetalhe {
-    static let todas: [SecaoDoDetalhe] = [.resumo, .transcricao, .notas]
+extension SecaoDaConversa {
+    #if os(macOS)
+    static let todas: [SecaoDaConversa] = [.resumo, .transcricao, .notas, .tarefas, .midias]
+    #else
+    static let todas: [SecaoDaConversa] = [.resumo, .transcricao, .notas]
+    #endif
+
+    /// Há texto onde procurar.
+    var temBusca: Bool { self != .tarefas && self != .midias }
 
     var titulo: String {
         switch self {
-        case .resumo: "Resumo"
-        case .transcricao: "Transcrição"
-        case .notas: "Notas"
+        case .resumo: "Resumo".localized
+        case .transcricao: "Transcrição".localized
+        case .notas: "Notas".localized
+        case .tarefas: "Tarefas".localized
+        case .midias: "Mídias".localized
         }
     }
 }
 
 /// Onde o termo aparece dentro da conversa aberta.
-struct OcorrenciaIOS: Equatable, Sendable {
+struct OcorrenciaNaConversa: Equatable, Sendable {
     enum Lugar: Hashable, Sendable {
         case fala(UUID)
         case nota(UUID)
@@ -40,22 +49,22 @@ struct OcorrenciaIOS: Equatable, Sendable {
 @Observable
 final class BuscaNaConversa {
     /// Os textos de uma seção, na ordem em que aparecem.
-    typealias Textos = [(lugar: OcorrenciaIOS.Lugar, texto: String)]
+    typealias Textos = [(lugar: OcorrenciaNaConversa.Lugar, texto: String)]
 
     var aberta = false
     var termo = ""
-    private(set) var ocorrencias: [OcorrenciaIOS] = []
+    private(set) var ocorrencias: [OcorrenciaNaConversa] = []
     private(set) var atual: Int?
     /// As mesmas ocorrências por lugar: cada linha pega só as suas.
-    private(set) var faixas: [OcorrenciaIOS.Lugar: [Range<Int>]] = [:]
+    private(set) var faixas: [OcorrenciaNaConversa.Lugar: [Range<Int>]] = [:]
     /// Falso enquanto o termo digitado ainda não foi procurado.
     private(set) var procurou = false
 
-    var ocorrenciaAtual: OcorrenciaIOS? {
+    var ocorrenciaAtual: OcorrenciaNaConversa? {
         atual.flatMap { ocorrencias.indices.contains($0) ? ocorrencias[$0] : nil }
     }
 
-    func faixaAtual(em lugar: OcorrenciaIOS.Lugar) -> Range<Int>? {
+    func faixaAtual(em lugar: OcorrenciaNaConversa.Lugar) -> Range<Int>? {
         guard let ocorrenciaAtual, ocorrenciaAtual.lugar == lugar else { return nil }
         return ocorrenciaAtual.faixa
     }
@@ -63,7 +72,7 @@ final class BuscaNaConversa {
     /// Procura fora da `MainActor`: numa reunião de duas horas são centenas de
     /// falas a cada letra digitada.
     func procurar(
-        em textos: Textos, preferindo: @escaping @Sendable (OcorrenciaIOS) -> Bool = { _ in false }
+        em textos: Textos, preferindo: @escaping @Sendable (OcorrenciaNaConversa) -> Bool = { _ in false }
     ) async {
         let limpo = termo.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !limpo.isEmpty else { return limpar() }
@@ -102,9 +111,9 @@ final class BuscaNaConversa {
     }
 
     /// A regra é a da busca da biblioteca: sem diferenciar caixa nem acento.
-    nonisolated static func ocorrencias(de termo: String, em textos: Textos) -> [OcorrenciaIOS] {
+    nonisolated static func ocorrencias(de termo: String, em textos: Textos) -> [OcorrenciaNaConversa] {
         textos.flatMap { lugar, texto in
-            faixas(de: termo, em: texto).map { OcorrenciaIOS(lugar: lugar, faixa: $0) }
+            faixas(de: termo, em: texto).map { OcorrenciaNaConversa(lugar: lugar, faixa: $0) }
         }
     }
 

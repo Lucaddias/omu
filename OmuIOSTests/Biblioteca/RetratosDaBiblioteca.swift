@@ -39,7 +39,7 @@ struct RetratosDaBiblioteca {
             NavigationStack {
                 List {
                     ForEach(Array(situacoes.enumerated()), id: \.offset) { _, situacao in
-                        LinhaDaConversaIOS(
+                        LinhaDaConversa(
                             cartao: cartao, situacao: situacao, regua: ReguaDeDatas(), grupo: .hoje, pasta: "Clientes"
                         )
                         .linhaOmu()
@@ -56,7 +56,7 @@ struct RetratosDaBiblioteca {
     }
 
     private func resultados(_ termo: String, em loja: OmuIOSStore) async -> some View {
-        let busca = BuscaDaBibliotecaIOS(pausa: .zero)
+        let busca = BuscaNaBiblioteca(pausa: .zero)
         busca.texto = termo
         await busca.buscar { try await loja.buscar($0) }
         return NavigationStack {

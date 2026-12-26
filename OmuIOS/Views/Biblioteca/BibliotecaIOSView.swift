@@ -9,7 +9,7 @@ struct BibliotecaIOSView: View {
     let store: OmuIOSStore
     @Bindable var navegador: NavegadorIOS
 
-    @State private var busca = BuscaDaBibliotecaIOS()
+    @State private var busca = BuscaNaBiblioteca()
     @State private var tentativa = 0
     @State private var pastaEscolhida: String?
     @State private var topo = TopoDaLista()

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Dar nome às vozes. Uma frase de cada uma, com o play, porque "Falante 2"
 /// sozinho não lembra ninguém.
-struct QuemEQuemIOS: View {
+struct QuemEQuem: View {
     let modelo: ModeloDoDetalhe
 
     @Environment(\.dismiss) private var fechar
@@ -12,13 +12,23 @@ struct QuemEQuemIOS: View {
 
     private var vozes: [VozDaConversa] { modelo.transcricao.vozes.filter(\.renomeavel) }
 
-    /// Os nomes que o resumo encontrou: quase sempre é gente da conversa.
     private var sugestoes: [String] {
-        let citados = (modelo.conversa?.resumo?.proximosPassos ?? []).compactMap(\.responsavel)
+        Self.sugestoes(
+            daFicha: modelo.loja.participantesDaFicha(modelo.id),
+            doResumo: (modelo.conversa?.resumo?.proximosPassos ?? []).compactMap(\.responsavel),
+            nomes: nomes
+        )
+    }
+
+    static func sugestoes(daFicha participantes: [String], doResumo citados: [String], nomes: [String: String]) -> [String] {
+        var daFicha = Set<String>()
         let usados = Set(nomes.values.map { $0.lowercased() })
-        return citados.reduce(into: [String]()) { lista, nome in
-            let limpo = nome.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !limpo.isEmpty, !lista.contains(limpo), !usados.contains(limpo.lowercased()) { lista.append(limpo) }
+        return (participantes + citados).enumerated().reduce(into: [String]()) { lista, par in
+            let limpo = par.element.trimmingCharacters(in: .whitespacesAndNewlines)
+            let chave = limpo.lowercased()
+            guard !limpo.isEmpty, !usados.contains(chave), !daFicha.contains(chave), !lista.contains(limpo) else { return }
+            if par.offset < participantes.count { daFicha.insert(chave) }
+            lista.append(limpo)
         }
     }
 
@@ -29,7 +39,7 @@ struct QuemEQuemIOS: View {
                     ForEach(vozes) { voz in linha(voz) }
                 } footer: {
                     Text("O nome vale para esta conversa: na transcrição, nas citações e no que você compartilhar.")
-                        .foregroundStyle(OmuIOSTema.textoSecundario)
+                        .foregroundStyle(OmuTema.textoSecundario)
                 }
                 .linhaOmu()
             }
@@ -42,29 +52,29 @@ struct QuemEQuemIOS: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(OmuIOSTema.fundo)
-        .comAvisos(modelo.store.avisos)
-        .tint(OmuIOSTema.destaqueEscuro)
+        .presentationBackground(OmuTema.fundo)
+        #if os(iOS)
+        .comAvisos(da: modelo.loja)
+        #endif
+        .tint(OmuTema.destaqueEscuro)
         .onAppear { nomes = modelo.vozes.nomes }
         .onDisappear { modelo.escuta.pausar() }
     }
 
     private func linha(_ voz: VozDaConversa) -> some View {
         let amostra = modelo.transcricao.amostra(de: voz)
-        return VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.minimo) {
-            HStack(spacing: OmuIOSTema.Espaco.medio) {
+        return VStack(alignment: .leading, spacing: OmuTema.Espaco.minimo) {
+            HStack(spacing: OmuTema.Espaco.medio) {
                 Circle().fill(voz.cor).frame(width: 10, height: 10).accessibilityHidden(true)
                 TextField(
                     voz.padrao, text: Binding { nomes[voz.id] ?? "" } set: { nomes[voz.id] = $0 },
-                    prompt: Text(voz.padrao).foregroundStyle(OmuIOSTema.textoSecundario)
+                    prompt: Text(voz.padrao).foregroundStyle(OmuTema.textoSecundario)
                 )
-                    .font(.body.weight(.medium))
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .submitLabel(.next)
+                    .font(OmuTema.Tipo.leitura.weight(.medium))
+                    .campoDeNome()
                     .focused($campo, equals: voz.id)
                     .onSubmit { campo = seguinte(de: voz) }
-                    .frame(minHeight: OmuIOSTema.alvoDeToque)
+                    .frame(minHeight: OmuTema.alvoDeToque)
                     .accessibilityLabel("Nome de \(voz.padrao)")
                 if let amostra, modelo.escuta.audio == .pronto {
                     InstanteDoAudio(modelo: modelo, instante: amostra.inicio)
@@ -72,14 +82,14 @@ struct QuemEQuemIOS: View {
             }
             if let amostra {
                 Text("“\(amostra.texto)”")
-                    .font(.subheadline)
-                    .foregroundStyle(OmuIOSTema.textoSecundario)
+                    .font(OmuTema.Tipo.apoio)
+                    .foregroundStyle(OmuTema.textoSecundario)
                     .lineLimit(2)
                     .padding(.leading, 22)
             }
             if campo == voz.id, !sugestoes.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack(spacing: OmuIOSTema.Espaco.curto) {
+                    HStack(spacing: OmuTema.Espaco.curto) {
                         ForEach(sugestoes, id: \.self) { nome in
                             Button(nome) {
                                 nomes[voz.id] = nome
@@ -93,7 +103,7 @@ struct QuemEQuemIOS: View {
                 .padding(.leading, 22)
             }
         }
-        .padding(.vertical, OmuIOSTema.Espaco.minimo)
+        .padding(.vertical, OmuTema.Espaco.minimo)
     }
 
     private func seguinte(de voz: VozDaConversa) -> String? {
@@ -107,9 +117,9 @@ struct QuemEQuemIOS: View {
     }
 }
 
-extension TranscricaoIOS {
+extension TranscricaoParaLer {
     /// A primeira fala com corpo o bastante para reconhecer a voz.
-    func amostra(de voz: VozDaConversa) -> FalaIOS? {
+    func amostra(de voz: VozDaConversa) -> FalaParaLer? {
         let dela = falas.lazy.filter { $0.voz == voz }
         return dela.first { $0.palavras.count >= 8 } ?? dela.first
     }

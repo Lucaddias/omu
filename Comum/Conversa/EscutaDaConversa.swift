@@ -33,6 +33,7 @@ final class EscutaDaConversa {
 
     static let velocidades: [Float] = [0.75, 1, 1.25, 1.5, 1.75, 2]
     private static let chaveDaVelocidade = "omu.ios.velocidadeDoPlayer"
+    private static let chaveDoVolume = "omu.volumeDoPlayer"
 
     private(set) var audio: Audio = .procurando
     private(set) var reprodutor: ReprodutorDeArquivo?
@@ -46,8 +47,10 @@ final class EscutaDaConversa {
     private(set) var comecou = false
     private(set) var falaAtiva: UUID?
     private(set) var velocidade: Float = 1
+    /// Só deste player, sem mexer no som do aparelho. O Mac mostra; o iPhone tem os botões.
+    private(set) var volume: Float = 1
 
-    @ObservationIgnored private var transcricao = TranscricaoIOS.vazia
+    @ObservationIgnored private var transcricao = TranscricaoParaLer.vazia
     @ObservationIgnored private var marcas: [UUID: Marca] = [:]
     @ObservationIgnored private var acompanhamento: Task<Void, Never>?
     @ObservationIgnored private var controles: ControlesDoSistema?
@@ -62,6 +65,7 @@ final class EscutaDaConversa {
         self.titulo = titulo
         let salva = defaults.float(forKey: Self.chaveDaVelocidade)
         if Self.velocidades.contains(salva) { velocidade = salva }
+        if let salvo = defaults.object(forKey: Self.chaveDoVolume) as? Float { volume = min(max(salvo, 0), 1) }
     }
 
     /// Posição exata, para a onda. Quem lê isto no `body` se redesenha dez
@@ -75,7 +79,7 @@ final class EscutaDaConversa {
         return nova
     }
 
-    func mostrar(_ nova: TranscricaoIOS) {
+    func mostrar(_ nova: TranscricaoParaLer) {
         transcricao = nova
         let vivas = Set(nova.falas.map(\.id))
         marcas = marcas.filter { vivas.contains($0.key) }
@@ -102,6 +106,7 @@ final class EscutaDaConversa {
             return
         }
         novo.velocidade = velocidade
+        novo.volume = volume
         reprodutor = novo
         controles = ControlesDoSistema(reprodutor: novo)
         duracao = novo.duracao
@@ -205,7 +210,13 @@ final class EscutaDaConversa {
         defaults.set(nova, forKey: Self.chaveDaVelocidade)
     }
 
-    func trechoFalado(em instante: TimeInterval) -> FalaIOS? {
+    func definirVolume(_ novo: Float) {
+        volume = min(max(novo, 0), 1)
+        reprodutor?.volume = volume
+        defaults.set(volume, forKey: Self.chaveDoVolume)
+    }
+
+    func trechoFalado(em instante: TimeInterval) -> FalaParaLer? {
         transcricao.indice(em: instante).map { transcricao.falas[$0] }
     }
 
@@ -231,5 +242,19 @@ final class EscutaDaConversa {
         guard let reprodutor, !reprodutor.observando else { return }
         await reprodutor.preparar()
         acompanhar(reprodutor)
+    }
+
+    /// Libera o player atual para recarregar do disco depois que o áudio é apagado ou restaurado.
+    func encerrar() {
+        suspender()
+        reprodutor = nil
+        onda = nil
+        duracao = 0
+        segundo = 0
+        comecou = false
+        falaAtiva = nil
+        marcas.removeAll()
+        pendente = nil
+        audio = .procurando
     }
 }

@@ -6,7 +6,7 @@ import PapagaioCore
 /// a parte que desenha.
 @MainActor
 @Observable
-final class ModeloDoDetalhe: FazSomIOS {
+final class ModeloDoDetalhe: FazSom {
     enum Carga: Equatable {
         case carregando
         case pronta
@@ -17,23 +17,23 @@ final class ModeloDoDetalhe: FazSomIOS {
 
     /// Pedido para a tela rolar até um item. O número deixa repetir o mesmo.
     struct Rolagem: Equatable {
-        enum Destino: Hashable { case fala(UUID), nota(UUID), resumo(OcorrenciaIOS.Lugar), topoDaSecao }
+        enum Destino: Hashable { case fala(UUID), nota(UUID), resumo(OcorrenciaNaConversa.Lugar), topoDaSecao }
         let destino: Destino
         let animada: Bool
         let numero: Int
     }
 
     let id: ArquivoID
-    @ObservationIgnored let store: OmuIOSStore
+    @ObservationIgnored let loja: any LojaDeConversas
 
     private(set) var carga: Carga = .carregando
     private(set) var conversa: Arquivo?
-    private(set) var transcricao = TranscricaoIOS.vazia
+    private(set) var transcricao = TranscricaoParaLer.vazia
     /// As notas de cada fala, para aparecerem no lugar em que foram feitas.
     private(set) var notasPorFala: [UUID: [NotaDaConversa]] = [:]
     private(set) var rolagem: Rolagem?
 
-    var secao: SecaoDoDetalhe {
+    var secao: SecaoDaConversa {
         didSet { if secao != oldValue { mudouDeSecao() } }
     }
 
@@ -44,25 +44,40 @@ final class ModeloDoDetalhe: FazSomIOS {
 
     let escuta: EscutaDaConversa
     let notas: NotasDoDetalhe
-    let vozes: VozesIOS
+    let vozes: NomesDasVozes
     let busca = BuscaNaConversa()
     let leitura = LeituraEmVozAlta()
 
     @ObservationIgnored private var foco: FocoNaConversa?
     @ObservationIgnored private var procura: Task<Void, Never>?
     @ObservationIgnored private var visiveis: Set<UUID> = []
+    @ObservationIgnored private var gravacaoDeTrechos: Task<Void, Never>?
+    @ObservationIgnored private var geracaoDaMontagem = 0
+    @ObservationIgnored private var geracaoDosTrechos = 0
+    @ObservationIgnored private var trechosConfirmados: [Trecho]?
+
+    /// Marca as palavras de que quem transcreveu não teve certeza. Vale para todas as conversas.
+    var destacaDuvidas: Bool {
+        didSet { loja.defaults.set(destacaDuvidas, forKey: Self.chaveDasDuvidas) }
+    }
+    private static let chaveDasDuvidas = "mostrarConfiancaTranscricao"
+
+    /// O parágrafo aberto para corrigir, e o texto como está sendo escrito.
+    private(set) var emCorrecao: UUID?
+    var textoEmCorrecao = ""
 
     /// Barato de propósito: o SwiftUI cria um a cada vez que a tela de trás se
     /// redesenha, e joga fora.
-    init(store: OmuIOSStore, conversa id: ArquivoID, foco: FocoNaConversa? = nil) {
-        self.store = store
+    init(loja: any LojaDeConversas, conversa id: ArquivoID, foco: FocoNaConversa? = nil) {
+        self.loja = loja
         self.id = id
         self.foco = foco
-        let escuta = EscutaDaConversa(defaults: store.ambiente.defaults) { store.cartao(id)?.titulo ?? "Conversa" }
+        destacaDuvidas = loja.podeCorrigir && loja.defaults.bool(forKey: Self.chaveDasDuvidas)
+        let escuta = EscutaDaConversa(defaults: loja.defaults) { loja.cartao(id)?.titulo ?? "Conversa".localized }
         self.escuta = escuta
-        notas = NotasDoDetalhe(conversa: id, store: store) { escuta.tempo }
-        vozes = VozesIOS(conversa: id, defaults: store.ambiente.defaults)
-        let cartao = store.cartao(id)
+        notas = NotasDoDetalhe(conversa: id, loja: loja) { escuta.tempo }
+        vozes = NomesDasVozes(conversa: id, defaults: loja.defaults)
+        let cartao = loja.cartao(id)
         // Sem resumo, o que há para ler é a transcrição.
         secao = foco?.secao ?? (cartao?.temResumo == false && cartao?.temTranscricao == true ? .transcricao : .resumo)
         notas.aoMudar = { [weak self] in self?.distribuirNotas() }
@@ -70,10 +85,10 @@ final class ModeloDoDetalhe: FazSomIOS {
 
     // MARK: - O que o cabeçalho mostra na hora
 
-    var cartao: CartaoDaConversa? { store.cartao(id) }
-    var titulo: String { cartao?.titulo ?? conversa?.titulo ?? "Conversa" }
-    var podeEditar: Bool { store.podeEditar(id) }
-    var situacao: SituacaoDaConversa { cartao.map(store.situacao(de:)) ?? .pronta }
+    var cartao: CartaoDaConversa? { loja.cartao(id) }
+    var titulo: String { cartao?.titulo ?? conversa?.titulo ?? "Conversa".localized }
+    var podeEditar: Bool { loja.podeEditar(id) }
+    var situacao: SituacaoDaConversa { cartao.map(loja.situacao(de:)) ?? .pronta }
 
     /// Para sair do app: a cópia lida do banco pode ser de antes da última nota.
     var conversaComNotas: Arquivo? {
@@ -85,7 +100,7 @@ final class ModeloDoDetalhe: FazSomIOS {
     // MARK: - Entrar, sair e carregar
 
     func entrar() {
-        store.fonteDeSom = self
+        loja.fonteDeSom = self
         vozes.recarregar()
         notas.entrar()
         Task { await escuta.retomar() }
@@ -95,7 +110,8 @@ final class ModeloDoDetalhe: FazSomIOS {
         procura?.cancel()
         leitura.parar()
         escuta.suspender()
-        if store.fonteDeSom === self { store.fonteDeSom = nil }
+        if loja.fonteDeSom === self { loja.fonteDeSom = nil }
+        guardarCorrecao()
         notas.sair()
     }
 
@@ -108,9 +124,10 @@ final class ModeloDoDetalhe: FazSomIOS {
     /// que mudou: quem está lendo não pode ver a tela piscar.
     func carregar() async {
         let geracao = notas.geracao
+        let geracaoTrechos = geracaoDosTrechos
         let lida: Arquivo?
         do {
-            lida = try await store.abrirConversa(id)
+            lida = try await loja.abrirConversa(id)
         } catch {
             if conversa == nil, !Task.isCancelled { carga = .falhou }
             return
@@ -123,17 +140,31 @@ final class ModeloDoDetalhe: FazSomIOS {
         }
 
         let anterior = conversa
+        let manterTrechosEmVoo = geracaoTrechos != geracaoDosTrechos
+        let proxima: Arquivo
+        if manterTrechosEmVoo, let atual = anterior?.trechos {
+            var copia = lida
+            copia.trechos = atual
+            proxima = copia
+        } else {
+            proxima = lida
+        }
         let (mudou, montada) = await Task.detached(priority: .userInitiated) {
             (
-                lida != anterior,
-                lida.trechos == anterior?.trechos
-                    ? nil : TranscricaoIOS.montar(lida.trechos, importada: lida.importadoEm != nil)
+                proxima != anterior,
+                manterTrechosEmVoo || proxima.trechos == anterior?.trechos
+                    ? nil : TranscricaoParaLer.montar(proxima.trechos, importada: proxima.importadoEm != nil)
             )
         }.value
         guard !Task.isCancelled else { return }
 
-        if mudou { conversa = lida }
-        if let montada {
+        if !manterTrechosEmVoo {
+            trechosConfirmados = proxima.trechos
+        }
+        if mudou { conversa = proxima }
+        // Quem está escrevendo não pode ver o parágrafo sumir debaixo do cursor.
+        if let montada, emCorrecao == nil {
+            geracaoDaMontagem += 1
             transcricao = montada
             escuta.mostrar(montada)
             distribuirNotas()
@@ -146,7 +177,7 @@ final class ModeloDoDetalhe: FazSomIOS {
         if !busca.termo.isEmpty { procurar(mostrando: false) }
         // Antes do áudio: ele pode estar a um download de distância.
         await aplicarFoco()
-        await abrirAudio(de: lida)
+        await abrirAudio(de: proxima)
     }
 
     // MARK: - Áudio
@@ -154,15 +185,18 @@ final class ModeloDoDetalhe: FazSomIOS {
     private func abrirAudio(de arquivo: Arquivo) async {
         guard escuta.reprodutor == nil else { return }
         guard !arquivo.semAudio else { return escuta.definir(.semAudio) }
-        var fontes = store.biblioteca.fontesDeAudio(arquivo)
+        var fontes = loja.fontesDeAudio(arquivo)
         if fontes.isEmpty {
             guard podeEditar else { return escuta.definir(.comQuemGravou) }
-            if store.icloud.ligado { escuta.definir(.baixando) }
-            await store.icloud.baixarAudioSeNecessario(arquivo)
-            fontes = store.biblioteca.fontesDeAudio(arquivo)
-        }
-        guard !fontes.isEmpty else {
-            return escuta.definir(.foraDaqui(podeBaixar: store.icloud.ligado))
+            let podeBaixar = loja.podeBaixarAudio(de: arquivo.id)
+            if podeBaixar {
+                escuta.definir(.baixando)
+                await loja.baixarAudio(de: arquivo)
+                fontes = loja.fontesDeAudio(arquivo)
+            }
+            if fontes.isEmpty {
+                return escuta.definir(.foraDaqui(podeBaixar: podeBaixar))
+            }
         }
         guard !Task.isCancelled else { return }
         await escuta.abrir(fontes, conversa: id)
@@ -171,6 +205,12 @@ final class ModeloDoDetalhe: FazSomIOS {
     func baixarAudio() {
         guard let conversa else { return }
         Task { await abrirAudio(de: conversa) }
+    }
+
+    func recarregarAudio() async {
+        escuta.encerrar()
+        guard let conversa else { return }
+        await abrirAudio(de: conversa)
     }
 
     // MARK: - Foco da busca
@@ -201,7 +241,7 @@ final class ModeloDoDetalhe: FazSomIOS {
         }
     }
 
-    private func fala(do foco: FocoNaConversa) -> FalaIOS? {
+    private func fala(do foco: FocoNaConversa) -> FalaParaLer? {
         if let trecho = foco.trechoID, let fala = transcricao.falas.first(where: { $0.trechos.contains(trecho) }) {
             return fala
         }
@@ -237,7 +277,7 @@ final class ModeloDoDetalhe: FazSomIOS {
         if let ocorrencia = busca.ocorrenciaAtual { mostrar(ocorrencia, animada: true) }
     }
 
-    private func mostrar(_ ocorrencia: OcorrenciaIOS, animada: Bool) {
+    private func mostrar(_ ocorrencia: OcorrenciaNaConversa, animada: Bool) {
         acompanhando = false
         switch ocorrencia.lugar {
         case let .fala(id):
@@ -260,8 +300,10 @@ final class ModeloDoDetalhe: FazSomIOS {
         }
     }
 
-    private func textos(de secao: SecaoDoDetalhe) -> BuscaNaConversa.Textos {
+    private func textos(de secao: SecaoDaConversa) -> BuscaNaConversa.Textos {
         switch secao {
+        case .tarefas, .midias:
+            return []
         case .transcricao:
             return transcricao.falas.map { (.fala($0.id), $0.texto) }
         case .notas:
@@ -292,6 +334,7 @@ final class ModeloDoDetalhe: FazSomIOS {
     @ObservationIgnored var longeDoAlto = false
 
     private func mudouDeSecao() {
+        guardarCorrecao()
         notas.confirmarEdicao()
         notas.soltarInstante()
         if !busca.termo.isEmpty { procurar(mostrando: false) }
@@ -311,8 +354,8 @@ final class ModeloDoDetalhe: FazSomIOS {
 
     /// O que tocasse durante uma gravação entraria nela, e tomaria o microfone.
     private var podeFazerSom: Bool {
-        guard store.gravador.estado != .parado else { return true }
-        store.avisos.mostrar("Conclua a gravação para ouvir", simbolo: "mic.fill")
+        guard loja.gravando else { return true }
+        loja.avisar("Conclua a gravação para ouvir".localized, simbolo: "mic.fill", desfazer: nil)
         return false
     }
 
@@ -326,12 +369,12 @@ final class ModeloDoDetalhe: FazSomIOS {
 
     /// Tocar numa fala só leva o áudio até ela. Se já estava tocando, segue
     /// dali.
-    func posicionar(em fala: FalaIOS) {
+    func posicionar(em fala: FalaParaLer, instante: TimeInterval? = nil) {
         acompanhando = true
-        escuta.posicionar(em: fala.inicio)
+        escuta.posicionar(em: instante ?? fala.inicio)
     }
 
-    func ouvir(_ fala: FalaIOS) {
+    func ouvir(_ fala: FalaParaLer) {
         guard podeFazerSom else { return }
         leitura.parar()
         acompanhando = true
@@ -348,9 +391,11 @@ final class ModeloDoDetalhe: FazSomIOS {
         guard !leitura.lendo else { return leitura.parar() }
         guard podeFazerSom else { return }
         escuta.pausar()
+        #if os(iOS)
         // Sem isto a leitura some com o iPhone no silencioso.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
         leitura.ler(conversa?.trechos ?? [])
     }
 
@@ -391,9 +436,83 @@ final class ModeloDoDetalhe: FazSomIOS {
         if mapa != notasPorFala { notasPorFala = mapa }
     }
 
-    func anotar(_ fala: FalaIOS) {
+    func anotar(_ fala: FalaParaLer) {
         secao = .notas
         notas.anotar(em: fala.inicio)
     }
 
+    // MARK: - Correção
+
+    var podeCorrigir: Bool { loja.podeCorrigir && podeEditar && !situacao.estaTrabalhando }
+
+    func corrigir(_ fala: FalaParaLer) {
+        guardarCorrecao()
+        // Ouvir de novo o que foi dito é metade da correção.
+        if !escuta.tocando { escuta.posicionar(em: fala.inicio) }
+        acompanhando = false
+        textoEmCorrecao = fala.texto
+        emCorrecao = fala.id
+    }
+
+    func desistirDaCorrecao() {
+        guard emCorrecao != nil else { return }
+        emCorrecao = nil
+        // O que chegou do banco enquanto a pessoa escrevia ficou esperando.
+        Task { await remontar() }
+    }
+
+    func guardarCorrecao() {
+        guard let id = emCorrecao else { return }
+        guard let conversa, let fala = transcricao.falas.first(where: { $0.id == id }),
+              let corrigidos = CorrecaoDaFala.aplicar(textoEmCorrecao, a: fala, em: conversa.trechos)
+        else { return desistirDaCorrecao() }
+        let anteriores = conversa.trechos
+        emCorrecao = nil
+        trocar(por: corrigidos, anteriores: anteriores)
+        loja.avisar("Texto corrigido".localized, simbolo: "pencil") { [self] in
+            trocar(por: anteriores, anteriores: corrigidos)
+        }
+    }
+
+    /// Para os testes: espera a gravação de correções pendente terminar.
+    func esperarCorrecao() async {
+        await gravacaoDeTrechos?.value
+    }
+
+    private func trocar(por trechos: [Trecho], anteriores: [Trecho]) {
+        geracaoDosTrechos += 1
+        let minha = geracaoDosTrechos
+        self.conversa?.trechos = trechos
+        let anterior = gravacaoDeTrechos
+        gravacaoDeTrechos = Task { @MainActor [weak self] in
+            await anterior?.value
+            guard let self else { return }
+            await self.remontar()
+            if await self.loja.guardar(trechos, de: self.id) {
+                self.trechosConfirmados = trechos
+                return
+            }
+            if self.geracaoDosTrechos == minha {
+                self.conversa?.trechos = self.trechosConfirmados ?? anteriores
+                await self.remontar()
+            }
+            self.loja.avisar("A correção não foi guardada".localized, simbolo: "exclamationmark.triangle.fill", desfazer: nil)
+        }
+    }
+
+    /// Refaz os parágrafos a partir do texto que já está aqui.
+    private func remontar() async {
+        guard let conversa else { return }
+        geracaoDaMontagem += 1
+        let minha = geracaoDaMontagem
+        let trechos = conversa.trechos
+        let importada = conversa.importadoEm != nil
+        let montada = await Task.detached(priority: .userInitiated) {
+            TranscricaoParaLer.montar(trechos, importada: importada)
+        }.value
+        guard minha == geracaoDaMontagem, emCorrecao == nil, montada != transcricao else { return }
+        transcricao = montada
+        escuta.mostrar(montada)
+        distribuirNotas()
+    }
 }

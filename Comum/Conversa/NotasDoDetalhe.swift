@@ -10,8 +10,13 @@ import PapagaioCore
 @MainActor
 @Observable
 final class NotasDoDetalhe {
-    private(set) var lista: [NotaDaConversa] = []
+    private(set) var lista: [NotaDaConversa] = [] {
+        didSet { if let etiqueta, !etiquetas.contains(etiqueta) { self.etiqueta = nil } }
+    }
     private(set) var carregadas = false
+
+    /// Só as notas com "#etiqueta". `nil`: todas.
+    var etiqueta: String?
 
     /// O texto do campo no alto da seção.
     var rascunho = "" {
@@ -24,7 +29,7 @@ final class NotasDoDetalhe {
     var textoEmEdicao = ""
 
     @ObservationIgnored private let conversa: ArquivoID
-    @ObservationIgnored private let store: OmuIOSStore
+    @ObservationIgnored private let loja: any LojaDeConversas
     @ObservationIgnored private let agora: @MainActor () -> TimeInterval
     /// Sobe a cada mudança feita aqui: uma leitura do banco começada antes
     /// dela não pode desfazê-la.
@@ -34,11 +39,19 @@ final class NotasDoDetalhe {
     /// A lista mudou, por leitura ou por aqui.
     @ObservationIgnored var aoMudar: @MainActor () -> Void = {}
 
-    init(conversa: ArquivoID, store: OmuIOSStore, agora: @escaping @MainActor () -> TimeInterval) {
+    init(conversa: ArquivoID, loja: any LojaDeConversas, agora: @escaping @MainActor () -> TimeInterval) {
         self.conversa = conversa
-        self.store = store
+        self.loja = loja
         self.agora = agora
     }
+
+    var visiveis: [NotaDaConversa] {
+        guard let etiqueta else { return lista }
+        return lista.filter { $0.etiquetas.contains(etiqueta) }
+    }
+
+    /// As etiquetas usadas nesta conversa, em ordem alfabética.
+    var etiquetas: [String] { Set(lista.flatMap(\.etiquetas)).sorted() }
 
     var rascunhoVazio: Bool {
         rascunho.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -99,7 +112,17 @@ final class NotasDoDetalhe {
         return nota.id
     }
 
+    /// Guarda o ponto do áudio, sem texto: "volto aqui depois".
+    func marcarMomento() {
+        let nota = NotaDaConversa(texto: "", start: max(0, instanteDoRascunho ?? agora()), tipo: .marcador)
+        instanteDoRascunho = nil
+        inserir(nota)
+        gravar([nota])
+    }
+
     private func inserir(_ nota: NotaDaConversa) {
+        // Com um filtro que ela não passa, a nota sumiria ao entrar.
+        if let etiqueta, !nota.etiquetas.contains(etiqueta) { self.etiqueta = nil }
         lista.insert(nota, at: lista.firstIndex { $0.start > nota.start } ?? lista.count)
     }
 
@@ -133,9 +156,7 @@ final class NotasDoDetalhe {
         guard lista.contains(where: { $0.id == nota.id }) else { return }
         lista.removeAll { $0.id == nota.id }
         gravar(apagando: [nota.id])
-        store.avisos.mostrar("Nota apagada", simbolo: "trash.fill", acao: .init(titulo: "Desfazer") { [self] in
-            devolver(nota)
-        })
+        loja.avisar("Nota apagada".localized, simbolo: "trash.fill") { [self] in devolver(nota) }
     }
 
     /// Desfazer vale mesmo depois de sair da tela. Aí a conversa pode ter sido
@@ -146,7 +167,7 @@ final class NotasDoDetalhe {
         guard !naTela else { return }
         Task {
             await gravacao?.value
-            await store.biblioteca.atualizar(conversa)
+            await loja.reler(conversa)
         }
     }
 
@@ -173,9 +194,9 @@ final class NotasDoDetalhe {
         let minha = geracao
         aoMudar()
         let anterior = gravacao
-        gravacao = Task { [weak self, store, conversa] in
+        gravacao = Task { [weak self, loja, conversa] in
             await anterior?.value
-            let salvas = await store.biblioteca.mudarNotas(de: conversa, gravando: notas, apagando: apagando)
+            let salvas = await loja.mudarNotas(de: conversa, gravando: notas, apagando: apagando)
             self?.conciliar(salvas, gravadasNa: minha)
         }
     }
@@ -194,5 +215,15 @@ final class NotasDoDetalhe {
     /// Para os testes: espera o que já foi pedido chegar ao banco.
     func esperarGravacao() async {
         await gravacao?.value
+    }
+}
+
+extension NotaDaConversa {
+    /// "#prazo" no meio do texto agrupa as notas sem abrir campo nenhum.
+    var etiquetas: [String] {
+        texto.split(whereSeparator: \.isWhitespace)
+            .filter { $0.hasPrefix("#") }
+            .map { $0.dropFirst().trimmingCharacters(in: .punctuationCharacters).lowercased() }
+            .filter { !$0.isEmpty }
     }
 }

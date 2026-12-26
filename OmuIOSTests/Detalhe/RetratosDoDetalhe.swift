@@ -32,7 +32,7 @@ struct RetratosDoDetalhe {
     @Test func secoes() async throws {
         let loja = await LojaDeTeste.aberta()
         let id = try conversa("Fechamento do lançamento", em: loja)
-        for (nome, secao) in [("resumo", SecaoDoDetalhe.resumo), ("transcricao", .transcricao), ("notas", .notas)] {
+        for (nome, secao) in [("resumo", SecaoDaConversa.resumo), ("transcricao", .transcricao), ("notas", .notas)] {
             let foco = FocoNaConversa(secao: secao)
             try await foto(nome, loja, id, foco: foco)
             try await foto("\(nome)-escuro", loja, id, foco: foco, escuro: true)
@@ -74,11 +74,11 @@ struct RetratosDoDetalhe {
     @Test func quemEQuem() async throws {
         let loja = await LojaDeTeste.aberta()
         let id = try conversa("Fechamento do lançamento", em: loja)
-        let modelo = ModeloDoDetalhe(store: loja, conversa: id)
+        let modelo = ModeloDoDetalhe(loja: loja, conversa: id)
         await modelo.carregar()
         modelo.vozes.renomear("S2", para: "Marina")
-        try await Retrato.tirar("detalhe-quem-e-quem") { QuemEQuemIOS(modelo: modelo) }
-        try await Retrato.tirar("detalhe-quem-e-quem-escuro", escuro: true) { QuemEQuemIOS(modelo: modelo) }
+        try await Retrato.tirar("detalhe-quem-e-quem") { QuemEQuem(modelo: modelo) }
+        try await Retrato.tirar("detalhe-quem-e-quem-escuro", escuro: true) { QuemEQuem(modelo: modelo) }
         try await foto("transcricao-com-nomes", loja, id, foco: FocoNaConversa(secao: .transcricao))
         modelo.sair()
     }

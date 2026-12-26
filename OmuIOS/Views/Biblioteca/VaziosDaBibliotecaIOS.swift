@@ -224,7 +224,7 @@ struct BuscaSemResultadoIOS: View {
     let semTranscricao: Int
     let aoBuscar: (String) -> Void
 
-    private var sugestoes: [String] { BuscaDaBibliotecaIOS.sugestoes(para: termo) }
+    private var sugestoes: [String] { BuscaNaBiblioteca.sugestoes(para: termo) }
 
     var body: some View {
         ScrollView {

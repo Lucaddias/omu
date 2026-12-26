@@ -20,8 +20,8 @@ final class ProcessadorIOS {
     }
 
     /// Conversas na fila ou em andamento.
-    private(set) var fases: [ArquivoID: FaseDeProcessamentoIOS] = [:]
-    private(set) var falhas: [ArquivoID: FalhaDeProcessamentoIOS]
+    private(set) var fases: [ArquivoID: FaseDoProcessamento] = [:]
+    private(set) var falhas: [ArquivoID: FalhaDoProcessamento]
 
     /// Pede o resumo à nuvem privada logo depois de transcrever. Desligado
     /// por padrão: o resumo sai do aparelho e gasta um limite diário.
@@ -71,7 +71,7 @@ final class ProcessadorIOS {
     var ocupado: Bool { !fases.isEmpty }
 
     /// A etapa mais avançada em andamento, para a pílula acima da barra.
-    var faseEmDestaque: FaseDeProcessamentoIOS? {
+    var faseEmDestaque: FaseDoProcessamento? {
         if let atual, let fase = fases[atual.pedido.id] { return fase }
         return fases.values.first
     }
@@ -252,7 +252,7 @@ final class ProcessadorIOS {
             guard !Task.isCancelled else { return }
             encerrar(id, falha: .resumo(motivo))
         } else {
-            encerrar(id, falha: FalhaDeProcessamentoIOS(erro))
+            encerrar(id, falha: FalhaDoProcessamento(erro))
         }
     }
 
@@ -272,7 +272,7 @@ final class ProcessadorIOS {
             if fase == .resumindo { resumo.passar() }
             Task { @MainActor [weak self] in
                 guard let self, self.atual?.numero == numero, self.fases[id] != nil else { return }
-                self.fases[id] = FaseDeProcessamentoIOS(fase)
+                self.fases[id] = FaseDoProcessamento(fase)
                 if fase == .resumindo, self.atual?.pedido.somenteResumo == false {
                     self.atual?.pedido.somenteResumo = true
                     self.gravarFila()
@@ -281,7 +281,7 @@ final class ProcessadorIOS {
         }
     }
 
-    private func encerrar(_ id: ArquivoID, falha: FalhaDeProcessamentoIOS?) {
+    private func encerrar(_ id: ArquivoID, falha: FalhaDoProcessamento?) {
         fases[id] = nil
         tentativas[id] = nil
         gravarTentativas()
@@ -328,7 +328,7 @@ final class ProcessadorIOS {
 
     // MARK: - Memória entre aberturas
 
-    private func definirFalha(_ falha: FalhaDeProcessamentoIOS?, de id: ArquivoID) {
+    private func definirFalha(_ falha: FalhaDoProcessamento?, de id: ArquivoID) {
         guard falhas[id] != falha else { return }
         falhas[id] = falha
         Self.gravar(falhas, em: Self.chaveDasFalhas, defaults)
