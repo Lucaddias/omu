@@ -56,15 +56,24 @@ enum PreferenciasVisuaisDoArquivo {
     /// Esta função cuida só do rótulo. Limpar o rótulo evita conversas apontando para uma pasta que não
     /// existe mais, invisíveis em "Pastas" e marcadas com um nome fantasma no cartão.
     @MainActor
-    static func apagarPasta(_ pasta: String) {
+    static func apagarPasta(
+        _ pasta: String,
+        idsDoEspaco: Set<UUID>? = nil,
+        espaco: EspacoID? = nil
+    ) {
         let padroes = UserDefaults.standard
 
-        // Antes de apagar qualquer coisa: guarda quem estava dentro e como a
-        // pasta era. É esse retrato que a lixeira devolve depois.
+        // Antes de apagar qualquer coisa: guarda quem estava dentro deste espaço e como a
+        // pasta era. Rótulos de outros espaços permanecem intactos.
         var conversas: [UUID] = []
+        var emUsoForaDoEspaco = false
         for (chave, valor) in padroes.dictionaryRepresentation()
         where chave.hasPrefix(prefixoPasta) && (valor as? String) == pasta {
             if let id = UUID(uuidString: String(chave.dropFirst(prefixoPasta.count))) {
+                if let idsDoEspaco, !idsDoEspaco.contains(id) {
+                    emUsoForaDoEspaco = true
+                    continue
+                }
                 conversas.append(id)
             }
             padroes.removeObject(forKey: chave)
@@ -74,10 +83,12 @@ enum PreferenciasVisuaisDoArquivo {
             PastaNaLixeira(
                 nome: pasta,
                 conversas: conversas,
-                aparencia: AparenciaDasPastas.estado(de: pasta)
+                aparencia: AparenciaDasPastas.estado(de: pasta),
+                espacoID: espaco?.rawValue.uuidString
             )
         )
 
+        guard !emUsoForaDoEspaco else { return }
         var pastas = padroes.stringArray(forKey: "pastasDaBiblioteca") ?? []
         pastas.removeAll { $0.localizedCaseInsensitiveCompare(pasta) == .orderedSame }
         padroes.set(pastas, forKey: "pastasDaBiblioteca")

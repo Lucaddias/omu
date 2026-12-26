@@ -1,44 +1,28 @@
 import AppKit
 import SwiftUI
 
-/// Roda do mouse sobre uma view, em SwiftUI. O SwiftUI não expõe o evento de scroll fora de contêineres
-/// roláveis, então a captura vem de um `NSView` invisível sobreposto. Trackpad e mouse mandam magnitudes
-/// bem diferentes, e quem chama decide a sensibilidade.
-struct RodaDoMouse: NSViewRepresentable {
-    let aoRolar: (CGFloat) -> Void
-
-    func makeNSView(context: Context) -> NSView {
-        let view = ViewDeRolagem()
-        view.aoRolar = aoRolar
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        (nsView as? ViewDeRolagem)?.aoRolar = aoRolar
-    }
-
-    private final class ViewDeRolagem: NSView {
-        var aoRolar: ((CGFloat) -> Void)?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func scrollWheel(with event: NSEvent) {
-            guard let aoRolar else {
-                super.scrollWheel(with: event)
-                return
-            }
-            // `hasPreciseScrollingDeltas` distingue trackpad de mouse de roda. Sem normalizar, o mesmo gesto
-            // mudaria o volume de 2% no trackpad e de 60% no mouse.
-            let bruto = event.scrollingDeltaY
-            let normalizado = event.hasPreciseScrollingDeltas ? bruto / 3 : bruto
-            aoRolar(normalizado)
-        }
+extension View {
+    /// A roda do mouse sobre a view, em passos. O SwiftUI só entrega esse evento ao que rola.
+    func rodaDoMouse(_ aoRolar: @escaping (CGFloat) -> Void) -> some View {
+        overlay { RodaDoMouse(aoRolar: aoRolar).accessibilityHidden(true) }
     }
 }
 
-extension View {
-    /// Ajusta algo com a roda do mouse sem precisar mirar num controle.
-    func rodaDoMouse(_ aoRolar: @escaping (CGFloat) -> Void) -> some View {
-        background(RodaDoMouse(aoRolar: aoRolar))
+private struct RodaDoMouse: NSViewRepresentable {
+    let aoRolar: (CGFloat) -> Void
+
+    func makeNSView(context: Context) -> Captura { Captura() }
+    func updateNSView(_ captura: Captura, context: Context) { captura.aoRolar = aoRolar }
+
+    final class Captura: NSView {
+        var aoRolar: (CGFloat) -> Void = { _ in }
+
+        /// Só existe para a roda: o clique e o ponteiro passam para o que está embaixo.
+        override func hitTest(_ ponto: NSPoint) -> NSView? { NSApp.currentEvent?.type == .scrollWheel ? self : nil }
+
+        override func scrollWheel(with evento: NSEvent) {
+            // O trackpad manda dezenas de pontos por gesto; a roda, um ou dois passos.
+            aoRolar(evento.hasPreciseScrollingDeltas ? evento.scrollingDeltaY / 10 : evento.scrollingDeltaY)
+        }
     }
 }

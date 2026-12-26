@@ -77,6 +77,12 @@ final class NotificacoesViewModel {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
+    #if DEBUG
+    func semear(_ novas: [NotificacaoDoApp]) {
+        itens = novas
+    }
+    #endif
+
     private func entregar(_ notificacao: NotificacaoDoApp) {
         let conteudo = UNMutableNotificationContent()
         conteudo.title = notificacao.titulo

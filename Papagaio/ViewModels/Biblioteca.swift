@@ -329,7 +329,7 @@ final class Biblioteca {
 
     /// O espaço individual é um só e precisa sobreviver a relançamentos: sem
     /// isto, cada abertura criaria um espaço novo e a lista voltaria vazia.
-    static func espacoPessoal(em defaults: UserDefaults = .standard) -> EspacoID {
+    nonisolated static func espacoPessoal(em defaults: UserDefaults = .standard) -> EspacoID {
         let chave = "espacoIndividual"
         if let guardado = defaults.string(forKey: chave),
            let id = UUID(uuidString: guardado) {

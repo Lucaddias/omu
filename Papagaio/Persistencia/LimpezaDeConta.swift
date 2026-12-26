@@ -9,7 +9,11 @@ enum LimpezaDeArquivo {
         TarefasDaConversa.remover(id, em: defaults)
         MidiasDaConversa.remover(id, em: defaults)
         PreferenciasVisuaisDoArquivo.remover(id, em: defaults)
-        AparenciaDoCartao.remover(id, em: defaults)
+        // Preferências de cartões antigos só saem quando a conversa é excluída de vez.
+        let sufixo = id.rawValue.uuidString
+        for prefixo in ["corDaFaixaDoCartao.", "bannerDoCartao.", "ajusteDoBannerDoCartao.", "faixaSemCorDoCartao."] {
+            defaults.removeObject(forKey: prefixo + sufixo)
+        }
         LixeiraDeMidia.removerRegistros(do: id, em: defaults)
         LixeiraDeTarefas.removerRegistros(do: id, em: defaults)
         LixeiraDePastas.removerReferencias(ao: id, em: defaults)

@@ -3,6 +3,8 @@ import Foundation
 import PapagaioCore
 
 enum MidiasDaConversa {
+    static let mudaram = Notification.Name("MidiasDaConversa.mudaram")
+
     enum Erro: LocalizedError {
         case arquivoForaDaConversa
         case falhaAoReverterCopia
@@ -10,9 +12,9 @@ enum MidiasDaConversa {
         var errorDescription: String? {
             switch self {
             case .arquivoForaDaConversa:
-                "O arquivo não pertence à pasta desta conversa e não foi apagado."
+                "O arquivo não pertence à pasta desta conversa e não foi apagado.".localized
             case .falhaAoReverterCopia:
-                "A cópia do anexo não pôde ser registrada e ficou na pasta da conversa para não ser apagada incorretamente."
+                "A cópia do anexo não pôde ser registrada e ficou na pasta da conversa para não ser apagada incorretamente.".localized
             }
         }
     }
@@ -142,10 +144,12 @@ enum MidiasDaConversa {
         }
         let dados = try JSONEncoder().encode(registros)
         defaults.set(dados, forKey: chave(arquivoID))
+        NotificationCenter.default.post(name: mudaram, object: arquivoID)
     }
 
     static func remover(_ arquivoID: ArquivoID, em defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: chave(arquivoID))
+        NotificationCenter.default.post(name: mudaram, object: arquivoID)
     }
 
     private static func chave(_ arquivoID: ArquivoID) -> String {

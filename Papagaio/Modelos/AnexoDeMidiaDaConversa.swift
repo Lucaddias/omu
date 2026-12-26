@@ -1,7 +1,7 @@
 import Foundation
 import PapagaioCore
 
-struct AnexoDeMidiaDaConversa: Identifiable, Equatable {
+struct AnexoDeMidiaDaConversa: Identifiable, Equatable, Sendable {
     let id: UUID
     let nome: String
     let tamanho: Int64

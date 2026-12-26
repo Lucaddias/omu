@@ -1,62 +1,6 @@
 import PapagaioCore
 import SwiftUI
 
-enum LixeiraDeTarefas {
-    static func itens() -> [TarefaNaLixeira] {
-        guard let dados = UserDefaults.standard.data(forKey: chave),
-              let itens = try? JSONDecoder().decode([TarefaNaLixeira].self, from: dados)
-        else { return [] }
-        return itens.sorted { $0.apagadoEm > $1.apagadoEm }
-    }
-
-    static func mover(_ tarefa: TarefaDaConversa, arquivoID: ArquivoID, conversaTitulo: String) {
-        var atuais = itens()
-        guard !atuais.contains(where: { $0.arquivoID == arquivoID && $0.tarefa.id == tarefa.id }) else { return }
-        atuais.append(TarefaNaLixeira(arquivoID: arquivoID, conversaTitulo: conversaTitulo, tarefa: tarefa))
-        salvar(atuais)
-    }
-
-    static func restaurar(_ item: TarefaNaLixeira, arquivos: [Arquivo]) {
-        guard let arquivo = arquivos.first(where: { $0.id == item.arquivoID }) else { return }
-        var tarefas = TarefasGeraisStore.carregar(arquivo)
-        if !tarefas.contains(where: { $0.id == item.tarefa.id }) {
-            tarefas.append(item.tarefa)
-            TarefasGeraisStore.salvar(tarefas, para: item.arquivoID)
-        }
-        remover(item)
-    }
-
-    static func remover(_ item: TarefaNaLixeira) {
-        salvar(itens().filter { $0.id != item.id })
-    }
-
-    static func restaurarTudo(arquivos: [Arquivo]) {
-        itens().forEach { restaurar($0, arquivos: arquivos) }
-    }
-
-    static func esvaziar(em defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: chave)
-    }
-
-    static func removerRegistros(
-        do arquivoID: ArquivoID,
-        em defaults: UserDefaults = .standard
-    ) {
-        guard let dados = defaults.data(forKey: chave),
-              let atuais = try? JSONDecoder().decode([TarefaNaLixeira].self, from: dados),
-              let novos = try? JSONEncoder().encode(atuais.filter { $0.arquivoID != arquivoID })
-        else { return }
-        defaults.set(novos, forKey: chave)
-    }
-
-    private static func salvar(_ itens: [TarefaNaLixeira]) {
-        guard let dados = try? JSONEncoder().encode(itens) else { return }
-        UserDefaults.standard.set(dados, forKey: chave)
-    }
-
-    private static let chave = "tarefasNaLixeira"
-}
-
 struct CartaoDaTarefaNaLixeira: View {
     let item: TarefaNaLixeira
     let aoRestaurar: () -> Void

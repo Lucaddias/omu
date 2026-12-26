@@ -2,6 +2,13 @@ import Foundation
 import PapagaioCore
 
 enum TarefasDaConversa {
+    static let mudaram = Notification.Name("TarefasDaConversa.mudaram")
+
+    static func guardadas(_ arquivoID: ArquivoID, em defaults: UserDefaults = .standard) -> [TarefaDaConversa]? {
+        defaults.data(forKey: chave(arquivoID))
+            .flatMap { try? JSONDecoder().decode([TarefaDaConversa].self, from: $0) }
+    }
+
     /// As tarefas guardadas, acrescidas das sugestões do resumo que ainda não foram oferecidas.
     static func carregar(
         _ arquivoID: ArquivoID,
@@ -10,8 +17,7 @@ enum TarefasDaConversa {
         dataDaConversa: Date,
         em defaults: UserDefaults = .standard
     ) -> [TarefaDaConversa] {
-        let guardadas = defaults.data(forKey: chave(arquivoID))
-            .flatMap { try? JSONDecoder().decode([TarefaDaConversa].self, from: $0) }
+        let guardadas = guardadas(arquivoID, em: defaults)
 
         var oferecidos: Set<String>
         if let conhecidos = passosOferecidos(arquivoID, em: defaults) {
@@ -67,11 +73,13 @@ enum TarefasDaConversa {
     ) {
         guard let dados = try? JSONEncoder().encode(tarefas) else { return }
         defaults.set(dados, forKey: chave(arquivoID))
+        NotificationCenter.default.post(name: mudaram, object: arquivoID)
     }
 
     static func remover(_ arquivoID: ArquivoID, em defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: chave(arquivoID))
         defaults.removeObject(forKey: chaveDosOferecidos(arquivoID))
+        NotificationCenter.default.post(name: mudaram, object: arquivoID)
     }
 
     /// A cópia de uma conversa herda o que já foi oferecido na original: sem

@@ -362,3 +362,68 @@ func anexoVencidoSaiDaLixeira() throws {
     #expect(!FileManager.default.fileExists(atPath: item.caminhoNaLixeira))
     #expect(LixeiraDeMidia.itens(em: defaults).isEmpty)
 }
+
+@MainActor
+@Test("Lixeiras isolam itens entre espaço pessoal legado e equipe")
+func lixeirasIsolamPorEspaco() throws {
+    let (armazenamento, raiz, defaults, suite) = try cenarioDeLixeiraDeMidia()
+    defer {
+        try? FileManager.default.removeItem(at: raiz)
+        defaults.removePersistentDomain(forName: suite)
+    }
+    let pessoal = Biblioteca.espacoPessoal(em: defaults)
+    let equipe = EspacoID()
+
+    // Mídia: item legado sem espacoID pertence ao pessoal; item novo da equipe fica na equipe.
+    let conversaPessoal = armazenamento.raiz
+        .appendingPathComponent(Armazenamento.pastaGravacoes, isDirectory: true)
+        .appendingPathComponent("Pessoal", isDirectory: true)
+    let conversaEquipe = armazenamento.raiz
+        .appendingPathComponent(Armazenamento.pastaGravacoes, isDirectory: true)
+        .appendingPathComponent("Equipe", isDirectory: true)
+    try FileManager.default.createDirectory(at: conversaPessoal, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: conversaEquipe, withIntermediateDirectories: true)
+    let arqPessoal = conversaPessoal.appendingPathComponent("p.txt")
+    let arqEquipe = conversaEquipe.appendingPathComponent("e.txt")
+    try Data("p".utf8).write(to: arqPessoal)
+    try Data("e".utf8).write(to: arqEquipe)
+    try LixeiraDeMidia.mover(
+        url: arqPessoal, nome: "p.txt", tamanho: 1, tipo: "Arquivo", daGravacao: false,
+        arquivoID: ArquivoID(), conversaTitulo: "P", pastaDaConversa: conversaPessoal, em: defaults, espaco: nil
+    )
+    try LixeiraDeMidia.mover(
+        url: arqEquipe, nome: "e.txt", tamanho: 1, tipo: "Arquivo", daGravacao: false,
+        arquivoID: ArquivoID(), conversaTitulo: "E", pastaDaConversa: conversaEquipe, em: defaults, espaco: equipe
+    )
+
+    #expect(LixeiraDeMidia.itens(no: pessoal, em: defaults).map(\.nome) == ["p.txt"])
+    #expect(LixeiraDeMidia.itens(no: equipe, em: defaults).map(\.nome) == ["e.txt"])
+
+    try LixeiraDeMidia.esvaziar(no: equipe, em: defaults, armazenamento: armazenamento)
+    #expect(LixeiraDeMidia.itens(no: equipe, em: defaults).isEmpty)
+    #expect(LixeiraDeMidia.itens(no: pessoal, em: defaults).map(\.nome) == ["p.txt"])
+
+    // Pastas: esvaziar na equipe preserva pasta pessoal legada.
+    let pastaP = PastaNaLixeira(nome: "P", conversas: [], aparencia: .init(favorita: false), espacoID: nil)
+    let pastaE = PastaNaLixeira(
+        nome: "E", conversas: [], aparencia: .init(favorita: false), espacoID: equipe.rawValue.uuidString
+    )
+    LixeiraDePastas.guardar(pastaP, em: defaults)
+    LixeiraDePastas.guardar(pastaE, em: defaults)
+    #expect(LixeiraDePastas.itens(no: pessoal, em: defaults).map(\.nome) == ["P"])
+    #expect(LixeiraDePastas.itens(no: equipe, em: defaults).map(\.nome) == ["E"])
+    LixeiraDePastas.esvaziar(no: equipe, em: defaults)
+    #expect(LixeiraDePastas.itens(no: equipe, em: defaults).isEmpty)
+    #expect(LixeiraDePastas.itens(no: pessoal, em: defaults).map(\.nome) == ["P"])
+
+    // Tarefas: esvaziar na equipe preserva tarefa pessoal legada.
+    let tP = TarefaDaConversa(titulo: "TP", origem: "P", prioridade: .media, status: .naoIniciado, responsavel: nil, prazo: nil)
+    let tE = TarefaDaConversa(titulo: "TE", origem: "E", prioridade: .media, status: .naoIniciado, responsavel: nil, prazo: nil)
+    LixeiraDeTarefas.mover(tP, arquivoID: ArquivoID(), conversaTitulo: "P", espaco: nil, em: defaults)
+    LixeiraDeTarefas.mover(tE, arquivoID: ArquivoID(), conversaTitulo: "E", espaco: equipe, em: defaults)
+    #expect(LixeiraDeTarefas.itens(no: pessoal, em: defaults).map(\.tarefa.titulo) == ["TP"])
+    #expect(LixeiraDeTarefas.itens(no: equipe, em: defaults).map(\.tarefa.titulo) == ["TE"])
+    LixeiraDeTarefas.esvaziar(no: equipe, em: defaults)
+    #expect(LixeiraDeTarefas.itens(no: equipe, em: defaults).isEmpty)
+    #expect(LixeiraDeTarefas.itens(no: pessoal, em: defaults).map(\.tarefa.titulo) == ["TP"])
+}

@@ -6,6 +6,8 @@ import PapagaioCore
 /// mostra e por quem cumpre.
 enum PrazoDaLixeira {
     static let dias = 30
+    /// Anexos, pastas e tarefas apagadas moram no `UserDefaults`, que não avisa ninguém.
+    static let mudou = Notification.Name("PrazoDaLixeira.mudou")
 
     static func limite(de apagadoEm: Date, calendario: Calendar = .current) -> Date? {
         calendario.date(byAdding: .day, value: dias, to: apagadoEm)
@@ -18,6 +20,15 @@ enum PrazoDaLixeira {
     ) -> Bool {
         guard let limite = limite(de: apagadoEm, calendario: calendario) else { return false }
         return agora >= limite
+    }
+}
+
+/// Dados antigos em `UserDefaults` não tinham `espacoID`; `nil` corresponde ao espaço pessoal.
+enum EspacoDaLixeira {
+    static func pertence(_ espacoID: String?, ao espaco: EspacoID?, em defaults: UserDefaults = .standard) -> Bool {
+        guard let espaco else { return true }
+        let efetivo = espacoID ?? Biblioteca.espacoPessoal(em: defaults).rawValue.uuidString
+        return efetivo.caseInsensitiveCompare(espaco.rawValue.uuidString) == .orderedSame
     }
 }
 

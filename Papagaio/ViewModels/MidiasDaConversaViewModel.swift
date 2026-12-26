@@ -29,17 +29,20 @@ final class MidiasDaConversaViewModel {
     private let pastaDaConversa: URL
     private let tituloDaConversa: String
     private let audiosDaGravacao: [URL]
+    private let espaco: EspacoID?
 
     init(
         arquivoID: ArquivoID,
         pastaDaConversa: URL,
         tituloDaConversa: String,
-        audiosDaGravacao: [URL]
+        audiosDaGravacao: [URL],
+        espaco: EspacoID? = nil
     ) {
         self.arquivoID = arquivoID
         self.pastaDaConversa = pastaDaConversa
         self.tituloDaConversa = tituloDaConversa
         self.audiosDaGravacao = audiosDaGravacao
+        self.espaco = espaco
     }
 
     var todosOsAnexos: [AnexoDeMidiaDaConversa] { anexosDaGravacao + anexos }
@@ -91,7 +94,7 @@ final class MidiasDaConversaViewModel {
                 tituloDaConversa: tituloDaConversa,
                 aposCopiar: { destino in
                     let anexo = try MidiasDaConversa.anexo(para: destino)
-                    atualizados = anexos.filter { $0.url != anexo.url }
+                    atualizados = MidiasDaConversa.carregar(arquivoID).filter { $0.url != anexo.url }
                     atualizados.append(anexo)
                     atualizados.sort { $0.data > $1.data }
                     try MidiasDaConversa.salvar(atualizados, para: arquivoID)
@@ -115,11 +118,12 @@ final class MidiasDaConversaViewModel {
             return
         }
 
-        let atualizados = anexos.filter { $0.id != anexo.id }
+        var atualizados: [AnexoDeMidiaDaConversa] = []
         do {
             // Vai para a lixeira em vez de sumir: o anexo pode ser a única cópia que a pessoa tem, e ela
             // pode ter clicado sem querer.
             try moverParaLixeira(anexo, daGravacao: false) {
+                atualizados = MidiasDaConversa.carregar(arquivoID).filter { $0.id != anexo.id }
                 try MidiasDaConversa.salvar(atualizados, para: arquivoID)
             }
             anexos = atualizados
@@ -176,7 +180,7 @@ final class MidiasDaConversaViewModel {
     }
 
     private func recarregarLixeira() {
-        naLixeira = LixeiraDeMidia.itens()
+        naLixeira = LixeiraDeMidia.itens(no: espaco)
             .filter { $0.arquivoID == arquivoID }
             .sorted { $0.apagadoEm > $1.apagadoEm }
     }
@@ -195,6 +199,7 @@ final class MidiasDaConversaViewModel {
             arquivoID: arquivoID,
             conversaTitulo: tituloDaConversa,
             pastaDaConversa: pastaDaConversa,
+            espaco: espaco,
             aposMover: aposMover
         )
     }

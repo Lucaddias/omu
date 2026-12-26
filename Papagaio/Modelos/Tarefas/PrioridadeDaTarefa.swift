@@ -15,9 +15,9 @@ enum PrioridadeDaTarefa: String, Codable, CaseIterable {
 
     var cor: Color {
         switch self {
-        case .alta: PapagaioTema.perigo
-        case .media: PapagaioTema.textoSecundario
-        case .baixa: PapagaioTema.sucesso
+        case .alta: OmuTema.perigo
+        case .media: OmuTema.textoSecundario
+        case .baixa: OmuTema.sucesso
         }
     }
 

@@ -10,19 +10,22 @@ struct PastaNaLixeira: Identifiable, Codable, Equatable {
     let conversas: [UUID]
     let aparencia: AparenciaDasPastas.Estado
     let apagadaEm: Date
+    let espacoID: String?
 
     init(
         id: UUID = UUID(),
         nome: String,
         conversas: [UUID],
         aparencia: AparenciaDasPastas.Estado,
-        apagadaEm: Date = Date()
+        apagadaEm: Date = Date(),
+        espacoID: String? = nil
     ) {
         self.id = id
         self.nome = nome
         self.conversas = conversas
         self.aparencia = aparencia
         self.apagadaEm = apagadaEm
+        self.espacoID = espacoID
     }
 }
 
@@ -31,17 +34,19 @@ struct PastaNaLixeira: Identifiable, Codable, Equatable {
 enum LixeiraDePastas {
     private static let chave = "pastasNaLixeira"
 
-    static func itens() -> [PastaNaLixeira] {
-        guard let dados = UserDefaults.standard.data(forKey: chave),
+    static func itens(no espaco: EspacoID? = nil, em defaults: UserDefaults = .standard) -> [PastaNaLixeira] {
+        guard let dados = defaults.data(forKey: chave),
               let itens = try? JSONDecoder().decode([PastaNaLixeira].self, from: dados)
         else { return [] }
-        return itens.sorted { $0.apagadaEm > $1.apagadaEm }
+        return itens
+            .filter { EspacoDaLixeira.pertence($0.espacoID, ao: espaco, em: defaults) }
+            .sorted { $0.apagadaEm > $1.apagadaEm }
     }
 
-    static func guardar(_ item: PastaNaLixeira) {
-        var atuais = itens()
+    static func guardar(_ item: PastaNaLixeira, em defaults: UserDefaults = .standard) {
+        var atuais = itens(em: defaults)
         atuais.append(item)
-        salvar(atuais)
+        salvar(atuais, em: defaults)
     }
 
     /// Recria a pasta sem retirar seu retrato da lixeira. É usado durante uma restauração parcial: se uma
@@ -60,28 +65,37 @@ enum LixeiraDePastas {
         PreferenciasVisuaisDoArquivo.definirPasta(nome, para: id)
     }
 
-    static func remover(_ item: PastaNaLixeira) {
-        salvar(itens().filter { $0.id != item.id })
+    static func remover(_ item: PastaNaLixeira, em defaults: UserDefaults = .standard) {
+        salvar(itens(em: defaults).filter { $0.id != item.id }, em: defaults)
     }
 
     /// Usado quando a pessoa restaura só um arquivo de dentro dela: a pasta segue na lixeira, mas deixa de
     /// reclamar aquele arquivo — senão restaurá-la depois tentaria trazer de volta algo que já voltou.
-    static func desvincular(_ id: ArquivoID) {
-        let atuais = itens().map { item -> PastaNaLixeira in
+    static func desvincular(_ id: ArquivoID, em defaults: UserDefaults = .standard) {
+        let atuais = itens(em: defaults).map { item -> PastaNaLixeira in
             guard item.conversas.contains(id.rawValue) else { return item }
             return PastaNaLixeira(
                 id: item.id,
                 nome: item.nome,
                 conversas: item.conversas.filter { $0 != id.rawValue },
                 aparencia: item.aparencia,
-                apagadaEm: item.apagadaEm
+                apagadaEm: item.apagadaEm,
+                espacoID: item.espacoID
             )
         }
-        salvar(atuais)
+        salvar(atuais, em: defaults)
     }
 
-    static func esvaziar(em defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: chave)
+    static func esvaziar(no espaco: EspacoID? = nil, em defaults: UserDefaults = .standard) {
+        if let espaco {
+            let restantes = itens(em: defaults).filter {
+                !EspacoDaLixeira.pertence($0.espacoID, ao: espaco, em: defaults)
+            }
+            salvar(restantes, em: defaults)
+        } else {
+            defaults.removeObject(forKey: chave)
+            NotificationCenter.default.post(name: PrazoDaLixeira.mudou, object: nil)
+        }
     }
 
     static func removerReferencias(
@@ -98,15 +112,17 @@ enum LixeiraDePastas {
                 nome: item.nome,
                 conversas: item.conversas.filter { $0 != arquivoID.rawValue },
                 aparencia: item.aparencia,
-                apagadaEm: item.apagadaEm
+                apagadaEm: item.apagadaEm,
+                espacoID: item.espacoID
             )
         }
         guard let codificados = try? JSONEncoder().encode(novos) else { return }
         defaults.set(codificados, forKey: chave)
     }
 
-    private static func salvar(_ itens: [PastaNaLixeira]) {
+    private static func salvar(_ itens: [PastaNaLixeira], em defaults: UserDefaults = .standard) {
         guard let dados = try? JSONEncoder().encode(itens) else { return }
-        UserDefaults.standard.set(dados, forKey: chave)
+        defaults.set(dados, forKey: chave)
+        NotificationCenter.default.post(name: PrazoDaLixeira.mudou, object: nil)
     }
 }
