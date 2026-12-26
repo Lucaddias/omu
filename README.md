@@ -29,6 +29,7 @@ compartilhado para sincronizar os dados textuais das conversas.
 - Whisper opcional com quatro tamanhos de download. Veja os [testes de precisão e tráfego](docs/ABR.md).
 - Resumo opcional no Mac com Qwen ou pela nuvem privada da Apple quando habilitada. No iOS, o resumo em nuvem é solicitado por conversa.
 - Biblioteca pesquisável, favoritos, pastas, tarefas, anexos e lixeira com restauração.
+- No Apple Watch, um gravador: grava sozinho, manda o áudio para o iPhone, que transcreve, e recebe o texto de volta.
 - Perfil com Sign in with Apple e preferências visuais.
 - Equipes CloudKit: criação de workspace, convite via `CKShare`, aceite de convite e entrada por código de seis caracteres.
 - Sincronização de conversas textuais em espaços de equipe. Áudio e anexos continuam locais nesta etapa.
@@ -115,7 +116,11 @@ Os pesos são os mesmos que o app baixa; as URLs e os SHA-256 fixados estão em
 ## Arquitetura
 
 ```text
-Papagaio/                 Interface SwiftUI, recursos de produto e CloudKit
+Papagaio/                 App do Mac: interface SwiftUI, recursos de produto e CloudKit
+OmuIOS/                   App do iPhone
+OmuRelogio/               App do Apple Watch, embutido no do iPhone
+Comum/                    Tema e telas que o Mac e o iPhone dividem
+RelogioComum/             Fila, mensagens e transporte entre o relógio e o iPhone
 PapagaioCore/             Captura, persistência, transcrição, VAD e sumarização
 PapagaioTests/            Testes do app e dos fluxos de persistência/equipes
 Scripts/                  Bootstrap de runtimes e execução reproduzível de testes
@@ -223,6 +228,19 @@ gravador simulado:
 erros, use `-OmuFalhaAoAbrir`, `-OmuTranscricaoFalha` ou `-OmuResumoFalha`. Com
 `TEST_RUNNER_OMU_RETRATOS=<pasta>`, os testes guardam um retrato de cada tela e
 estado, em claro, escuro, iPhone pequeno, texto grande e deitado.
+
+O app do Apple Watch fica em `OmuRelogio/`, no scheme `OmuRelogio`, e vai junto com o do iPhone. O áudio só sai do
+relógio depois que o iPhone confirma que a conversa foi salva. Para percorrer o caminho inteiro sem aparelho nenhum,
+pareie um simulador de relógio com um de iPhone (`xcrun simctl pair`) e abra os dois apps com:
+
+```
+iPhone:  -OmuTeste -OmuSemente padrao
+relógio: -OmuTesteRelogio -OmuGravadorSimulado -OmuGravarSozinho 8
+```
+
+O relógio grava oito segundos de voz sintética, o iPhone recebe e transcreve (com texto de exemplo), e a conversa
+aparece no pulso. O simulador não entrega `transferFile` nem `transferUserInfo`; nele, e só nele, as mesmas mensagens
+vão em pedaços confirmados.
 
 O GitHub Actions configura o bootstrap, os testes dos scripts
 (`python3 -m unittest Scripts.tests.test_scripts Scripts.tests.test_abr`), os testes do

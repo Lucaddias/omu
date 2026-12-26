@@ -23,6 +23,8 @@ private func corAdaptativa(
         )
         return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
     })
+    #elseif os(watchOS)
+    return Color(red: escuro.0, green: escuro.1, blue: escuro.2)
     #else
     return Color(uiColor: UIColor { traits in
         let (r, g, b) = escolher(
