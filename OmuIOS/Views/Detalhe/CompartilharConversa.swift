@@ -11,14 +11,14 @@ struct ConversaParaCompartilhar: Sendable {
     /// Nomes de "Quem é quem?".
     let nomes: [String: String]
 
-    private func nome(_ voz: VozDaConversa) -> String { VozesIOS.nome(de: voz, em: nomes) }
+    private func nome(_ voz: VozDaConversa) -> String { NomesDasVozes.nome(de: voz, em: nomes) }
 
     // MARK: - Texto corrido
 
     /// Para colar numa mensagem: sem marcação.
     func texto() -> String {
-        let transcricao = TranscricaoIOS.montar(conversa.trechos, importada: conversa.importadoEm != nil)
-        var partes = ["\(titulo)\n\(FormatadorDeTempoIOS.dataComHora(conversa.criadoEm)) · \(FormatadorDeTempoIOS.duracao(conversa.duracao))"]
+        let transcricao = TranscricaoParaLer.montar(conversa.trechos, importada: conversa.importadoEm != nil)
+        var partes = ["\(titulo)\n\(FormatadorDeTempo.dataComHora(conversa.criadoEm)) · \(FormatadorDeTempo.duracao(conversa.duracao))"]
         if let resumo = conversa.resumo {
             partes.append("RESUMO\n\(resumo.visaoGeral)")
             if !resumo.proximosPassos.isEmpty {
@@ -27,12 +27,12 @@ struct ConversaParaCompartilhar: Sendable {
         }
         if !conversa.notas.isEmpty {
             partes.append("NOTAS\n" + conversa.notas
-                .map { "\(FormatadorDeTempoIOS.relogio($0.start)) \($0.textoVisivel)" }
+                .map { "\(FormatadorDeTempo.relogio($0.start)) \($0.textoVisivel)" }
                 .joined(separator: "\n"))
         }
         if !transcricao.falas.isEmpty {
             partes.append("TRANSCRIÇÃO\n" + transcricao.falas.map { fala in
-                let quem = fala.abreTurno ? fala.voz.map { "\(nome($0)) (\(FormatadorDeTempoIOS.relogio(fala.inicio))): " } : nil
+                let quem = fala.abreTurno ? fala.voz.map { "\(nome($0)) (\(FormatadorDeTempo.relogio(fala.inicio))): " } : nil
                 return (quem ?? "") + fala.texto
             }.joined(separator: "\n"))
         }
@@ -49,7 +49,7 @@ struct ConversaParaCompartilhar: Sendable {
     /// O documento do Mac (`ExportacaoMarkdown`), com o que o iPhone sabe a
     /// mais: no Mac os próximos passos viram tarefas; aqui eles entram no texto.
     func markdown() -> String {
-        let transcricao = TranscricaoIOS.montar(conversa.trechos, importada: conversa.importadoEm != nil)
+        let transcricao = TranscricaoParaLer.montar(conversa.trechos, importada: conversa.importadoEm != nil)
         let porRotulo = Dictionary(uniqueKeysWithValues: transcricao.vozes.map { ($0.id, nome($0)) })
 
         var limpa = conversa

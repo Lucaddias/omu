@@ -16,6 +16,7 @@ struct MidiaNaLixeira: Identifiable, Codable, Equatable {
     let caminhoOriginal: String
     let caminhoNaLixeira: String
     let apagadoEm: Date
+    let espacoID: String?
 
     init(
         id: UUID = UUID(),
@@ -27,7 +28,8 @@ struct MidiaNaLixeira: Identifiable, Codable, Equatable {
         daGravacao: Bool,
         caminhoOriginal: String,
         caminhoNaLixeira: String,
-        apagadoEm: Date = Date()
+        apagadoEm: Date = Date(),
+        espacoID: String? = nil
     ) {
         self.id = id
         self.arquivoID = arquivoID
@@ -39,5 +41,6 @@ struct MidiaNaLixeira: Identifiable, Codable, Equatable {
         self.caminhoOriginal = caminhoOriginal
         self.caminhoNaLixeira = caminhoNaLixeira
         self.apagadoEm = apagadoEm
+        self.espacoID = espacoID
     }
 }

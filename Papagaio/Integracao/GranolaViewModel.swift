@@ -132,6 +132,14 @@ final class GranolaViewModel {
         await carregarReunioes()
     }
 
+    #if DEBUG
+    func simular(estado: EstadoDaConexaoGranola, reunioes: [ReuniaoExterna] = [], falha: String? = nil) {
+        self.estado = estado
+        self.reunioes = reunioes
+        falhaDeImportacao = falha
+    }
+    #endif
+
     private func carregarReunioes() async {
         guard let fonte else { return }
         carregandoReunioes = true
@@ -214,8 +222,10 @@ final class GranolaViewModel {
         if salvas > 0 {
             registro.info("\(salvas) reunião(ns) importada(s)")
             aoNotificar?(
-                "Reuniões importadas",
-                "\(salvas) reunião(ns) do Granola na biblioteca.",
+                "Reuniões importadas".localized,
+                salvas == 1
+                    ? "1 reunião do Granola na biblioteca.".localized
+                    : "%d reuniões do Granola na biblioteca.".localized(salvas),
                 .sucesso
             )
         }

@@ -23,7 +23,7 @@ struct VozesECompartilharTests {
         let trechos = SementesDeConversas.trechos([
             ("S1", "Sim, concordo com isso."), ("S2", "Sim, concordo com isso."), ("S3", "Então fechado."),
         ], duracao: 30)
-        let transcricao = TranscricaoIOS.montar(trechos, importada: false)
+        let transcricao = TranscricaoParaLer.montar(trechos, importada: false)
         // Duas pessoas disseram o mesmo: vale a do instante.
         for fala in transcricao.falas.prefix(2) {
             let citacao = Citacao(texto: "Sim, concordo com isso.", speaker: nil, start: fala.inicio)
@@ -45,11 +45,11 @@ struct VozesECompartilharTests {
     @Test func oNomeDaVozFicaNaChaveDoMac() throws {
         let defaults = AmbienteOmuIOS.deTeste().defaults
         let conversa = ArquivoID()
-        let vozes = VozesIOS(conversa: conversa, defaults: defaults)
+        let vozes = NomesDasVozes(conversa: conversa, defaults: defaults)
         vozes.renomear("S1", para: "  Marina ")
         let dados = try #require(defaults.data(forKey: "arquivoNomesDeVoz.\(conversa.rawValue.uuidString)"))
         #expect(try JSONDecoder().decode([String: String].self, from: dados) == ["S1": "Marina"])
-        #expect(VozesIOS.nomes(de: conversa, em: defaults) == ["S1": "Marina"])
+        #expect(NomesDasVozes.nomes(de: conversa, em: defaults) == ["S1": "Marina"])
         vozes.renomear("S1", para: "")
         #expect(vozes.nomes.isEmpty)
     }

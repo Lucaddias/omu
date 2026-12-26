@@ -19,7 +19,7 @@ struct ResumoNosAjustes: View {
                 if disponibilidade == .disponivel {
                     LinhaDeAjustes("Cota diária", valor: DadosDosAjustes.cota(cota))
                     if let reinicio = cota.reiniciaEm {
-                        LinhaDeAjustes("Renova em", valor: FormatadorDeTempoIOS.dataComHora(reinicio))
+                        LinhaDeAjustes("Renova em", valor: FormatadorDeTempo.dataComHora(reinicio))
                     }
                     if cota.podeAumentar {
                         Button("Ver opções de limite", action: NuvemPrivada.mostrarOpcoesDeLimite)

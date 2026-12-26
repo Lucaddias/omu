@@ -14,12 +14,13 @@ enum EncerramentoDoApp {
     }
 
     static var haGravacaoEmCurso: Bool {
-        gravador?.gravando ?? false
+        guard let gravador else { return false }
+        return gravador.gravando || gravador.finalizando
     }
 
     /// Finaliza a gravação em curso, ou desiste ao fim do `limite`.
     static func finalizarGravacao() async {
-        guard let gravador, gravador.gravando else { return }
+        guard let gravador, gravador.gravando || gravador.finalizando else { return }
         let finalizacao = Task { @MainActor in
             await gravador.finalizarAntesDeEncerrar()
         }

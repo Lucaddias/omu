@@ -2,13 +2,13 @@ import Foundation
 import Observation
 import PapagaioCore
 
-/// Estado observavel e mutacoes do painel geral de tarefas.
+/// As tarefas de todas as conversas, para o quadro.
 @MainActor
 @Observable
 final class TarefasDoPainelViewModel {
     private(set) var tarefasPorConversa: [ArquivoID: [TarefaDaConversa]] = [:]
 
-    /// Rele do armazenamento para incorporar mudancas feitas fora do painel.
+    /// Relê o que está guardado: as conversas também mudam as próprias tarefas.
     func recarregar(conversas: [Arquivo]) {
         var novo: [ArquivoID: [TarefaDaConversa]] = [:]
         for arquivo in conversas {
@@ -34,36 +34,30 @@ final class TarefasDoPainelViewModel {
         persistir(tarefas, em: arquivo)
     }
 
-    func alternarConclusao(_ id: UUID, em arquivo: Arquivo) {
-        atualizar(id, em: arquivo) { editada in
-            editada.status = editada.status == .concluida ? .emAndamento : .concluida
+    func alternarConclusao(_ tarefa: TarefaDaConversa, em arquivo: Arquivo) {
+        mover(tarefa.id, para: tarefa.status == .concluida ? .emAndamento : .concluida, em: arquivo)
+    }
+
+    func mover(_ id: UUID, para status: StatusDaTarefa, em arquivo: Arquivo) {
+        mudar(id, em: arquivo) {
+            $0.status = status
+            // A pessoa escolheu a coluna: com o prazo vencido, a tarefa fica nela mesmo assim.
+            $0.atrasoReconhecido = true
         }
     }
 
-    func mover(_ id: UUID, para destino: DestinoDeTarefa, em arquivo: Arquivo) {
-        atualizar(id, em: arquivo) { editada in
-            editada.status = destino.status
-            // O destino foi escolhido explicitamente pela pessoa. Mesmo com
-            // prazo vencido, a tarefa deve permanecer na coluna escolhida.
-            editada.atrasoReconhecido = true
-        }
+    func mudar(_ id: UUID, em arquivo: Arquivo, _ mudanca: (inout TarefaDaConversa) -> Void) {
+        var tarefas = tarefas(de: arquivo)
+        guard let indice = tarefas.firstIndex(where: { $0.id == id }) else { return }
+        mudanca(&tarefas[indice])
+        tarefas[indice] = RegraDePrazoDaTarefa.ajustada(tarefas[indice])
+        persistir(tarefas, em: arquivo)
     }
 
     func excluir(_ tarefa: TarefaDaConversa, em arquivo: Arquivo, conversaTitulo: String) {
         let restantes = tarefas(de: arquivo).filter { $0.id != tarefa.id }
         persistir(restantes, em: arquivo)
-        LixeiraDeTarefas.mover(tarefa, arquivoID: arquivo.id, conversaTitulo: conversaTitulo)
-    }
-
-    private func atualizar(
-        _ id: UUID,
-        em arquivo: Arquivo,
-        alteracao: (inout TarefaDaConversa) -> Void
-    ) {
-        var tarefas = tarefas(de: arquivo)
-        guard let indice = tarefas.firstIndex(where: { $0.id == id }) else { return }
-        alteracao(&tarefas[indice])
-        persistir(tarefas, em: arquivo)
+        LixeiraDeTarefas.mover(tarefa, arquivoID: arquivo.id, conversaTitulo: conversaTitulo, espaco: arquivo.espaco)
     }
 
     private func persistir(_ tarefas: [TarefaDaConversa], em arquivo: Arquivo) {

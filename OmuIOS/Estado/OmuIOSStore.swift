@@ -3,27 +3,18 @@ import Observation
 import PapagaioCore
 import UIKit
 
-@MainActor
-protocol FazSomIOS: AnyObject {
-    func calar()
-}
-
 /// Junta as peças do app e cuida do que atravessa mais de uma: abrir,
 /// concluir uma gravação, trocar de espaço, voltar do segundo plano.
 @MainActor
 @Observable
 final class OmuIOSStore {
-    enum Abertura: Equatable {
-        case abrindo
-        case pronta
-        case falhou(String)
-    }
+    typealias Abertura = EstadoDaAbertura
 
     private(set) var abertura: Abertura = .abrindo
 
     let ambiente: AmbienteOmuIOS
     let armazenamento: Armazenamento
-    let avisos = AvisosIOS()
+    let avisos = Avisos()
     let pastas: PastasIOS
     let equipes: EquipesIOS
     let icloud: ICloudPessoalIOS
@@ -31,14 +22,16 @@ final class OmuIOSStore {
     let biblioteca: BibliotecaIOS
     let processador: ProcessadorIOS
     let gravador: GravadorIOS
+    let relogio: RelogioIOS
 
     @ObservationIgnored private var repositorio: SwiftDataRepository?
+    @ObservationIgnored private var tarefaDeAbertura: Task<Void, Never>?
     @ObservationIgnored private var terminouDeAbrir = false
     @ObservationIgnored private let ciclo = CicloDeVidaDeModelos()
     @ObservationIgnored private let diarizador: GerenciadorDeModelosDeDiarizacao
     @ObservationIgnored private var observadorDeMemoria: (any NSObjectProtocol)?
 
-    init(ambiente: AmbienteOmuIOS = .atual()) {
+    init(ambiente: AmbienteOmuIOS = .atual(), transporteDoRelogio: (any TransporteDoRelogio)? = nil) {
         self.ambiente = ambiente
         try? FileManager.default.createDirectory(at: ambiente.raiz, withIntermediateDirectories: true)
         let armazenamento = Armazenamento(raiz: ambiente.raiz)
@@ -51,8 +44,8 @@ final class OmuIOSStore {
         pastas = PastasIOS(padroes: ambiente.defaults)
         equipes = EquipesIOS(defaults: ambiente.defaults)
         icloud = ICloudPessoalIOS(ambiente: ambiente, armazenamento: armazenamento)
-        biblioteca = BibliotecaIOS(armazenamento: armazenamento, icloud: icloud, pastas: pastas, avisos: avisos)
-        processador = ProcessadorIOS(defaults: ambiente.defaults, modelos: modelos) { repositorio in
+        let biblioteca = BibliotecaIOS(armazenamento: armazenamento, icloud: icloud, pastas: pastas, avisos: avisos)
+        let processador = ProcessadorIOS(defaults: ambiente.defaults, modelos: modelos) { repositorio in
             #if DEBUG
             if ambiente.emTeste {
                 return PipelineIOS.simulado(repositorio: repositorio, armazenamento: armazenamento)
@@ -63,6 +56,16 @@ final class OmuIOSStore {
                 modelos: modelos, diarizador: diarizador
             )
         }
+        self.biblioteca = biblioteca
+        self.processador = processador
+        relogio = RelogioIOS(
+            ambiente: ambiente,
+            armazenamento: armazenamento,
+            icloud: icloud,
+            biblioteca: biblioteca,
+            processador: processador,
+            transporte: transporteDoRelogio
+        )
         gravador = GravadorIOS(defaults: ambiente.defaults) {
             #if DEBUG
             if ambiente.gravadorSimulado { return SessaoSimuladaIOS(armazenamento: armazenamento) }
@@ -78,9 +81,23 @@ final class OmuIOSStore {
 
     private func ligarPecas() {
         biblioteca.aoChegarConversa = { [weak self] id in self?.processador.transcrever(id) }
-        biblioteca.aoApagar = { [weak self] id in self?.processador.esquecer(id) }
+        biblioteca.aoApagar = { [weak self] id in
+            self?.processador.esquecer(id)
+            self?.relogio.mudou(id)
+        }
+        biblioteca.aoRenomear = { [weak self] id in self?.relogio.mudou(id) }
+        biblioteca.aoRestaurar = { [weak self] id in self?.relogio.restaurada(id) }
         biblioteca.gravadorCuidaDe = { [weak self] id in self?.gravador.cuidaDe(id) ?? false }
-        processador.aoMudar = { [weak self] id in await self?.biblioteca.atualizar(id) }
+        processador.aoMudar = { [weak self] id in
+            await self?.biblioteca.atualizar(id)
+            self?.relogio.mudou(id)
+        }
+        processador.aoMudarSituacao = { [weak self] id in self?.relogio.mudou(id) }
+        relogio.abrirSeNecessario = { [weak self] in
+            guard let self else { return false }
+            await abrir()
+            return abertura == .pronta
+        }
         modelos.aoFicarPronto = { [weak self] in self?.processador.retomarQuemEsperava() }
         icloud.aoMudarDeFora = { [weak self] in await self?.relerDeFora() }
 
@@ -100,17 +117,28 @@ final class OmuIOSStore {
     /// resto vem em `terminarDeAbrir()`.
     func abrir() async {
         guard abertura != .pronta else { return }
-        abertura = .abrindo
-        do {
-            let repositorio = try await abrirBanco()
-            biblioteca.conectar(repositorio)
-            processador.conectar(repositorio)
-            await biblioteca.carregar()
-            self.repositorio = repositorio
-            abertura = .pronta
-        } catch {
-            abertura = .falhou(error.localizedDescription)
+        if let tarefaDeAbertura {
+            await tarefaDeAbertura.value
+            return
         }
+        // O relógio pode pedir a biblioteca enquanto a tela a abre: é uma abertura só.
+        let tarefa = Task {
+            abertura = .abrindo
+            do {
+                let repositorio = try await abrirBanco()
+                biblioteca.conectar(repositorio)
+                processador.conectar(repositorio)
+                relogio.conectar(repositorio)
+                await biblioteca.carregar()
+                self.repositorio = repositorio
+                abertura = .pronta
+            } catch {
+                abertura = .falhou(error.localizedDescription)
+            }
+        }
+        tarefaDeAbertura = tarefa
+        await tarefa.value
+        tarefaDeAbertura = nil
     }
 
     /// Para quem chega antes de a biblioteca estar pronta (um áudio aberto a
@@ -163,6 +191,8 @@ final class OmuIOSStore {
         await retomarTranscricoes()
         await biblioteca.expurgarVencidas()
         await biblioteca.removerAudiosDoICloud()
+        await relogio.receber()
+        relogio.conferirTodas()
         await equipes.atualizar()
     }
 
@@ -173,6 +203,7 @@ final class OmuIOSStore {
         _ = await icloud.combinarEspaco(com: repositorio)
         await biblioteca.recarregarPorMudancaDeFora()
         processador.manterSomente(Set(biblioteca.cartoes.map(\.id)))
+        relogio.conferirTodas()
     }
 
     /// Ao voltar para o app: o que mudou em outros aparelhos e o que ficou
@@ -187,6 +218,7 @@ final class OmuIOSStore {
         // andou enquanto o app dormia.
         await relerDeFora()
         if emEquipe { await equipes.atualizar() }
+        await relogio.receber()
         await biblioteca.expurgarVencidas()
         await biblioteca.removerAudiosDoICloud()
     }
@@ -272,7 +304,7 @@ final class OmuIOSStore {
     // MARK: - Reprodução
 
     /// A conversa aberta, que pode estar tocando ou sendo lida em voz alta.
-    @ObservationIgnored weak var fonteDeSom: (any FazSomIOS)?
+    @ObservationIgnored weak var fonteDeSom: (any FazSom)?
 
     /// Para quem precisa de silêncio: começar a gravar ou trocar de aba.
     func calar() {

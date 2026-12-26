@@ -201,7 +201,7 @@ struct GravacaoIOSView: View {
                 GeometryReader { area in
                     // O resto do espaço é das ondas que a voz faz em volta.
                     let diametro = min(area.size.width, area.size.height) * 0.68
-                    OrbeDeVozIOSView(
+                    OrbeDeVoz(
                         medidor: gravador.medidor, diametro: diametro,
                         captando: gravador.captando && fase == .active && diametro > 0,
                         pausado: estadoVisivel == .pausado
@@ -269,7 +269,7 @@ struct GravacaoIOSView: View {
         let quantidade = gravador.notas.count
         let contagem = quantidade == 1 ? "1 nota" : "\(quantidade) notas"
         let ultima = gravador.notas.last
-        let resumo = ultima.map { $0.tipo == .marcador ? "marcador em \(FormatadorDeTempoIOS.relogio($0.start))" : $0.texto }
+        let resumo = ultima.map { $0.tipo == .marcador ? "marcador em \(FormatadorDeTempo.relogio($0.start))" : $0.texto }
         return Button {
             folha = .notas
         } label: {
@@ -454,8 +454,8 @@ struct GravacaoIOSView: View {
         guard podeEditar, let marca = gravador.marcarMomento() else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         store.avisos.mostrar(
-            "Marcado em \(FormatadorDeTempoIOS.relogio(marca.start))",
-            falado: "Marcado em \(FormatadorDeTempoIOS.falado(marca.start))", simbolo: Self.simboloDaMarca,
+            "Marcado em \(FormatadorDeTempo.relogio(marca.start))",
+            falado: "Marcado em \(FormatadorDeTempo.falado(marca.start))", simbolo: Self.simboloDaMarca,
             acao: .init(titulo: "Desfazer") { [gravador] in gravador.removerNota(marca.id) }
         )
     }
@@ -536,13 +536,13 @@ private struct RelogioDaGravacao: View {
 
     var body: some View {
         let tempo = tempoCongelado ?? TimeInterval(gravador.segundos)
-        Text(FormatadorDeTempoIOS.relogio(tempo))
+        Text(FormatadorDeTempo.relogio(tempo))
             .font(.system(size: min(96, tamanho), weight: .semibold, design: .rounded).monospacedDigit())
             .foregroundStyle(OmuIOSTema.texto)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .accessibilityLabel("Tempo de gravação")
-            .accessibilityValue(FormatadorDeTempoIOS.falado(tempo))
+            .accessibilityValue(FormatadorDeTempo.falado(tempo))
             .accessibilityAddTraits(.updatesFrequently)
             .layoutPriority(1)
     }

@@ -63,7 +63,7 @@ struct DatasEBuscaTests {
     // MARK: - Busca
 
     @Test func digitarDepressaBuscaUmaVezSo() async {
-        let busca = BuscaDaBibliotecaIOS(pausa: .milliseconds(80))
+        let busca = BuscaNaBiblioteca(pausa: .milliseconds(80))
         var buscados: [String] = []
         for texto in ["p", "pr", "pra", "prazo"] {
             busca.texto = texto
@@ -77,7 +77,7 @@ struct DatasEBuscaTests {
     }
 
     @Test func buscaQueFalhaDizEDaParaTentarDeNovo() async {
-        let busca = BuscaDaBibliotecaIOS(pausa: .zero)
+        let busca = BuscaNaBiblioteca(pausa: .zero)
         busca.texto = "prazo"
         await busca.buscar { _ in throw URLError(.unknown) }
         #expect(busca.falhou)
@@ -89,8 +89,8 @@ struct DatasEBuscaTests {
     }
 
     @Test func sugereAsPalavrasQueDizemAlgo() {
-        #expect(BuscaDaBibliotecaIOS.sugestoes(para: "orçamento da reforma") == ["orçamento", "reforma"])
-        #expect(BuscaDaBibliotecaIOS.sugestoes(para: "abacaxi").isEmpty)
+        #expect(BuscaNaBiblioteca.sugestoes(para: "orçamento da reforma") == ["orçamento", "reforma"])
+        #expect(BuscaNaBiblioteca.sugestoes(para: "abacaxi").isEmpty)
     }
 
     // MARK: - Pastas
@@ -111,7 +111,7 @@ struct DatasEBuscaTests {
     // MARK: - Avisos
 
     @Test func erroEsperaAPessoaEONovoAguardaAVez() {
-        let avisos = AvisosIOS()
+        let avisos = Avisos()
         avisos.erro("Não foi salvo")
         avisos.mostrar("Áudio importado")
         #expect(avisos.atual?.texto == "Não foi salvo")

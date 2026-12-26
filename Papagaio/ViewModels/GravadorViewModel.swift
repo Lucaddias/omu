@@ -18,10 +18,14 @@ final class GravadorViewModel {
         case falhou(String)
     }
 
-    private(set) var estado: Estado = .ocioso
-    private(set) var avisos: [String] = [] {
-        didSet { agendarSumicoDosAvisos() }
+    private(set) var estado: Estado = .ocioso {
+        didSet {
+            if oldValue != estado { aoMudarEstado?(estado) }
+        }
     }
+    /// O que a última gravação ou importação tem a dizer. Quem mostra, e por quanto tempo, é a janela.
+    private(set) var avisos: [String] = []
+    func esquecerAvisos() { avisos = [] }
 
     /// Na importação, use a data original e deixe usavaFones desconhecido. Na gravação, a data é
     /// implícita e os fones observados decidem o cancelamento de eco.
@@ -34,41 +38,50 @@ final class GravadorViewModel {
     /// Limpa o contexto de destino da gravação em qualquer superfície da UI.
     var aoCancelarGravacao: (@MainActor () -> Void)?
 
+    /// Chamado quando a gravação encerra sem gerar arquivo (duração 0).
+    var aoEncerrarSemAudio: (@MainActor () -> Void)?
+
+    /// Avisa quem vive além da janela (como o painel flutuante) quando o estado muda.
+    var aoMudarEstado: (@MainActor (Estado) -> Void)?
+
     /// Pergunta antes de descartar.
     var confirmarCancelamento: @MainActor () -> Bool = GravadorViewModel.alertaDeCancelamento
 
     /// Importações em andamento.
     private(set) var importacoesEmCurso = 0
     var importando: Bool { importacoesEmCurso > 0 }
+    private(set) var iniciando = false
+    var finalizando: Bool { estado == .processando || !pastasEmEntrega.isEmpty }
 
-    /// Amostras de nível para a waveform ao vivo, ~20 Hz, janela de ~6 s.
-    private(set) var waveform: [Float] = []
     private(set) var previaDoMicrofone = ""
-    /// A waveform da saída do sistema é independente: não confunda uma linha
-    /// plana do microfone com ausência de áudio do interlocutor.
-    private(set) var waveformSistema: [Float] = []
-    private let quadrosWaveform = 120
+    /// Quem anima com a voz lê daqui: cada medidor redesenha só quem o observa.
+    @ObservationIgnored let medidorDaConversa = MedidorDeVoz()
+    @ObservationIgnored let medidorDoMicrofone = MedidorDeVoz()
+    @ObservationIgnored let medidorDoSistema = MedidorDeVoz()
 
     /// O valor vem da quantidade de amostras que já entrou na mixagem, não do relógio do sistema. Assim o
     /// carimbo de uma nota aponta para o mesmo instante que será reproduzido depois.
-    private(set) var tempoDeGravacao: TimeInterval = 0
+    /// O instante exato, para prender uma nota ao áudio. Anda vinte vezes por segundo, e por isso não é observado.
+    @ObservationIgnored private(set) var tempoDeGravacao: TimeInterval = 0 {
+        didSet { if segundos != Int(tempoDeGravacao) { segundos = Int(tempoDeGravacao) } }
+    }
+    /// O que as telas mostram.
+    private(set) var segundos = 0
     private(set) var notasDaGravacao: [NotaDaConversa] = []
     var rascunhoDaNota = ""
     var proximaNotaSeraCritica = false
 
-    /// Guarde a geometria em coordenadas de tela no modelo para o painel fora da ContentView animar a partir
-    /// da posição do cartão.
-    var origemDoPainelNaTela: CGRect?
-
-    private var sessao: SessaoGravacao?
+    private var sessao: (any SessaoDeGravacaoDoMac)?
+    /// Trocável para gravar sem microfone, nos testes e na demonstração.
+    @ObservationIgnored var criarSessao: @MainActor (Armazenamento) -> any SessaoDeGravacaoDoMac = {
+        SessaoGravacao(armazenamento: $0)
+    }
     private var tarefaNivel: Task<Void, Never>?
-    private var tarefaDeSumicoDosAvisos: Task<Void, Never>?
-    /// Quanto tempo um aviso de "cancelada", "importada" ou "concluída" fica na tela.
-    private let duracaoDosAvisos: Duration = .seconds(30)
     private var identificadorDaGravacao: UUID?
     private let armazenamento: Armazenamento?
     /// Pastas de gravações já encerradas cuja conversa ainda está sendo registrada pela biblioteca.
     private var pastasEmEntrega: Set<String> = []
+    @ObservationIgnored private var tarefaDeFinalizacao: Task<Void, Never>?
 
     /// A recuperação ignora gravações em curso e entregas pendentes. Retorne nil durante a cópia da
     /// importação porque a pasta ainda é desconhecida.
@@ -84,8 +97,11 @@ final class GravadorViewModel {
     /// Finaliza a gravação em curso (se houver) e espera a conversa ser registrada. É o que o encerramento
     /// do app chama antes de sair: sem isso, ⌘Q no meio de uma reunião deixava o áudio sem registro.
     func finalizarAntesDeEncerrar() async {
-        guard gravando else { return }
-        await parar()
+        if let emCurso = tarefaDeFinalizacao {
+            await emCurso.value
+        } else if gravando {
+            await parar()
+        }
     }
 
     /// Os testes injetam armazenamento e estado inicial para simular gravação ou pausa sem microfone.
@@ -105,7 +121,7 @@ final class GravadorViewModel {
     func alternarGravacao() async {
         if gravando {
             await parar()
-        } else {
+        } else if !finalizando, !iniciando, !importando {
             await iniciar()
         }
     }
@@ -160,30 +176,14 @@ final class GravadorViewModel {
         identificadorDaGravacao = nil
         avisos = ["Gravação cancelada — nenhum arquivo foi criado.".localized]
         tempoDeGravacao = 0
-        waveform = []
-        waveformSistema = []
         limparDepoisDeGravar()
         estado = .ocioso
     }
 
-    /// Erros não somem sozinhos: um `.falhou` pede ação da pessoa e sumir
-    /// sozinho esconderia o motivo de a gravação não ter acontecido.
-    private func agendarSumicoDosAvisos() {
-        tarefaDeSumicoDosAvisos?.cancel()
-        tarefaDeSumicoDosAvisos = nil
-        guard !avisos.isEmpty else { return }
-
-        // `[weak self]`: a tarefa dorme 30 s; reter o view model inteiro por
-        // causa de um sumiço de aviso seguraria a gravação toda junto.
-        tarefaDeSumicoDosAvisos = Task { [weak self, duracaoDosAvisos] in
-            try? await Task.sleep(for: duracaoDosAvisos)
-            guard !Task.isCancelled else { return }
-            self?.avisos = []
-        }
-    }
-
     private func iniciar() async {
-        guard let armazenamento else { return }
+        guard !iniciando, !gravando, estado != .processando, !importando, let armazenamento else { return }
+        iniciando = true
+        defer { iniciando = false }
 
         // Descarta qualquer sessão que tenha sobrado. A tentativa seguinte então falhava com "recusou
         // começar a gravar" sem motivo aparente.
@@ -195,15 +195,13 @@ final class GravadorViewModel {
         tarefaNivel = nil
 
         avisos = []
-        waveform = []
-        waveformSistema = []
         tempoDeGravacao = 0
         notasDaGravacao = []
         rascunhoDaNota = ""
         proximaNotaSeraCritica = false
 
         previaDoMicrofone = ""
-        let sessao = SessaoGravacao(armazenamento: armazenamento)
+        let sessao = criarSessao(armazenamento)
         sessao.idiomaDaPrevia = LocalizacaoDoApp.localeAtual
         sessao.aoTranscreverAoVivo = { [weak self] texto in
             self?.previaDoMicrofone = String(texto.suffix(220))
@@ -224,60 +222,72 @@ final class GravadorViewModel {
         let identificador = UUID()
         identificadorDaGravacao = identificador
 
-        // Waveform: amostra o nível a ~20 Hz. O medidor é atômico, então ler daqui não toca na thread de
-        // áudio.
+        // O medidor é atômico: ler o nível daqui, a ~20 Hz, não toca na thread de áudio.
         iniciarMonitoramentoDeNivel(sessao: sessao, identificador: identificador)
     }
 
-    private func parar() async {
+    func parar() async {
+        if let emCurso = tarefaDeFinalizacao {
+            await emCurso.value
+            return
+        }
+        guard gravando, let sessao else { return }
         tarefaNivel?.cancel()
         tarefaNivel = nil
-        guard let sessao else { return }
 
         // A última atualização visual acontece a cada 50 ms.
         tempoDeGravacao = sessao.tempoDecorrido
         confirmarRascunhoDaNota()
 
         estado = .processando
-        let resultado = await sessao.parar()
         self.sessao = nil
         previaDoMicrofone = ""
         identificadorDaGravacao = nil
-
-        avisos = resultado.avisos
-        estado = .ocioso
-        tempoDeGravacao = resultado.duracao
-
         // Retire as notas antes do primeiro await para que a finalização não apague notas de uma
         // gravação nova.
         let notasDestaGravacao = notasDaGravacao
         limparDepoisDeGravar()
 
-        // Gravação descartada por ser curta demais volta com duração 0 e já foi apagada do disco —
-        // não entra na biblioteca.
-        if resultado.duracao > 0 {
-            let notas = notasDestaGravacao.map { nota in
-                var notaAjustada = nota
-                notaAjustada.start = min(max(0, nota.start), resultado.duracao)
-                return notaAjustada
+        let tarefa = Task { @MainActor in
+            defer {
+                if self.estado == .processando { self.estado = .ocioso }
+                self.tarefaDeFinalizacao = nil
             }
-            pastasEmEntrega.insert(resultado.pastaRelativa)
-            await aoProduzirAudio?(
-                Self.tituloParaAgora(),
-                resultado.pastaRelativa,
-                resultado.duracao,
-                Self.notasParaArquivo(notas),
-                nil,
-                resultado.usavaFones
-            )
-            pastasEmEntrega.remove(resultado.pastaRelativa)
-        } else if !notasDestaGravacao.isEmpty {
-            // Uma gravação curta é descartada junto com o áudio, portanto não há um arquivo ao qual as
-            // notas possam pertencer.
-            avisos.append(
-                "As notas também foram descartadas porque a gravação era curta demais para criar um arquivo.".localized
-            )
+            let resultado = await sessao.parar()
+            self.avisos = resultado.avisos
+            self.tempoDeGravacao = resultado.duracao
+
+            // Gravação descartada por ser curta demais volta com duração 0 e já foi apagada do disco —
+            // não entra na biblioteca.
+            if resultado.duracao > 0 {
+                let notas = notasDestaGravacao.map { nota in
+                    var notaAjustada = nota
+                    notaAjustada.start = min(max(0, nota.start), resultado.duracao)
+                    return notaAjustada
+                }
+                self.pastasEmEntrega.insert(resultado.pastaRelativa)
+                defer { self.pastasEmEntrega.remove(resultado.pastaRelativa) }
+                await self.aoProduzirAudio?(
+                    Self.tituloParaAgora(),
+                    resultado.pastaRelativa,
+                    resultado.duracao,
+                    Self.notasParaArquivo(notas),
+                    nil,
+                    resultado.usavaFones
+                )
+            } else {
+                self.aoEncerrarSemAudio?()
+                if !notasDestaGravacao.isEmpty {
+                    // Uma gravação curta é descartada junto com o áudio, portanto não há um arquivo ao qual as
+                    // notas possam pertencer.
+                    self.avisos.append(
+                        "As notas também foram descartadas porque a gravação era curta demais para criar um arquivo.".localized
+                    )
+                }
+            }
         }
+        tarefaDeFinalizacao = tarefa
+        await tarefa.value
     }
 
     /// O sistema encerrou o gravador sozinho (entrada removida, disco cheio).
@@ -286,22 +296,21 @@ final class GravadorViewModel {
         await parar()
     }
 
-    private func iniciarMonitoramentoDeNivel(sessao: SessaoGravacao, identificador: UUID) {
+    private func iniciarMonitoramentoDeNivel(sessao: any SessaoDeGravacaoDoMac, identificador: UUID) {
         identificadorDaGravacao = identificador
-        let nivel = sessao.nivelMicrofone
-        let nivelSistema = sessao.nivelSistema
         tarefaNivel = Task { [weak self] in
             while !Task.isCancelled {
-                let valor = nivel.normalizado
-                let valorSistema = nivelSistema.normalizado
+                let valor = sessao.nivelNoMicrofone
+                let valorSistema = sessao.nivelNoSistema
                 let tempo = sessao.tempoDecorrido
                 let interrompida = sessao.interrompida
                 await MainActor.run {
                     guard self?.identificadorDaGravacao == identificador,
                           self?.estado == .gravando
                     else { return }
-                    self?.acrescentarAoWaveform(valor)
-                    self?.acrescentarAoWaveformSistema(valorSistema)
+                    self?.medidorDoMicrofone.registrar(valor)
+                    self?.medidorDoSistema.registrar(valorSistema)
+                    self?.medidorDaConversa.registrar(max(valor, valorSistema))
                     self?.tempoDeGravacao = tempo
                 }
                 if interrompida {
@@ -318,6 +327,7 @@ final class GravadorViewModel {
     }
 
     private func limparDepoisDeGravar() {
+        [medidorDaConversa, medidorDoMicrofone, medidorDoSistema].forEach { $0.zerar() }
         notasDaGravacao = []
         rascunhoDaNota = ""
         proximaNotaSeraCritica = false
@@ -335,20 +345,6 @@ final class GravadorViewModel {
     private static func notasParaArquivo(_ notas: [NotaDaConversa]) -> [NotaDaConversa] {
         notas.sorted {
             $0.start == $1.start ? $0.id.uuidString < $1.id.uuidString : $0.start < $1.start
-        }
-    }
-
-    private func acrescentarAoWaveform(_ valor: Float) {
-        waveform.append(valor)
-        if waveform.count > quadrosWaveform {
-            waveform.removeFirst(waveform.count - quadrosWaveform)
-        }
-    }
-
-    private func acrescentarAoWaveformSistema(_ valor: Float) {
-        waveformSistema.append(valor)
-        if waveformSistema.count > quadrosWaveform {
-            waveformSistema.removeFirst(waveformSistema.count - quadrosWaveform)
         }
     }
 
@@ -393,7 +389,7 @@ final class GravadorViewModel {
 
         notasDaGravacao.append(
             NotaDaConversa(
-                texto: "Marcador".localized,
+                texto: "",
                 start: tempoDeGravacao,
                 critica: proximaNotaSeraCritica,
                 tipo: .marcador
@@ -414,7 +410,7 @@ final class GravadorViewModel {
         guard let armazenamento else { return }
         // Com uma gravação em curso, importar mexia no estado dela: o selo
         // "Gravando" sumia e a próxima gravação descartava a que seguia viva.
-        guard !gravando else {
+        guard !gravando, !iniciando, estado != .processando else {
             avisos.append("Finalize a gravação em andamento antes de importar um áudio.".localized)
             return
         }
@@ -427,7 +423,7 @@ final class GravadorViewModel {
 #endif
         do {
             let importado = try await ImportadorAudio(armazenamento: armazenamento).importar(de: url)
-            avisos = ["Arquivo importado: um canal só, sem separação de falante.".localized]
+            avisos = ["Áudio importado".localized]
             await aoProduzirAudio?(
                 importado.tituloSugerido, importado.pastaRelativa, importado.duracao, [],
                 importado.dataOriginal,
@@ -569,27 +565,41 @@ final class DitadoDeNota {
 
     private(set) var estado: Estado = .ocioso
     private(set) var textoParcial = ""
+    private(set) var iniciando = false
 
     var gravando: Bool { estado == .gravando }
-    var ocupado: Bool { estado == .gravando || estado == .transcrevendo }
+    var ocupado: Bool { estado == .gravando || estado == .transcrevendo || iniciando }
 
     @ObservationIgnored private var captura: CapturaDeDitado?
+    @ObservationIgnored private var geracaoDeInicio = 0
+    @ObservationIgnored var pedirMicrofone: (@MainActor () async -> Bool)?
+    @ObservationIgnored var pedirFala: (@MainActor () async -> Bool)?
 
     func iniciar() async {
-        guard !ocupado else { return }
+        guard !iniciando, !ocupado else { return }
+        iniciando = true
+        geracaoDeInicio += 1
+        let geracao = geracaoDeInicio
+        defer { iniciando = false }
         estado = .ocioso
         textoParcial = ""
 
         // Microfone primeiro: tocar no `inputNode` antes da permissão devolve
         // formato inválido, e formato inválido no tap aborta o processo.
-        guard await autorizarMicrofone() else {
+        let micAutorizado = if let pedirMicrofone { await pedirMicrofone() } else { await autorizarMicrofone() }
+        guard micAutorizado else {
+            guard !Task.isCancelled, geracao == geracaoDeInicio else { return }
             estado = .falhou("Autorize o microfone em Ajustes do Sistema › Privacidade › Microfone.".localized)
             return
         }
-        guard await autorizarFala() else {
+        guard !Task.isCancelled, geracao == geracaoDeInicio else { return }
+        let falaAutorizada = if let pedirFala { await pedirFala() } else { await autorizarFala() }
+        guard falaAutorizada else {
+            guard !Task.isCancelled, geracao == geracaoDeInicio else { return }
             estado = .falhou("Autorize o reconhecimento de fala em Ajustes do Sistema › Privacidade.".localized)
             return
         }
+        guard !Task.isCancelled, geracao == geracaoDeInicio else { return }
 
         // Os parciais seguem o idioma do app. Sem reconhecimento local nesse idioma o ditado continua — o
         // Whisper transcreve no fim —, só não mostra texto enquanto a pessoa fala.
@@ -647,6 +657,7 @@ final class DitadoDeNota {
     }
 
     func cancelar() {
+        geracaoDeInicio += 1
         if let captura {
             captura.encerrar()
             try? FileManager.default.removeItem(at: captura.arquivoDeAudio)

@@ -201,7 +201,7 @@ final class ClienteMCP: @unchecked Sendable {
         if let erro = corpo["error"] as? [String: Any] {
             throw ErroMCP.protocolo(
                 codigo: erro["code"] as? Int ?? 0,
-                mensagem: erro["message"] as? String ?? "erro desconhecido"
+                mensagem: erro["message"] as? String ?? "erro desconhecido".localized
             )
         }
         guard let resultado = corpo["result"] else {

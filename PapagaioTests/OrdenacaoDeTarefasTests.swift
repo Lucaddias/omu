@@ -3,7 +3,7 @@ import Testing
 @testable import Papagaio
 
 // A ordenação e o filtro de prazo do painel viviam privados na TarefasView. Extraídos para
-// `OrdenacaoDeTarefas` e já presentes em `FiltroDeDeadlineTarefa`, ganham teste sem montar a tela.
+// `OrdenacaoDeTarefas` e já presentes em `FiltroDePrazo`, ganham teste sem montar a tela.
 
 private func tarefa(
     _ titulo: String,
@@ -77,19 +77,19 @@ func prioridadeAgrupa() {
 func filtroDeDeadlineClassifica() {
     let ontem = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
 
-    #expect(FiltroDeDeadlineTarefa.atrasadas.inclui(ontem))
-    #expect(!FiltroDeDeadlineTarefa.atrasadas.inclui(amanha))
-    #expect(!FiltroDeDeadlineTarefa.atrasadas.inclui(nil))
+    #expect(FiltroDePrazo.atrasadas.inclui(ontem))
+    #expect(!FiltroDePrazo.atrasadas.inclui(amanha))
+    #expect(!FiltroDePrazo.atrasadas.inclui(nil))
 
-    #expect(FiltroDeDeadlineTarefa.hoje.inclui(Date()))
-    #expect(!FiltroDeDeadlineTarefa.hoje.inclui(amanha))
+    #expect(FiltroDePrazo.hoje.inclui(Date()))
+    #expect(!FiltroDePrazo.hoje.inclui(amanha))
 
-    #expect(FiltroDeDeadlineTarefa.proximosSeteDias.inclui(amanha))
-    #expect(!FiltroDeDeadlineTarefa.proximosSeteDias.inclui(ontem))
+    #expect(FiltroDePrazo.proximosSeteDias.inclui(amanha))
+    #expect(!FiltroDePrazo.proximosSeteDias.inclui(ontem))
 
-    #expect(FiltroDeDeadlineTarefa.semData.inclui(nil))
-    #expect(!FiltroDeDeadlineTarefa.semData.inclui(amanha))
+    #expect(FiltroDePrazo.semData.inclui(nil))
+    #expect(!FiltroDePrazo.semData.inclui(amanha))
 
-    #expect(FiltroDeDeadlineTarefa.todas.inclui(nil))
-    #expect(FiltroDeDeadlineTarefa.todas.inclui(ontem))
+    #expect(FiltroDePrazo.todos.inclui(nil))
+    #expect(FiltroDePrazo.todos.inclui(ontem))
 }

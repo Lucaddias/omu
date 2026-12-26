@@ -15,7 +15,12 @@ struct PoliticaDeInicializacaoExterna {
 #else
         let execucaoDePerf = false
 #endif
-        permiteServicosExternos = !execucaoDeTeste && !execucaoDePerf
+#if DEBUG
+        let demonstracao = Demonstracao.ativa
+#else
+        let demonstracao = false
+#endif
+        permiteServicosExternos = !execucaoDeTeste && !execucaoDePerf && !demonstracao
     }
 
     func executar(_ operacao: @MainActor () async -> Void) async {

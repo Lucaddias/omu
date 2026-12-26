@@ -30,24 +30,6 @@ extension SessaoGravacao: SessaoDeGravacaoIOS {
     var nivelNormalizado: Float { nivelMicrofone.normalizado }
 }
 
-/// Nível da voz, publicado ~20 vezes por segundo. Fica num objeto só dele
-/// para que apenas o orbe seja redesenhado nesse ritmo, e não o app inteiro.
-@MainActor
-@Observable
-final class MedidorDeVozIOS {
-    private(set) var nivel: Float = 0
-
-    func registrar(_ alvo: Float) {
-        // Sobe rápido e desce devagar, como um medidor de verdade.
-        let fator: Float = alvo >= nivel ? 0.62 : 0.24
-        nivel += (alvo - nivel) * fator
-    }
-
-    func zerar() {
-        nivel = 0
-    }
-}
-
 /// Uma gravação que terminou e ainda precisa virar conversa na biblioteca.
 struct GravacaoConcluida: Sendable {
     let id: UUID
@@ -95,7 +77,7 @@ final class GravadorIOS {
     /// O microfone pode estar coberto: não chegou som nenhum desde o começo,
     /// ou parou de chegar há muito tempo. Pausa normal de conversa não conta.
     private(set) var semSom = false
-    let medidor = MedidorDeVozIOS()
+    let medidor = MedidorDeVoz()
 
     /// Com o app em segundo plano ninguém vê o orbe: a medição desacelera.
     var emPrimeiroPlano = true

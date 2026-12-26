@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// O balão do sino: o que aconteceu enquanto a pessoa não olhava, e o que está acontecendo agora.
 struct ListaDeNotificacoesDoApp: View {
     let notificacoes: [NotificacaoDoApp]
     let processandoBiblioteca: Bool
@@ -7,141 +8,93 @@ struct ListaDeNotificacoesDoApp: View {
     let aoLimpar: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Notificações".localized)
-                    .font(.headline)
-                    .foregroundStyle(PapagaioTema.texto)
-
+                    .font(OmuTema.Tipo.secao)
+                    .foregroundStyle(OmuTema.texto)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-
-
-                Button("Limpar".localized, systemImage: "trash", action: aoLimpar)
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.plain)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .disabled(notificacoes.isEmpty)
-            }
-
-
-            if gravando || processandoBiblioteca {
-                VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
-                    if gravando {
-                        LinhaDeNotificacaoTemporaria(
-                            simbolo: "mic.fill",
-                            titulo: "Gravação ativa".localized,
-                            mensagem: "Ao finalizar, a conversa será salva na biblioteca.".localized
-                        )
-                    }
-
-                    if processandoBiblioteca {
-                        LinhaDeNotificacaoTemporaria(
-                            simbolo: "waveform.badge.magnifyingglass",
-                            titulo: "Processando conversa".localized,
-                            mensagem: "Você será avisado quando a transcrição terminar.".localized
-                        )
-                    }
+                if !notificacoes.isEmpty {
+                    Button("Limpar".localized, action: aoLimpar)
+                        .buttonStyle(.plain)
+                        .font(OmuTema.Tipo.apoio.weight(.semibold))
+                        .foregroundStyle(OmuTema.destaqueEscuro)
                 }
             }
+            .padding(OmuTema.Espaco.largo)
+
+            if gravando { LinhaDoAviso(simbolo: "mic.fill", cor: OmuTema.gravar, titulo: "Gravando".localized, mensagem: "A conversa entra na lista quando você concluir.".localized) }
+            if processandoBiblioteca { LinhaDoAviso(simbolo: "waveform", cor: OmuTema.destaqueEscuro, titulo: "Transcrevendo".localized, mensagem: "O aviso chega aqui quando o texto ficar pronto.".localized) }
 
             if notificacoes.isEmpty {
-                Text("Nenhum aviso ainda.".localized)
-                    .font(.callout)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
+                if !gravando, !processandoBiblioteca {
+                    EstadoVazio(
+                        titulo: "Nada por aqui".localized,
+                        mensagem: "Os avisos de transcrição, resumo e reuniões aparecem neste balão.".localized, simbolo: "bell"
+                    )
+                    .frame(maxWidth: .infinity)
+                }
             } else {
                 ScrollView {
-                    LazyVStack(spacing: PapagaioTema.Espaco.curto) {
-                        ForEach(notificacoes) { notificacao in
-                            LinhaDeNotificacaoDoApp(notificacao: notificacao)
+                    LazyVStack(spacing: 0) {
+                        ForEach(notificacoes) { aviso in
+                            LinhaDoAviso(
+                                simbolo: aviso.simbolo, cor: aviso.cor, titulo: aviso.titulo.localized,
+                                mensagem: aviso.mensagem.localized, quando: aviso.data, nova: !aviso.lida
+                            )
                         }
                     }
+                    .padding(.bottom, OmuTema.Espaco.curto)
                 }
-                .frame(maxHeight: 280)
+                .frame(maxHeight: 340)
             }
         }
-        .padding(PapagaioTema.Espaco.medio)
         .frame(width: 340, alignment: .leading)
-        .background(PapagaioTema.fundo)
+        .background(OmuTema.fundo.ignoresSafeArea())
     }
 }
 
-struct LinhaDeNotificacaoDoApp: View {
-    let notificacao: NotificacaoDoApp
-
-    var body: some View {
-        HStack(alignment: .top, spacing: PapagaioTema.Espaco.curto) {
-            Image(systemName: notificacao.simbolo)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(cor)
-                .frame(width: 24, height: 24)
-
-            VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                Text(notificacao.titulo.localized)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(PapagaioTema.texto)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-
-                Text(notificacao.mensagem.localized)
-                    .font(.caption)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.85)
-
-                Text(notificacao.data.formatted(.dateTime.hour().minute()))
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(PapagaioTema.textoSecundario.opacity(0.72))
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(PapagaioTema.Espaco.curto)
-        .background(
-            notificacao.lida ? PapagaioTema.superficie : PapagaioTema.destaqueSuave.opacity(0.65),
-            in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                .stroke(PapagaioTema.borda.opacity(0.75), lineWidth: 1)
-        }
-    }
-
-    private var cor: Color {
-        switch notificacao.tipo {
-        case .sucesso: PapagaioTema.sucesso
-        case .aviso: PapagaioTema.aviso
-        case .erro: PapagaioTema.perigo
-        }
-    }
-}
-
-struct LinhaDeNotificacaoTemporaria: View {
+private struct LinhaDoAviso: View {
     let simbolo: String
+    let cor: Color
     let titulo: String
     let mensagem: String
+    var quando: Date?
+    var nova = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: PapagaioTema.Espaco.curto) {
+        HStack(alignment: .firstTextBaseline, spacing: OmuTema.Espaco.medio) {
             Image(systemName: simbolo)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(PapagaioTema.destaqueEscuro)
-                .frame(width: 24, height: 24)
-
-            VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-                Text(titulo.localized)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(PapagaioTema.texto)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                Text(mensagem.localized)
-                    .font(.caption)
-                    .foregroundStyle(PapagaioTema.textoSecundario)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.85)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(cor)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(titulo).font(OmuTema.Tipo.destaque).foregroundStyle(OmuTema.texto)
+                    if nova { Circle().fill(OmuTema.gravar).frame(width: 6, height: 6).accessibilityLabel("Não lida".localized) }
+                }
+                Text(mensagem).font(OmuTema.Tipo.apoio).foregroundStyle(OmuTema.textoSecundario)
+                if let quando {
+                    Text(FormatadorDeTempo.dataComHora(quando)).font(OmuTema.Tipo.nota).foregroundStyle(OmuTema.textoSecundario)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .padding(PapagaioTema.Espaco.curto)
-        .background(PapagaioTema.superficieSuave, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
+        .padding(.horizontal, OmuTema.Espaco.largo)
+        .padding(.vertical, 9)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension NotificacaoDoApp {
+    var cor: Color {
+        switch tipo {
+        case .sucesso: OmuTema.sucesso
+        case .aviso: OmuTema.aviso
+        case .erro: OmuTema.perigo
+        }
     }
 }

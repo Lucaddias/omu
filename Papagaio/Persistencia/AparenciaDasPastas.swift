@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import SwiftUI
 
@@ -19,11 +18,6 @@ enum AparenciaDasPastas {
         let chave = prefixoCriacao + pasta
         guard UserDefaults.standard.object(forKey: chave) == nil else { return }
         UserDefaults.standard.set(Date(), forKey: chave)
-    }
-
-    /// `nil` para pastas criadas antes desta versão — quem chama decide o que mostrar no lugar.
-    static func criadaEm(_ pasta: String) -> Date? {
-        UserDefaults.standard.object(forKey: prefixoCriacao + pasta) as? Date
     }
 
     /// Tudo o que define a aparência de uma pasta, num valor só. Existe para a lixeira: apagar uma pasta
@@ -67,7 +61,6 @@ enum AparenciaDasPastas {
         if estado.semCor == true { padroes.set(true, forKey: prefixoSemCor + pasta) }
         if let criadaEm = estado.criadaEm { padroes.set(criadaEm, forKey: prefixoCriacao + pasta) }
         if let capa = estado.capa { padroes.set(capa, forKey: prefixoCapa + pasta) }
-        decodificadas.removeObject(forKey: pasta as NSString)
     }
 
     /// Leva cor, imagem, favorito e data de criação para o nome novo.
@@ -81,19 +74,10 @@ enum AparenciaDasPastas {
     /// Some com tudo o que era só desta pasta: cor, imagem, favorito e a data de criação.
     @MainActor
     static func esquecer(_ pasta: String) {
-        removerCapa(de: pasta)
-        for prefixo in [prefixoCor, prefixoCorLivre, prefixoFavorita, prefixoCriacao, prefixoSemCor, prefixoAjuste] {
+        let prefixos = [prefixoCor, prefixoCorLivre, prefixoFavorita, prefixoCriacao, prefixoSemCor, prefixoAjuste, prefixoCapa]
+        for prefixo in prefixos {
             UserDefaults.standard.removeObject(forKey: prefixo + pasta)
         }
-    }
-
-    static func ajuste(de pasta: String) -> AjusteDeImagem {
-        let bruto = UserDefaults.standard.string(forKey: prefixoAjuste + pasta)
-        return bruto.flatMap(AjusteDeImagem.init(rawValue:)) ?? .preencher
-    }
-
-    static func definirAjuste(_ ajuste: AjusteDeImagem, para pasta: String) {
-        UserDefaults.standard.set(ajuste.rawValue, forKey: prefixoAjuste + pasta)
     }
 
     static func favorita(_ pasta: String) -> Bool {
@@ -119,14 +103,14 @@ enum AparenciaDasPastas {
 
         var titulo: String {
             switch self {
-            case .padrao: "Padrão"
-            case .laranja: "Laranja"
-            case .ambar: "Âmbar"
-            case .verde: "Verde"
-            case .agua: "Água"
-            case .azul: "Azul"
-            case .roxo: "Roxo"
-            case .rosa: "Rosa"
+            case .padrao: "Padrão".localized
+            case .laranja: "Laranja".localized
+            case .ambar: "Âmbar".localized
+            case .verde: "Verde".localized
+            case .agua: "Água".localized
+            case .azul: "Azul".localized
+            case .roxo: "Roxo".localized
+            case .rosa: "Rosa".localized
             }
         }
 
@@ -149,13 +133,13 @@ enum AparenciaDasPastas {
     /// A cor que a pasta realmente usa: a escolhida à mão, se houver, senão a da paleta. Ler o `enum`
     /// direto faria a cor livre valer só na tela onde foi escolhida.
     static func corResolvida(de pasta: String) -> Color {
-        if semCor(de: pasta) { return PapagaioTema.superficieSuave }
+        if semCor(de: pasta) { return OmuTema.textoSecundario.opacity(0.55) }
         return corLivre(de: pasta) ?? cor(de: pasta).cor
     }
 
     private static let prefixoSemCor = "pastaSemCor."
 
-    /// "Sem cor" é uma escolha explícita — ver `AparenciaDoCartao.semCor`.
+    /// "Sem cor" é uma escolha explícita.
     static func semCor(de pasta: String) -> Bool {
         UserDefaults.standard.bool(forKey: prefixoSemCor + pasta)
     }
@@ -180,6 +164,7 @@ enum AparenciaDasPastas {
         let chave = prefixoCorLivre + pasta
         guard let cor, let hex = cor.hexadecimal else {
             UserDefaults.standard.removeObject(forKey: chave)
+            UserDefaults.standard.removeObject(forKey: prefixoCor + pasta)
             return
         }
         UserDefaults.standard.set(hex, forKey: chave)
@@ -190,76 +175,5 @@ enum AparenciaDasPastas {
               let cor = Cor(rawValue: bruto)
         else { return .padrao }
         return cor
-    }
-
-    // MARK: - Imagem
-
-    /// Mesma estratégia da capa das conversas: bookmark com escopo de segurança, porque sob sandbox um
-    /// caminho solto deixa de abrir assim que o app reinicia.
-    @MainActor private static let decodificadas = NSCache<NSString, NSImage>()
-
-    /// Mesma memoização do cartão: resolver bookmark por fileira, a cada redesenho da grade, era leitura
-    /// de disco em série.
-    @MainActor private static var urlsResolvidas: [String: URL?] = [:]
-
-    @MainActor
-    static func capa(de pasta: String) -> URL? {
-        let chave = prefixoCapa + pasta
-        if let guardada = urlsResolvidas[chave] { return guardada }
-
-        guard let dados = UserDefaults.standard.data(forKey: chave) else {
-            urlsResolvidas[chave] = URL?.none
-            return nil
-        }
-
-        var obsoleto = false
-        guard let url = try? URL(
-            resolvingBookmarkData: dados,
-            options: .withSecurityScope,
-            relativeTo: nil,
-            bookmarkDataIsStale: &obsoleto
-        ) else {
-            UserDefaults.standard.removeObject(forKey: chave)
-            urlsResolvidas[chave] = URL?.none
-            return nil
-        }
-        if obsoleto { try? definirCapa(url, para: pasta) }
-        urlsResolvidas[chave] = url
-        return url
-    }
-
-    @MainActor
-    static func definirCapa(_ url: URL, para pasta: String) throws {
-        let dados = try url.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        UserDefaults.standard.set(dados, forKey: prefixoCapa + pasta)
-        urlsResolvidas[prefixoCapa + pasta] = nil
-        decodificadas.removeObject(forKey: pasta as NSString)
-    }
-
-    @MainActor
-    static func removerCapa(de pasta: String) {
-        UserDefaults.standard.removeObject(forKey: prefixoCapa + pasta)
-        urlsResolvidas[prefixoCapa + pasta] = nil
-        decodificadas.removeObject(forKey: pasta as NSString)
-    }
-
-    /// Imagem pronta para desenhar, decodificada no máximo uma vez.
-    @MainActor
-    static func imagem(de pasta: String) -> NSImage? {
-        let chave = pasta as NSString
-        if let guardada = decodificadas.object(forKey: chave) { return guardada }
-
-        guard let url = capa(de: pasta) else { return nil }
-        let acessou = url.startAccessingSecurityScopedResource()
-        defer { if acessou { url.stopAccessingSecurityScopedResource() } }
-
-        guard let original = NSImage(contentsOf: url) else { return nil }
-        let imagem = MiniaturaDeImagem.reduzir(original)
-        decodificadas.setObject(imagem, forKey: chave)
-        return imagem
     }
 }

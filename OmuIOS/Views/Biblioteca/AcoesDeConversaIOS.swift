@@ -36,7 +36,7 @@ final class AcoesDeConversaIOS {
             }
             let pronta = ConversaParaCompartilhar(
                 conversa: conversa, titulo: cartao.titulo,
-                nomes: VozesIOS.nomes(de: cartao.id, em: store.ambiente.defaults)
+                nomes: NomesDasVozes.nomes(de: cartao.id, em: store.ambiente.defaults)
             )
             let texto = await Task.detached { pronta.texto() }.value
             compartilhando = TextoPronto(id: cartao.id, texto: texto)

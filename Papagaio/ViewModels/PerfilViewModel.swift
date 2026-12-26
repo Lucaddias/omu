@@ -22,8 +22,11 @@ final class PerfilViewModel: NSObject {
     var nome = ""
     var email = ""
     var avatarURL: URL?
+    private(set) var avatarImagem: NSImage?
     private(set) var verificando = false
     private(set) var erro: String?
+    private let defaults: UserDefaults
+    private let usarKeychain: Bool
     private var observadorDeRevogacao: NSObjectProtocol?
 #if OMU_PERF
     private let semPersistenciaDeConta: Bool
@@ -32,15 +35,23 @@ final class PerfilViewModel: NSObject {
     var conectado: Bool { identificador != nil }
 
 #if OMU_PERF
-    init(semPersistenciaDeConta: Bool = false) {
+    init(semPersistenciaDeConta: Bool = false, defaults: UserDefaults = .standard, usarKeychain: Bool = true) {
         self.semPersistenciaDeConta = semPersistenciaDeConta
+        self.defaults = defaults
+        self.usarKeychain = usarKeychain
         super.init()
         guard !semPersistenciaDeConta else { return }
         carregarPerfilLocal()
         observarRevogacaoDaCredencial()
     }
 #else
-    override init() {
+    override convenience init() {
+        self.init(defaults: .standard, usarKeychain: true)
+    }
+
+    init(defaults: UserDefaults, usarKeychain: Bool = true) {
+        self.defaults = defaults
+        self.usarKeychain = usarKeychain
         super.init()
         carregarPerfilLocal()
         observarRevogacaoDaCredencial()
@@ -101,13 +112,14 @@ final class PerfilViewModel: NSObject {
         guard !semPersistenciaDeConta else { return }
 #endif
         removerDoKeychain()
-        UserDefaults.standard.removeObject(forKey: Chave.nome)
-        UserDefaults.standard.removeObject(forKey: Chave.email)
-        UserDefaults.standard.removeObject(forKey: Chave.avatar)
+        defaults.removeObject(forKey: Chave.nome)
+        defaults.removeObject(forKey: Chave.email)
+        defaults.removeObject(forKey: Chave.avatar)
         identificador = nil
         nome = ""
         email = ""
         avatarURL = nil
+        avatarImagem = nil
         erro = nil
     }
 
@@ -120,8 +132,8 @@ final class PerfilViewModel: NSObject {
 
         self.nome = nomeLimpo.isEmpty ? self.nome : nomeLimpo
         self.email = emailLimpo.isEmpty ? self.email : emailLimpo
-        UserDefaults.standard.set(self.nome, forKey: Chave.nome)
-        UserDefaults.standard.set(self.email, forKey: Chave.email)
+        defaults.set(self.nome, forKey: Chave.nome)
+        defaults.set(self.email, forKey: Chave.email)
     }
 
     func escolherAvatar(_ url: URL) {
@@ -134,10 +146,12 @@ final class PerfilViewModel: NSObject {
                 includingResourceValuesForKeys: nil,
                 relativeTo: nil
             )
-            UserDefaults.standard.set(dados, forKey: Chave.avatar)
+            defaults.set(dados, forKey: Chave.avatar)
             avatarURL = resolverBookmarkDeAvatar()
+            avatarImagem = Self.carregarImagem(em: avatarURL)
         } catch {
             avatarURL = url
+            avatarImagem = Self.carregarImagem(em: url)
             self.erro = "Não foi possível guardar a foto do perfil: %@".localized(error.localizedDescription)
         }
     }
@@ -145,6 +159,17 @@ final class PerfilViewModel: NSObject {
     func dispensarErro() {
         erro = nil
     }
+
+    #if DEBUG
+    func limparParaDemonstracao() {
+        identificador = nil
+        nome = ""
+        email = ""
+        avatarURL = nil
+        avatarImagem = nil
+        erro = nil
+    }
+    #endif
 
     private func verificarEstadoDaCredencial(_ id: String) {
         verificando = true
@@ -165,6 +190,7 @@ final class PerfilViewModel: NSObject {
     }
 
     private func salvarNoKeychain(_ id: String) throws {
+        guard usarKeychain else { return }
         removerDoKeychain()
         let consulta: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
@@ -178,6 +204,7 @@ final class PerfilViewModel: NSObject {
     }
 
     private func lerDoKeychain() -> String? {
+        guard usarKeychain else { return nil }
         let consulta: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: Chave.servico,
@@ -197,17 +224,18 @@ final class PerfilViewModel: NSObject {
     }
 
     private func carregarPerfilLocal() {
-        if let nomeSalvo = UserDefaults.standard.string(forKey: Chave.nome), !nomeSalvo.isEmpty {
+        if let nomeSalvo = defaults.string(forKey: Chave.nome), !nomeSalvo.isEmpty {
             nome = nomeSalvo
         }
-        if let emailSalvo = UserDefaults.standard.string(forKey: Chave.email), !emailSalvo.isEmpty {
+        if let emailSalvo = defaults.string(forKey: Chave.email), !emailSalvo.isEmpty {
             email = emailSalvo
         }
         avatarURL = resolverBookmarkDeAvatar()
+        avatarImagem = Self.carregarImagem(em: avatarURL)
     }
 
     private func resolverBookmarkDeAvatar() -> URL? {
-        guard let dados = UserDefaults.standard.data(forKey: Chave.avatar) else { return nil }
+        guard let dados = defaults.data(forKey: Chave.avatar) else { return nil }
         var obsoleto = false
         return try? URL(
             resolvingBookmarkData: dados,
@@ -217,7 +245,15 @@ final class PerfilViewModel: NSObject {
         )
     }
 
+    private static func carregarImagem(em url: URL?) -> NSImage? {
+        guard let url else { return nil }
+        let acesso = url.startAccessingSecurityScopedResource()
+        defer { if acesso { url.stopAccessingSecurityScopedResource() } }
+        return NSImage(contentsOf: url)
+    }
+
     private func removerDoKeychain() {
+        guard usarKeychain else { return }
         let consulta: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: Chave.servico,

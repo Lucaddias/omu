@@ -21,8 +21,7 @@ enum TarefasGeraisStore {
     }
 
     static func salvar(_ tarefas: [TarefaDaConversa], para arquivoID: ArquivoID) {
-        guard let dados = try? JSONEncoder().encode(tarefas) else { return }
-        UserDefaults.standard.set(dados, forKey: chave(arquivoID))
+        TarefasDaConversa.salvar(tarefas, para: arquivoID)
     }
 
     /// Duplica o estado atual das tarefas para uma conversa distinta.
@@ -54,9 +53,5 @@ enum TarefasGeraisStore {
 
     static func remover(_ arquivoID: ArquivoID, em defaults: UserDefaults = .standard) {
         TarefasDaConversa.remover(arquivoID, em: defaults)
-    }
-
-    private static func chave(_ arquivoID: ArquivoID) -> String {
-        "tarefasDaConversa.\(arquivoID.rawValue.uuidString)"
     }
 }

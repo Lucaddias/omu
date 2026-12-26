@@ -20,7 +20,7 @@ struct OmuIOSRootView: View {
     @Namespace private var espacoDaBola
     @State private var chegada: Chegada = .esperando
     @State private var tamanho = CGSize(width: 390, height: 844)
-    @State private var alvo: TelaDeAberturaIOS.Alvo?
+    @State private var alvo: TelaDeAbertura.Alvo?
     @State private var tranco: CGFloat = 0
     @State private var tecladoAberto = false
     @State private var alturaDoRodape: CGFloat = 0
@@ -135,12 +135,12 @@ struct OmuIOSRootView: View {
         VStack(spacing: OmuIOSTema.Espaco.curto) {
             // Tela cheia e folha mostram os próprios: aqui seriam dois botões
             // iguais, um deles onde ninguém alcança.
-            if !navegador.gravacaoAberta, navegador.ajustes == nil { AvisoIOSView(avisos: store.avisos) }
+            if !navegador.gravacaoAberta, navegador.ajustes == nil { AvisoView(avisos: store.avisos) }
             if !barraRecolhida {
                 // Dentro da conversa, quem conta em que pé ela está é a tela.
                 if store.avisos.atual == nil, chegada == .completa, !lendoConversa,
                    !store.gravador.emCurso, let atividade = store.atividade {
-                    PilulaDeAtividadeIOS(texto: atividade)
+                    PilulaDeAtividade(texto: atividade)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 barra
@@ -172,9 +172,9 @@ struct OmuIOSRootView: View {
         // Fora da tela até a bola cair; ao recebê-la, cede um pouco.
         .offset(y: chegada == .esperando ? medidas.alturaTotal + 60 : tranco)
         .padding(.bottom, medidas.flutuante ? OmuIOSTema.Espaco.curto : 0)
-        .onGeometryChange(for: TelaDeAberturaIOS.Alvo.self) { [medidas] geo in
+        .onGeometryChange(for: TelaDeAbertura.Alvo.self) { [medidas] geo in
             let quadro = geo.frame(in: .global)
-            return TelaDeAberturaIOS.Alvo(
+            return TelaDeAbertura.Alvo(
                 centro: CGPoint(x: quadro.midX, y: quadro.minY + medidas.folga + medidas.bola / 2),
                 diametro: medidas.bola
             )
@@ -185,7 +185,7 @@ struct OmuIOSRootView: View {
     // MARK: - Abertura
 
     private var abertura: some View {
-        TelaDeAberturaIOS(
+        TelaDeAbertura(
             abertura: store.abertura,
             alvo: alvo,
             aoComecarAQueda: {

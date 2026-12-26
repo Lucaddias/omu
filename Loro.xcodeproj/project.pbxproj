@@ -14,7 +14,6 @@
 		6B4091D111D7E29F3933614D /* BibliotecaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2201F34A428D43BED043C68 /* BibliotecaTests.swift */; };
 		6C8A04FA0D3C3293362EA151 /* ResumoPelaNuvemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8064E942F773EA586CDE89D8 /* ResumoPelaNuvemTests.swift */; };
 		8301D872F0A9835270B0CB3B /* TarefasDaConversaViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D257F87A757A65CDDB068036 /* TarefasDaConversaViewModelTests.swift */; };
-		87CE257E47C2603231D2EE17 /* InvalidacaoVisualTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91696821487350A71C406F6B /* InvalidacaoVisualTests.swift */; };
 		A6E65A012025082500000001 /* LixeiraDeMidiaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E65A012025082500000002 /* LixeiraDeMidiaTests.swift */; };
 		A6E65A012026082600000001 /* EquipesCloudKitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E65A012026082600000002 /* EquipesCloudKitTests.swift */; };
 		A6E65A012026082600000003 /* InicializacaoExternaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E65A012026082600000004 /* InicializacaoExternaTests.swift */; };
@@ -23,6 +22,13 @@
 		CB019BDFCF1ABB55BD10DF7F /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F978E98D2CF3C2643BF64AF8 /* Cocoa.framework */; };
 		D9410AC0210BDA7A911687A9 /* PastasDaBibliotecaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC95792D15A8E5CF5FEE225 /* PastasDaBibliotecaTests.swift */; };
 		DD7A6AC074A5C8B7522B5B49 /* InterfaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337EA963DA385E396F282BA3 /* InterfaceTests.swift */; };
+		EB2E6ABA3202B3BDCBC19308 /* AmbienteDoMacTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E36DDE8733A21C6F2E2CA9 /* AmbienteDoMacTests.swift */; };
+		5EBFBD69D06D7AF4A776E0E7 /* JanelaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6288FB1AAA2013A1DAF74EA /* JanelaTests.swift */; };
+		EC82A5AF1F254D6008A0C89E /* MidiaSoltaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0A17A7A26AE4AEA11F848D /* MidiaSoltaTests.swift */; };
+		252D15E06D18437DBA21FE18 /* TranscricaoComPonteiroTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7CB360C18E3A5DD5CB7197 /* TranscricaoComPonteiroTests.swift */; };
+		B0098075A1DEA037FCFF3AA5 /* ComportamentosDaConversaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B199FA92F0BE66EB5D75A94 /* ComportamentosDaConversaTests.swift */; };
+		0606DF26EA15FFD9C7193ACE /* CorrecaoDaFalaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F50CC285E7BE647FD673BF /* CorrecaoDaFalaTests.swift */; };
+		DC9F66C1A33550223022C57E /* QuadroERascunhoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 523115AB84F0FD26BD2AB164 /* QuadroERascunhoTests.swift */; };
 		E1050000000000000000000B /* PapagaioCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1050000000000000000000A /* PapagaioCore */; };
 		E1050000000000000000000C /* PapagaioCore in Embed Frameworks */ = {isa = PBXBuildFile; productRef = E1050000000000000000000A /* PapagaioCore */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		EB0CEB37BF911EE71BF22AA9 /* EquipesCloudKitAoVivoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DACC09D02E6072827F646017 /* EquipesCloudKitAoVivoTests.swift */; };
@@ -35,6 +41,13 @@
 		E10600000000000000000014 /* EquipeDisponivel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000004 /* EquipeDisponivel.swift */; };
 		E10600000000000000000015 /* MembroDaEquipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000005 /* MembroDaEquipe.swift */; };
 		E10600000000000000000016 /* EquipesDoUsuario.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10600000000000000000006 /* EquipesDoUsuario.swift */; };
+		E1090000000000000000000B /* OmuRelogio.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E10900000000000000000002 /* OmuRelogio.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E10900000000000000000016 /* ReparoDeWAV.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10900000000000000000015 /* ReparoDeWAV.swift */; };
+		E1090000000000000000001A /* OmuTema.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10900000000000000000019 /* OmuTema.swift */; };
+		E1090000000000000000001C /* BolaDeVoz.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1090000000000000000001B /* BolaDeVoz.swift */; };
+		E1090000000000000000001E /* MedidorDeVoz.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1090000000000000000001D /* MedidorDeVoz.swift */; };
+		E10900000000000000000020 /* OrbeDeVoz.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1090000000000000000001F /* OrbeDeVoz.swift */; };
+		E10900000000000000000022 /* FormatadorDeTempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10900000000000000000021 /* FormatadorDeTempo.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -73,6 +86,20 @@
 			remoteGlobalIDString = PA00000000000000000002;
 			remoteInfo = Loro;
 		};
+		E1090000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PA00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10900000000000000000001;
+			remoteInfo = OmuRelogio;
+		};
+		E10900000000000000000039 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PA00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10900000000000000000001;
+			remoteInfo = OmuRelogio;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -98,13 +125,30 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10900000000000000000008 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				E1090000000000000000000B /* OmuRelogio.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2941DEF211FCBF7301E1815F /* MidiasDaConversaViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MidiasDaConversaViewModelTests.swift; sourceTree = "<group>"; };
 		337EA963DA385E396F282BA3 /* InterfaceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InterfaceTests.swift; sourceTree = "<group>"; };
+		A1E36DDE8733A21C6F2E2CA9 /* AmbienteDoMacTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AmbienteDoMacTests.swift; sourceTree = "<group>"; };
+		E6288FB1AAA2013A1DAF74EA /* JanelaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = JanelaTests.swift; sourceTree = "<group>"; };
+		FF0A17A7A26AE4AEA11F848D /* MidiaSoltaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MidiaSoltaTests.swift; sourceTree = "<group>"; };
+		5A7CB360C18E3A5DD5CB7197 /* TranscricaoComPonteiroTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TranscricaoComPonteiroTests.swift; sourceTree = "<group>"; };
+		3B199FA92F0BE66EB5D75A94 /* ComportamentosDaConversaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComportamentosDaConversaTests.swift; sourceTree = "<group>"; };
+		88F50CC285E7BE647FD673BF /* CorrecaoDaFalaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CorrecaoDaFalaTests.swift; sourceTree = "<group>"; };
+		523115AB84F0FD26BD2AB164 /* QuadroERascunhoTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuadroERascunhoTests.swift; sourceTree = "<group>"; };
 		8064E942F773EA586CDE89D8 /* ResumoPelaNuvemTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResumoPelaNuvemTests.swift; sourceTree = "<group>"; };
-		91696821487350A71C406F6B /* InvalidacaoVisualTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InvalidacaoVisualTests.swift; sourceTree = "<group>"; };
 		A6E65A012025082500000002 /* LixeiraDeMidiaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LixeiraDeMidiaTests.swift; sourceTree = "<group>"; };
 		A6E65A012026082600000002 /* EquipesCloudKitTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EquipesCloudKitTests.swift; sourceTree = "<group>"; };
 		A6E65A012026082600000004 /* InicializacaoExternaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InicializacaoExternaTests.swift; sourceTree = "<group>"; };
@@ -131,6 +175,14 @@
 		E10600000000000000000006 /* EquipesDoUsuario.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EquipesDoUsuario.swift; path = Papagaio/Persistencia/EquipesDoUsuario.swift; sourceTree = SOURCE_ROOT; };
 		E10700000000000000000018 /* OmuIOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuIOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10700000000000000000028 /* OmuIOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuIOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10900000000000000000002 /* OmuRelogio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OmuRelogio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10900000000000000000038 /* OmuRelogioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OmuRelogioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10900000000000000000015 /* ReparoDeWAV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PapagaioCore/Sources/PapagaioCore/Captura/ReparoDeWAV.swift; sourceTree = SOURCE_ROOT; };
+		E10900000000000000000019 /* OmuTema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Tema/OmuTema.swift; sourceTree = SOURCE_ROOT; };
+		E1090000000000000000001B /* BolaDeVoz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Componentes/BolaDeVoz.swift; sourceTree = SOURCE_ROOT; };
+		E1090000000000000000001D /* MedidorDeVoz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Componentes/MedidorDeVoz.swift; sourceTree = SOURCE_ROOT; };
+		E1090000000000000000001F /* OrbeDeVoz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Componentes/OrbeDeVoz.swift; sourceTree = SOURCE_ROOT; };
+		E10900000000000000000021 /* FormatadorDeTempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comum/Texto/FormatadorDeTempo.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -141,9 +193,21 @@
 			);
 			target = E10500000000000000000001 /* OmuIOS */;
 		};
+		E10900000000000000000012 /* Exceptions for "OmuRelogio" folder in "OmuRelogio" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Config/Info.plist,
+			);
+			target = E10900000000000000000001 /* OmuRelogio */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		E10800000000000000000010 /* Comum */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Comum;
+			sourceTree = "<group>";
+		};
 		E10500000000000000000010 /* OmuIOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -165,6 +229,24 @@
 		PA00000000000000000003 /* Papagaio */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Papagaio;
+			sourceTree = "<group>";
+		};
+		E10900000000000000000010 /* OmuRelogio */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E10900000000000000000012 /* Exceptions for "OmuRelogio" folder in "OmuRelogio" target */,
+			);
+			path = OmuRelogio;
+			sourceTree = "<group>";
+		};
+		E10900000000000000000011 /* RelogioComum */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RelogioComum;
+			sourceTree = "<group>";
+		};
+		E10900000000000000000030 /* OmuRelogioUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OmuRelogioUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -209,6 +291,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10900000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10900000000000000000033 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -229,7 +325,13 @@
 				A6E65A012026082600000004 /* InicializacaoExternaTests.swift */,
 				A6E65A012026082700000002 /* OAuthGoogleTests.swift */,
 				337EA963DA385E396F282BA3 /* InterfaceTests.swift */,
-				91696821487350A71C406F6B /* InvalidacaoVisualTests.swift */,
+				A1E36DDE8733A21C6F2E2CA9 /* AmbienteDoMacTests.swift */,
+				E6288FB1AAA2013A1DAF74EA /* JanelaTests.swift */,
+				FF0A17A7A26AE4AEA11F848D /* MidiaSoltaTests.swift */,
+				5A7CB360C18E3A5DD5CB7197 /* TranscricaoComPonteiroTests.swift */,
+				3B199FA92F0BE66EB5D75A94 /* ComportamentosDaConversaTests.swift */,
+				88F50CC285E7BE647FD673BF /* CorrecaoDaFalaTests.swift */,
+				523115AB84F0FD26BD2AB164 /* QuadroERascunhoTests.swift */,
 				A6E65A012025082500000002 /* LixeiraDeMidiaTests.swift */,
 				2941DEF211FCBF7301E1815F /* MidiasDaConversaViewModelTests.swift */,
 				BD94486E5CC83E9CE8280CE8 /* OrdenacaoDeTarefasTests.swift */,
@@ -267,10 +369,20 @@
 		PA00000000000000000004 = {
 			isa = PBXGroup;
 			children = (
+				E10900000000000000000015 /* ReparoDeWAV.swift */,
+				E10900000000000000000019 /* OmuTema.swift */,
+				E1090000000000000000001B /* BolaDeVoz.swift */,
+				E1090000000000000000001D /* MedidorDeVoz.swift */,
+				E1090000000000000000001F /* OrbeDeVoz.swift */,
+				E10900000000000000000021 /* FormatadorDeTempo.swift */,
 				PA00000000000000000003 /* Papagaio */,
+				E10800000000000000000010 /* Comum */,
 				E10500000000000000000010 /* OmuIOS */,
 				E10700000000000000000010 /* OmuIOSTests */,
 				E10700000000000000000020 /* OmuIOSUITests */,
+				E10900000000000000000010 /* OmuRelogio */,
+				E10900000000000000000011 /* RelogioComum */,
+				E10900000000000000000030 /* OmuRelogioUITests */,
 				E10600000000000000000020 /* CompartilhadoComMac */,
 				PA00000000000000000014 /* Config */,
 				PA00000000000000000005 /* Products */,
@@ -287,6 +399,8 @@
 				E10500000000000000000002 /* OmuIOS.app */,
 				E10700000000000000000018 /* OmuIOSTests.xctest */,
 				E10700000000000000000028 /* OmuIOSUITests.xctest */,
+				E10900000000000000000002 /* OmuRelogio.app */,
+				E10900000000000000000038 /* OmuRelogioUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -342,13 +456,17 @@
 				E10500000000000000000007 /* Frameworks */,
 				E10500000000000000000008 /* Embed Frameworks */,
 				E10500000000000000000009 /* Resources */,
+				E10900000000000000000008 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E1090000000000000000000C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				E10800000000000000000010 /* Comum */,
 				E10500000000000000000010 /* OmuIOS */,
+				E10900000000000000000011 /* RelogioComum */,
 			);
 			name = OmuIOS;
 			packageProductDependencies = (
@@ -374,6 +492,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				E10800000000000000000010 /* Comum */,
 				PA00000000000000000003 /* Papagaio */,
 			);
 			name = Loro;
@@ -431,6 +550,52 @@
 			productReference = E10700000000000000000028 /* OmuIOSUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		E10900000000000000000001 /* OmuRelogio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10900000000000000000003 /* Build configuration list for PBXNativeTarget "OmuRelogio" */;
+			buildPhases = (
+				E10900000000000000000006 /* Sources */,
+				E10900000000000000000007 /* Frameworks */,
+				E10900000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E10900000000000000000010 /* OmuRelogio */,
+				E10900000000000000000011 /* RelogioComum */,
+			);
+			name = OmuRelogio;
+			packageProductDependencies = (
+			);
+			productName = OmuRelogio;
+			productReference = E10900000000000000000002 /* OmuRelogio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E10900000000000000000031 /* OmuRelogioUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10900000000000000000035 /* Build configuration list for PBXNativeTarget "OmuRelogioUITests" */;
+			buildPhases = (
+				E10900000000000000000032 /* Sources */,
+				E10900000000000000000033 /* Frameworks */,
+				E10900000000000000000034 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E1090000000000000000003A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E10900000000000000000030 /* OmuRelogioUITests */,
+			);
+			name = OmuRelogioUITests;
+			packageProductDependencies = (
+			);
+			productName = OmuRelogioUITests;
+			productReference = E10900000000000000000038 /* OmuRelogioUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -456,6 +621,10 @@
 					E10700000000000000000021 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = E10500000000000000000001;
+					};
+					E10900000000000000000031 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = E10900000000000000000001;
 					};
 					PA00000000000000000002 = {
 						CreatedOnToolsVersion = 27.0;
@@ -490,6 +659,8 @@
 				E10500000000000000000001 /* OmuIOS */,
 				E10700000000000000000011 /* OmuIOSTests */,
 				E10700000000000000000021 /* OmuIOSUITests */,
+				E10900000000000000000001 /* OmuRelogio */,
+				E10900000000000000000031 /* OmuRelogioUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -530,6 +701,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10900000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10900000000000000000034 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -543,7 +728,13 @@
 				A6E65A012026082600000003 /* InicializacaoExternaTests.swift in Sources */,
 				A6E65A012026082700000001 /* OAuthGoogleTests.swift in Sources */,
 				DD7A6AC074A5C8B7522B5B49 /* InterfaceTests.swift in Sources */,
-				87CE257E47C2603231D2EE17 /* InvalidacaoVisualTests.swift in Sources */,
+				EB2E6ABA3202B3BDCBC19308 /* AmbienteDoMacTests.swift in Sources */,
+				5EBFBD69D06D7AF4A776E0E7 /* JanelaTests.swift in Sources */,
+				EC82A5AF1F254D6008A0C89E /* MidiaSoltaTests.swift in Sources */,
+				252D15E06D18437DBA21FE18 /* TranscricaoComPonteiroTests.swift in Sources */,
+				B0098075A1DEA037FCFF3AA5 /* ComportamentosDaConversaTests.swift in Sources */,
+				0606DF26EA15FFD9C7193ACE /* CorrecaoDaFalaTests.swift in Sources */,
+				DC9F66C1A33550223022C57E /* QuadroERascunhoTests.swift in Sources */,
 				A6E65A012025082500000001 /* LixeiraDeMidiaTests.swift in Sources */,
 				F7AB08AD62D90DCBC38E1B30 /* MidiasDaConversaViewModelTests.swift in Sources */,
 				53DB261398A283794C0CCC67 /* OrdenacaoDeTarefasTests.swift in Sources */,
@@ -590,6 +781,26 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10900000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E10900000000000000000016 /* ReparoDeWAV.swift in Sources */,
+				E1090000000000000000001A /* OmuTema.swift in Sources */,
+				E1090000000000000000001C /* BolaDeVoz.swift in Sources */,
+				E1090000000000000000001E /* MedidorDeVoz.swift in Sources */,
+				E10900000000000000000020 /* OrbeDeVoz.swift in Sources */,
+				E10900000000000000000022 /* FormatadorDeTempo.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10900000000000000000032 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -608,6 +819,16 @@
 			name = Loro;
 			target = PA00000000000000000002 /* Loro */;
 			targetProxy = 2BE708624F653EE4F9096854 /* PBXContainerItemProxy */;
+		};
+		E1090000000000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10900000000000000000001 /* OmuRelogio */;
+			targetProxy = E1090000000000000000000D /* PBXContainerItemProxy */;
+		};
+		E1090000000000000000003A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10900000000000000000001 /* OmuRelogio */;
+			targetProxy = E10900000000000000000039 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -922,6 +1143,94 @@
 			};
 			name = Release;
 		};
+		E10900000000000000000004 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OmuRelogio/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ōmu";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "O Ōmu usa o microfone para gravar suas conversas.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.papagaio.Papagaio;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.papagaio.Papagaio.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		E10900000000000000000005 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OmuRelogio/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ōmu";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "O Ōmu usa o microfone para gravar suas conversas.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.papagaio.Papagaio;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.papagaio.Papagaio.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		E10900000000000000000036 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.papagaio.Papagaio.watchkitapp.testes-ui";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = OmuRelogio;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		E10900000000000000000037 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 8CTC75M93B;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.papagaio.Papagaio.watchkitapp.testes-ui";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = OmuRelogio;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -975,6 +1284,24 @@
 			buildConfigurations = (
 				E10700000000000000000026 /* Debug */,
 				E10700000000000000000027 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10900000000000000000003 /* Build configuration list for PBXNativeTarget "OmuRelogio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10900000000000000000004 /* Debug */,
+				E10900000000000000000005 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10900000000000000000035 /* Build configuration list for PBXNativeTarget "OmuRelogioUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10900000000000000000036 /* Debug */,
+				E10900000000000000000037 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

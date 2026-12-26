@@ -3,113 +3,80 @@ import PapagaioCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Caixa de referência para transportar a reunião pendente do Calendar
-/// entre a View e o handler `modelo.aoProduzirAudio` instalado uma vez.
-final class CaixaPendente: ObservableObject {
-    @Published var pendente: ReuniaoPendenteCalendar?
-}
-
-/// Agrupa os campos do `EditorDeInformacoesDoCard` para abrir, salvar e limpar a ficha em conjunto.
-struct FichaDaEntrevista {
-    var titulo = ""
-    var entrevistado = ""
-    var emailDoEntrevistado = ""
-    var entrevistadores = ""
-    var emailDosEntrevistadores = ""
-    var descricao = ""
-    var formato = ""
-    var participantes = "1"
-    var data = Date()
-    var duracao = ""
-}
-
-/// Coordenador da interface inicial. Mantém a identidade dos view models e as integrações de sistema
-/// (navegação, importação e Sign in with Apple). A composição visual vive em componentes menores para
-/// que o redesign não altere o ciclo de vida do áudio.
+/// A janela do app: monta as telas em cima do `AmbienteDoMac` e cuida do que é da conta: perfil, equipes e em
+/// que espaço a pessoa está.
 struct ContentView: View {
-    /// A gravação é criada no `App` e passada para cá: o item da barra de menus
-    /// precisa observar exatamente o mesmo objeto que a janela.
-    let modelo: GravadorViewModel
+    let ambiente: AmbienteDoMac
     private let politicaDeInicializacaoExterna: PoliticaDeInicializacaoExterna
 
     init(
-        gravador: GravadorViewModel,
+        ambiente: AmbienteDoMac,
         politicaDeInicializacaoExterna: PoliticaDeInicializacaoExterna = .init()
     ) {
-        modelo = gravador
+        self.ambiente = ambiente
         self.politicaDeInicializacaoExterna = politicaDeInicializacaoExterna
+        // Fechada com ⌘W e aberta de novo, a janela só pula a abertura se ela terminou de verdade.
+        #if DEBUG
+        _comAbertura = State(initialValue: !ambiente.aberturaConcluida && !(Demonstracao.ativa && Demonstracao.semAbertura))
+        #else
+        _comAbertura = State(initialValue: !ambiente.aberturaConcluida)
+        #endif
     }
 
-    @State private var biblioteca: Biblioteca?
+    private var modelo: GravadorViewModel { ambiente.gravador }
+    private var biblioteca: Biblioteca? { ambiente.biblioteca }
+    private var navegacao: NavegacaoDoMac { ambiente.navegacao }
+    private var notificacoes: NotificacoesViewModel { ambiente.notificacoes }
+    private var avisos: Avisos { ambiente.avisos }
+
     @State private var tarefaDeSelecaoDeEspaco: Task<Void, Never>?
-    @State private var modelos: ModelosViewModel?
-    /// A conexão com o Granola. Nasce junto com a biblioteca (`abrir`), que é quem também entrega o
-    /// destino das importações.
-    @State private var granola: GranolaViewModel?
-    /// A conexão com o Google Calendar.
-    @State private var googleCalendar: GoogleCalendarViewModel?
 #if OMU_PERF
     @State private var perfil = PerfilViewModel(semPersistenciaDeConta: PerfProbe.ativada)
 #else
     @State private var perfil = PerfilViewModel()
 #endif
-    @State private var notificacoes = NotificacoesViewModel()
+#if DEBUG
+    @State private var equipes = Demonstracao.ativa ? Demonstracao.equipes : EquipesDoUsuario.carregar()
+#else
     @State private var equipes = EquipesDoUsuario.carregar()
-    @State private var falhaDeAbertura: String?
+#endif
     @State private var mostrandoImportador = false
-    @State private var arquivoParaConfigurar: Arquivo?
-    @State private var arquivosAguardandoFicha: Set<ArquivoID> = []
-    /// O handler instalado uma vez lê a pendência atual por referência após reconstruções da view.
-    @StateObject private var pendenteEmGravacao = CaixaPendente()
-    /// Um único valor mantém os campos da ficha em sincronia ao abrir, salvar ou limpar.
-    @State private var ficha = FichaDaEntrevista()
-    @State private var consulta = ""
-    @State private var legendaDaBarra: LegendaDaBarra?
-    @State private var confirmandoCancelamentoDaGravacao = false
-    /// Espaço ocupado pelo player na tela atual, anunciado por quem o desenha.
-    @State private var alturaDoPlayer: CGFloat = 0
+    @State private var renomeando: ArquivoID?
+    @State private var nomeNovo = ""
+    /// As conversas que vão para a pasta que a pessoa está criando.
+    @State private var pastaPara: Set<ArquivoID>?
+    @State private var exportacao = ExportacaoDaConversa()
+    @State private var abertura = EstadoDaAbertura.abrindo
+    /// A tela da abertura por cima da janela, e o véu que ela abre ao pousar.
+    @State private var comAbertura: Bool
+    @State private var veuAberto = false
     /// Adie a criação do CKContainer até a primeira ação de equipe para preservar o host de testes sem
     /// assinatura.
     private var servicoDeEquipesCloudKit: ServicoDeEquipesCloudKit {
         ServicoDeEquipesCloudKit()
     }
 
-    /// Dentro de uma conversa, onde a base pertence ao player.
-    private var seloNoTopo: Bool { !conversaAberta.isEmpty }
-    @State private var secaoDaBiblioteca: SecaoDaBiblioteca = .todos
-    @State private var telaSelecionada: TelaPrincipal = .biblioteca
-    /// Foco na tela de captura. Sair dela não interrompe a gravação — some o
-    /// painel e aparece o selo "Gravando", que traz de volta.
-    @State private var focoNaGravacao = false
-    /// Pilha de conversas abertas, para a barra saber que há uma na frente.
-    @State private var conversaAberta: [UUID] = []
-    @State private var pastaDaBibliotecaSelecionada: String?
-    @AppStorage("processamentoAutomatico") private var processamentoAutomatico = true
     @AppStorage("exibirFichaAutomaticamente") private var exibirFichaAutomaticamente = true
     @AppStorage("contextoDaConta") private var contextoDaContaRaw = ContextoDaConta.perfil.rawValue
     @AppStorage("equipeAtiva") private var equipeAtivaID = ""
+    @Environment(\.openSettings) private var abrirAjustes
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("aparenciaDoApp") private var aparenciaRaw = AparenciaDoApp.sistema.rawValue
 
 #if OMU_PERF
     private var telaDaSonda: String {
-        if telaSelecionada == .biblioteca, !conversaAberta.isEmpty { return "detalhe" }
-        switch telaSelecionada {
-        case .biblioteca: return "biblioteca"
-        case .tarefas: return "tarefas"
-        case .midias: return "midias"
-        case .configuracoes: return "configuracoes"
-        case .perfil: return "perfil"
-        case .equipe: return "equipe"
+        switch navegacao.lugar {
+        case .conversas, .favoritas, .pasta: navegacao.aberta == nil ? "biblioteca" : "detalhe"
+        case .tarefas: "tarefas"
+        case .midias: "midias"
+        case .apagadas: "lixeira"
+        case .perfil: "perfil"
+        case .equipe: "equipe"
         }
     }
 #endif
 
-    private var aparencia: Binding<AparenciaDoApp> {
-        Binding(
-            get: { AparenciaDoApp(rawValue: aparenciaRaw) ?? .sistema },
-            set: { aparenciaRaw = $0.rawValue }
-        )
-    }
+    private var aparencia: AparenciaDoApp { AparenciaDoApp(rawValue: aparenciaRaw) ?? .sistema }
 
     private var contextoDaConta: ContextoDaConta {
         get { ContextoDaConta(rawValue: contextoDaContaRaw) ?? .perfil }
@@ -129,28 +96,14 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $conversaAberta) {
-            VStack(spacing: 0) {
-                barraSuperior
+        comFolhas(ouvindo(raiz))
+    }
 
-                if let falhaDeAbertura {
-                    mensagemDeErro(falhaDeAbertura)
-                }
-
-                conteudoDaTela
-            }
-            .background(PapagaioTema.fundo.ignoresSafeArea())
-            // Habilite seleção de texto apenas no conteúdo da conversa. No macOS, o AppKit cria mecanismos
-            // de seleção por Text e pode travar a janela em árvores grandes.
-        .toolbarBackground(.hidden, for: .windowToolbar)
-            .overlay(alignment: .top) {
-                // Sem padding: a legenda se ancora na base do próprio ícone, então a folga vive dentro de
-                // LegendaGlobalDaBarra.
-                LegendaGlobalDaBarra(texto: legendaDaBarra)
-            }
-            .navigationDestination(for: UUID.self) { id in
-                destinoDaConversa(id)
-            }
+    /// A janela com a abertura por cima, as teclas e a aparência escolhida.
+    private var raiz: some View {
+        ZStack {
+            janela
+            if comAbertura { telaDaAbertura }
         }
 #if OMU_PERF
         .overlay(alignment: .topLeading) {
@@ -161,63 +114,38 @@ struct ContentView: View {
                 .accessibilityHidden(true)
         }
 #endif
-        // O layout impõe a largura mínima que o NavigationStack pode omitir. O selo fica fora da pilha para
-        // sobreviver à navegação e sobe no detalhe para liberar o player.
-        .overlay(alignment: seloNoTopo ? .top : .bottomTrailing) {
-            seloDeGravacaoEmAndamento
-        }
-        .onPreferenceChange(AlturaDoPlayerKey.self) { altura in
-            alturaDoPlayer = altura
-        }
-        .frame(minWidth: 460, minHeight: 520)
-        // São botões invisíveis — existem só para o sistema rotear as teclas; as ações vivem nos
-        // mesmos lugares de sempre (selo, barra superior).
-        .background {
-            Group {
-                Button("") {
-                    Task { await aoAlternarGravacao() }
-                }
-                .keyboardShortcut("r", modifiers: .command)
-
-                Button("", action: voltar)
-                    .keyboardShortcut("[", modifiers: .command)
-            }
-            .opacity(0)
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-        }
+        .frame(minWidth: MedidasDaJanela.largura, minHeight: MedidasDaJanela.altura)
+        .background { atalhos }
         // `nil` em "Sistema": sem esquema preferido a janela herda a aparência do Mac. Nos outros dois casos
         // isto fixa a aparência da janela, e as cores dinâmicas do tema resolvem em cima dela.
-        .preferredColorScheme(aparencia.wrappedValue.esquemaPreferido)
-        .onChange(of: aparenciaRaw) { _, novoRaw in
-            let nova = AparenciaDoApp(rawValue: novoRaw) ?? .sistema
-            SincroniaDeAparencia.aplicar(nova)
-        }
+        .preferredColorScheme(aparencia.esquemaPreferido)
+        .onChange(of: aparenciaRaw) { SincroniaDeAparencia.aplicar(aparencia) }
+        // No relançamento, `preferredColorScheme` aplica, mas `window.appearance` ainda é nil sem isto.
         .onAppear {
-            // Relançamento com claro/escuro salvo: preferredColorScheme aplica, mas window.appearance ainda
-            // é nil sem isto.
-            SincroniaDeAparencia.aplicar(AparenciaDoApp(rawValue: aparenciaRaw) ?? .sistema)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .equipeCloudKitAceita)) { notificacao in
-            guard let equipe = notificacao.object as? EquipeDisponivel else { return }
+            SincroniaDeAparencia.aplicar(aparencia)
+            #if DEBUG
+            if !Demonstracao.ativa { equipes = EquipesDoUsuario.carregar() }
+            #else
             equipes = EquipesDoUsuario.carregar()
-            usarEquipe(equipe)
+            #endif
+            ambiente.aoReabrirJanelaPrincipal = { openWindow(id: "principal") }
+            ambiente.aoAceitarEquipeCloudKit = { equipe in
+                equipes = EquipesDoUsuario.carregar()
+                usarEquipe(equipe)
+            }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .equipeCloudKitFalhou)) { notificacao in
-            guard let mensagem = notificacao.object as? String else { return }
-            falhaDeAbertura = "Não foi possível aceitar o convite do iCloud: %@".localized(mensagem)
+        .onDisappear {
+            ambiente.aoAceitarEquipeCloudKit = nil
         }
-        .onReceive(NotificationCenter.default.publisher(for: .abrirGravacaoNoApp)) { _ in
-            voltarParaGravacao()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            // Quem volta ao Ōmu espera ver o que a equipe fez enquanto outro
-            // app estava na frente, sem aguardar a próxima consulta periódica.
-            guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
-            Task { await biblioteca?.atualizarEquipeEmSegundoPlano() }
-            Task { await biblioteca?.sincronizarComICloud() }
-        }
+    }
+
+    /// O que chega de fora da janela: o navegador, o gravador e os avisos do banco.
+    private func ouvindo(_ janela: some View) -> some View {
+        janela
         .task {
+            #if DEBUG
+            if Demonstracao.ativa, Demonstracao.semAbertura { navegacao.bolaNoLugar = true }
+            #endif
             await abrir()
             await politicaDeInicializacaoExterna.executar {
                 notificacoes.preparar()
@@ -225,39 +153,41 @@ struct ContentView: View {
                 await conectarGoogleCalendarSeAutorizado()
             }
 #if OMU_PERF
-            if PerfProbe.ativada {
-                PerfProbe.shared.iniciarCenario(
-                    importar: { url in await modelo.importar(url) },
-                    navegar: { tela in
-                        switch tela {
-                        case "biblioteca": telaSelecionada = .biblioteca
-                        case "tarefas": telaSelecionada = .tarefas
-                        case "midias": telaSelecionada = .midias
-                        case "configuracoes": telaSelecionada = .configuracoes
-                        default: break
-                        }
-                    },
-                    buscar: { texto in
-                        PerfProbe.shared.registrarBuscaSolicitada(texto)
-                        consulta = texto
-                    },
-                    abrirDetalhe: { id in
-                        conversaAberta.append(id)
-                    }
-                )
-            }
+            if PerfProbe.ativada { iniciarCenarioDaSonda() }
 #endif
         }
         // Retorno do navegador quando a autorização do Granola roda no navegador padrão do sistema.
         .onOpenURL { url in
             _ = GerenciadorDeCallbackDeAutorizacao.compartilhado.entregar(url)
         }
-        .onChange(of: processamentoAutomatico) { _, novoValor in
-            biblioteca?.processamentoAutomatico = novoValor
+        .onChange(of: biblioteca?.arquivos.map(\.id), initial: true) {
+            ambiente.loja?.atualizarTarefasAbertas()
+            reconciliarSelecao()
         }
-        .onChange(of: biblioteca?.arquivosComFichaPendente) { _, novoValor in
-            abrirFichaPendenteSeNecessario(novoValor)
+        .onChange(of: biblioteca?.arquivosNaLixeira.count, initial: true) { ambiente.loja?.atualizarApagadas() }
+        .onReceive(NotificationCenter.default.publisher(for: PrazoDaLixeira.mudou).receive(on: RunLoop.main)) { _ in
+            ambiente.loja?.atualizarApagadas()
         }
+        .onChange(of: biblioteca?.espacoDaListaCarregada) {
+            ambiente.loja?.atualizarApagadas()
+            reconciliarSelecao()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TarefasDaConversa.mudaram).receive(on: RunLoop.main)) {
+            guard let id = $0.object as? ArquivoID, biblioteca?.arquivo(id: id.rawValue) != nil else { return }
+            ambiente.loja?.atualizarTarefasAbertas()
+        }
+        .onChange(of: biblioteca?.arquivosComFichaPendente) { _, pendentes in abrirFichaPendente(pendentes) }
+        .onChange(of: modelo.avisos) { _, novos in
+            guard !novos.isEmpty else { return }
+            avisos.mostrar(novos.joined(separator: " "), simbolo: "waveform")
+            // Dito uma vez: a próxima importação pode trazer a mesma frase.
+            modelo.esquecerAvisos()
+        }
+        .onChange(of: modelo.estado) { _, novo in if case let .falhou(motivo) = novo { avisos.erro(motivo) } }
+    }
+
+    private func comFolhas(_ janela: some View) -> some View {
+        janela
         .fileImporter(
             isPresented: $mostrandoImportador,
             // Sai da mesma lista do arraste: antes o painel aceitava menos formatos que o drop, e o mesmo
@@ -272,25 +202,23 @@ struct ContentView: View {
                 await modelo.importar(url)
             }
         }
-        .sheet(isPresented: Binding(
-            get: { arquivoParaConfigurar != nil },
-            set: { if !$0 { arquivoParaConfigurar = nil } }
-        )) {
-            EditorDeInformacoesDoCard(
-                modo: .nova,
-                titulo: $ficha.titulo,
-                entrevistado: $ficha.entrevistado,
-                emailDoEntrevistado: $ficha.emailDoEntrevistado,
-                entrevistadores: $ficha.entrevistadores,
-                emailDosEntrevistadores: $ficha.emailDosEntrevistadores,
-                descricao: $ficha.descricao,
-                formato: $ficha.formato,
-                participantes: $ficha.participantes,
-                data: $ficha.data,
-                duracao: $ficha.duracao,
-                aoCancelar: { arquivoParaConfigurar = nil },
-                aoSalvar: salvarFichaDaEntrevista
-            )
+        .sheet(item: Binding { ambiente.ficha } set: { ambiente.ficha = $0 }) { ficha in
+            EditorDaFicha(ficha: ficha) { ambiente.guardar(ficha) }
+        }
+        .alert("Renomear conversa".localized, isPresented: Binding { renomeando != nil } set: { if !$0 { renomeando = nil } }) {
+            TextField("Nome da conversa".localized, text: $nomeNovo)
+            Button("Salvar".localized) { renomear() }
+            Button("Cancelar".localized, role: .cancel) { renomeando = nil }
+        }
+        .alert("Criar pasta".localized, isPresented: Binding { pastaPara != nil } set: { if !$0 { pastaPara = nil } }) {
+            TextField("Nome da pasta".localized, text: $nomeNovo)
+            Button("Criar".localized) {
+                if let ids = pastaPara, ambiente.pastas?.criar(nomeNovo) == true {
+                    ambiente.pastas?.mover(Array(ids), para: nomeNovo.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                pastaPara = nil
+            }
+            Button("Cancelar".localized, role: .cancel) { pastaPara = nil }
         }
         .alert("Não foi possível entrar".localized, isPresented: Binding(
             get: { perfil.erro != nil },
@@ -302,447 +230,321 @@ struct ContentView: View {
         }
     }
 
-    private func mensagemDeErro(_ mensagem: String) -> some View {
-        HStack(spacing: PapagaioTema.Espaco.medio) {
-            Label(mensagem.localized, systemImage: "xmark.octagon.fill")
-                .font(.callout)
-                .foregroundStyle(PapagaioTema.perigo)
-                .minimumScaleFactor(0.85)
-
-            Spacer()
-
-            Button("Fechar".localized, systemImage: "xmark") {
-                falhaDeAbertura = nil
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(PapagaioTema.perigo)
-            .help("Dispensar mensagem de erro".localized)
-        }
-        .padding(PapagaioTema.Espaco.largo)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PapagaioTema.perigo.opacity(0.08))
+    private var podeGravar: Bool {
+        modelo.gravando || !(modelo.iniciando || modelo.finalizando || modelo.importando)
     }
 
-    private var barraSuperior: some View {
-        BarraSuperiorPapagaioView(
-            consulta: $consulta, legendaAtiva: $legendaDaBarra,
-            // Sem o chevron nas telas que já têm atalho próprio na barra: Tarefas, Mídias e Lixeira.
-            // Configurações mantém o chevron (além dos atalhos) para garantir saída explícita.
-            exibindoBotaoVoltar: !naTelaInicial
-                && telaSelecionada != .tarefas
-                && telaSelecionada != .midias
-                && !(telaSelecionada == .biblioteca && secaoDaBiblioteca == .lixeira),
-            bibliotecaSelecionada: telaSelecionada == .biblioteca && secaoDaBiblioteca != .lixeira,
-            tarefasSelecionada: telaSelecionada == .tarefas,
-            midiasSelecionada: telaSelecionada == .midias,
-            configuracoesSelecionada: telaSelecionada == .configuracoes,
-            lixeiraSelecionada: telaSelecionada == .biblioteca && secaoDaBiblioteca == .lixeira,
-            perfilConectado: perfil.conectado, perfilVerificando: perfil.verificando,
-            avatarURL: perfil.avatarURL, contextoDaConta: contextoDaConta, equipeAtiva: equipeAtiva, equipes: equipes,
-            gravando: modelo.gravando && focoNaGravacao, processandoBiblioteca: biblioteca?.processando ?? false,
-            quantidadeDeAvisos: notificacoes.naoLidas, notificacoes: notificacoes.itens,
-            aoEntrar: perfil.entrar, aoSair: sairDoPerfil,
-            aoMarcarNotificacoesComoLidas: notificacoes.marcarComoLidas, aoLimparNotificacoes: notificacoes.limpar,
-            aoVoltar: voltar, aoAbrirBiblioteca: voltarParaBiblioteca, aoAbrirTarefas: abrirTarefas,
-            aoAbrirMidias: abrirMidias,
-            aoAbrirConfiguracoes: { telaSelecionada = .configuracoes }, aoAbrirLixeira: abrirLixeira,
+    private var bloqueadoParaTrocarEspaco: Bool {
+        modelo.gravando || modelo.finalizando || modelo.iniciando
+    }
+
+    /// Botões invisíveis: existem só para o sistema levar as teclas às ações.
+    private var atalhos: some View {
+        Group {
+            Button("") { gravarOuVoltar() }
+                .keyboardShortcut("r")
+                .disabled(comAbertura || biblioteca == nil || !podeGravar)
+            Button("") { mostrandoImportador = true }
+                .keyboardShortcut("o")
+                .disabled(comAbertura || biblioteca == nil || !podeGravar)
+            Button("") { navegacao.irParaBusca() }.keyboardShortcut("f", modifiers: [.command, .option])
+        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var janela: some View {
+        if let loja = ambiente.loja, let pastas = ambiente.pastas {
+            JanelaPrincipal(
+                loja: loja, navegacao: navegacao, pastas: pastas, acoes: acoes(loja, pastas),
+                quantidades: quantidades(loja, pastas), reunioes: reunioesPendentes, modelos: ambiente.modelos,
+                responsaveis: responsaveisDaEquipeAtiva,
+                podeGravar: podeGravar,
+                aoGravar: gravarOuVoltar, aoImportar: { mostrandoImportador = true }, aoSoltarArquivos: importarArrastados,
+                aoNotificarTarefa: { notificacoes.registrar(titulo: $0, mensagem: $1, tipo: .aviso) },
+                conta: { conta }, pagina: { pagina($0, loja) }, gravacao: { gravacao }
+            )
+        } else {
+            OmuTema.fundo.ignoresSafeArea()
+        }
+    }
+
+    private func reconciliarSelecao() {
+        guard let biblioteca, let espaco = biblioteca.espacoDaListaCarregada else { return }
+        navegacao.reconciliarSelecao(com: biblioteca.arquivos, no: espaco)
+    }
+
+    private func quantidades(_ loja: LojaDoMac, _ pastas: PastasDoMac) -> BarraLateral<SeletorDeConta>.Quantidades {
+        .init(
+            conversas: loja.biblioteca.arquivos.count,
+            favoritas: pastas.quantidadeDeFavoritas,
+            tarefas: loja.tarefasAbertas,
+            apagadas: loja.apagadas
+        )
+    }
+
+    private func acoes(_ loja: LojaDoMac, _ pastas: PastasDoMac) -> AcoesNaLista {
+        AcoesNaLista(
+            loja: loja, pastas: pastas, exportacao: exportacao,
+            aoRenomear: { id in
+                nomeNovo = loja.cartao(id)?.titulo ?? ""
+                renomeando = id
+            },
+            aoAbrirFicha: { ambiente.abrirFicha(de: $0) },
+            aoCriarPasta: { nomeNovo = ""; pastaPara = $0 },
+            aoAbrirAjustes: { abrirAjustes() }
+        )
+    }
+
+    private var conta: SeletorDeConta {
+        SeletorDeConta(
+            perfil: perfil, contexto: contextoDaConta, equipeAtiva: equipeAtiva, equipes: equipes, notificacoes: notificacoes,
+            gravando: modelo.gravando, processando: biblioteca?.processando ?? false,
+            trocaDeEspacoBloqueada: bloqueadoParaTrocarEspaco,
             aoUsarPerfil: selecionarPerfilPessoal, aoUsarEquipe: usarEquipe,
-            aoGerenciarPerfil: abrirPerfil, aoGerenciarEquipe: abrirEquipe
+            aoGerenciarPerfil: abrirPerfil, aoGerenciarEquipe: abrirEquipe, aoSair: sairDoPerfil
+        )
+    }
+
+    private var gravacao: some View {
+        GravacaoNoMac(
+            gravador: modelo,
+            aoPausar: modelo.pausar, aoContinuar: modelo.continuar, aoConcluir: ambiente.concluirGravacao,
+            aoDescartar: modelo.cancelarComConfirmacao,
+            aoOcultar: { withAnimation(OmuTema.Movimento.padrao) { navegacao.ocultarGravacao() } }
         )
     }
 
     @ViewBuilder
-    private var conteudoDaTela: some View {
-        switch telaSelecionada {
-        case .biblioteca:
-            BibliotecaHomeView(gravador: modelo, biblioteca: biblioteca, modelos: modelos, googleCalendar: googleCalendar, consulta: $consulta,
-                               secaoSelecionada: $secaoDaBiblioteca, pastaSelecionada: $pastaDaBibliotecaSelecionada,
-                               mostrandoImportador: $mostrandoImportador, processamentoAutomatico: processamentoAutomatico,
-                               aoAlternarGravacao: aoAlternarGravacao, aoPausarGravacao: aoPausarGravacao,
-                               aoContinuarGravacao: aoContinuarGravacao, aoCancelarGravacao: aoPedirCancelamentoDaGravacao,
-                               aoEscolherPastaDeModelos: escolherPastaDeModelos, aoUsarPastaDoApp: usarPastaDoApp,
-                               aoSoltarArquivos: importarArrastados,
- aoPrepararGravacaoParaReuniao: { (pendente: ReuniaoPendenteCalendar) in
-                                    // Marca ANTES de iniciar: se a pessoa finalizar rápido, o handler de
-                                    // áudio já precisa saber que é uma pendente.
-                                    pendenteEmGravacao.pendente = pendente
-                                    let equipe = equipes.first { $0.id == equipeAtivaID } ?? equipes.first
-                                    let res = ClassificacaoDeParticipantes.classificar(pendente.participantes, equipe: equipe)
-                                    ficha.titulo = pendente.titulo
-                                    ficha.data = pendente.dataHora
-                                    ficha.entrevistadores = res.equipeNomes
-                                    ficha.emailDosEntrevistadores = res.equipeEmails
-                                    ficha.entrevistado = res.externosNomes
-                                    ficha.emailDoEntrevistado = res.externosEmails
-                                    ficha.descricao = pendente.descricao ?? ""
-                                    arquivoParaConfigurar = nil
-                                    Task {
-                                        await aoAlternarGravacao()
-                                        if !modelo.gravando { pendenteEmGravacao.pendente = nil }
-                                    }
-                                },
-                                aoImportarAudioDaReuniao: { (pendente: ReuniaoPendenteCalendar) in
-                                    guard let bib = biblioteca else { return }
-                                    let painel = NSOpenPanel()
-                                    painel.title = "Escolha o arquivo de áudio da reunião".localized
-                                    painel.allowedContentTypes = [.audio, .mpeg4Audio, .mp3, .wav]
-                                    painel.allowsMultipleSelection = false
-                                    guard painel.runModal() == .OK, let url = painel.url else { return }
-                                    Task {
-                                        let acesso = url.startAccessingSecurityScopedResource()
-                                        defer { if acesso { url.stopAccessingSecurityScopedResource() } }
-                                        await googleCalendar?.importarAudioParaReuniao(pendente, audioURL: url, biblioteca: bib)
-                                    }
-                                },
-                                aoIgnorarReuniao: { (pendente: ReuniaoPendenteCalendar) in
-                                    Task { @MainActor in
-                                        googleCalendar?.ignorarPendente(pendente)
-                                    }
-                                },
-                               focoNaGravacao: $focoNaGravacao,
-                               aoAbrirFicha: abrirFichaDaEntrevista)
+    private func pagina(_ lugar: NavegacaoDoMac.Lugar, _ loja: LojaDoMac) -> some View {
+        switch lugar {
+        case .conversas, .favoritas, .pasta:
+            EmptyView()
         case .tarefas:
-            TarefasView(biblioteca: biblioteca, consulta: consulta)
+            QuadroDeTarefas(loja: loja, responsaveis: responsaveisDaEquipeAtiva) { navegacao.abrir($0) }
         case .midias:
-            MidiasView(biblioteca: biblioteca, consulta: consulta)
-        case .configuracoes:
-            ConfiguracoesView(processamentoAutomatico: $processamentoAutomatico, exibirFichaAutomaticamente: $exibirFichaAutomaticamente, aparencia: aparencia,
-                              granola: granola, googleCalendar: googleCalendar, biblioteca: biblioteca,
-                              modelos: modelos)
+            PaginaDeMidias(loja: loja) { navegacao.abrir($0) }
+        case .apagadas:
+            ApagadasNoMac(biblioteca: loja.biblioteca, googleCalendar: ambiente.googleCalendar) { ambiente.pastas?.reler() }
         case .perfil:
-            PerfilPessoalView(perfil: perfil, equipeAtiva: equipeAtiva, equipes: equipes,
-                               aoSelecionarEquipe: usarEquipe, aoAdicionarEquipe: adicionarEquipe,
-                               aoEntrarComCodigo: entrarNaEquipeComCodigo,
-                               aoSair: sairDoPerfil, aoExcluirConta: excluirConta)
+            PaginaDoPerfil(
+                perfil: perfil, equipeAtiva: contextoDaConta == .equipe ? equipeAtiva : nil, equipes: equipes, avisos: avisos,
+                trocaDeEspacoBloqueada: bloqueadoParaTrocarEspaco,
+                aoUsarEquipe: usarEquipe,
+                aoGerenciarEquipe: { usarEquipe($0); abrirEquipe() },
+                aoCriarEquipe: adicionarEquipe, aoEntrarComCodigo: entrarNaEquipeComCodigo,
+                aoSair: sairDoPerfil, aoExcluirConta: excluirConta
+            )
         case .equipe:
-            GestaoDeEquipeView(equipeAtiva: equipeAtiva, equipes: equipes,
-                                aoSelecionarEquipe: usarEquipe,
-                                aoAtualizarEquipe: atualizarEquipe,
-                                aoExcluirEquipe: excluirEquipe,
-                                nomeDoPerfil: perfil.nome,
-                                estadoDaSincronizacao: biblioteca?.estadoDaSincronizacaoCloudKit ?? .local,
-                                aoRetomarSincronizacao: {
-                                    Task { await biblioteca?.sincronizarEquipeAgora() }
-                                })
+            if let equipeAtiva {
+                PaginaDaEquipe(
+                    equipe: equipeAtiva, equipes: equipes, nomeDoPerfil: perfil.nome,
+                    sincronizacao: loja.biblioteca.estadoDaSincronizacaoCloudKit, acoes: acoesDaEquipe, avisos: avisos,
+                    trocaDeEspacoBloqueada: bloqueadoParaTrocarEspaco,
+                    aoTrocar: usarEquipe, aoAtualizar: atualizarEquipe,
+                    aoSincronizar: { Task { await biblioteca?.sincronizarEquipeAgora() } }
+                )
+            } else {
+                EstadoVazio(
+                    titulo: "Nenhuma equipe ainda".localized,
+                    mensagem: "Crie uma, ou entre com um código, em Perfil e equipes.".localized, simbolo: "person.3"
+                ) {
+                    Button("Perfil e equipes".localized, action: abrirPerfil).buttonStyle(.omuSecundario)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 
+    private var acoesDaEquipe: AcoesDaEquipe {
+#if DEBUG
+        if Demonstracao.ativa { return Demonstracao.acoesDaEquipe }
+#endif
+        return AcoesDaEquipe(servico: { servicoDeEquipesCloudKit }, nomeDoPerfil: perfil.nome, excluir: excluirEquipe)
+    }
+
+    // MARK: - Abertura
+
+    @ViewBuilder
+    private var telaDaAbertura: some View {
+        VeuDaAbertura(centro: navegacao.lugarDaBola?.centro ?? .zero, aberto: veuAberto)
+            // Só o véu: a mesma animação na bola a faria deslizar depois de pousar.
+            .animation(.easeOut(duration: 0.55), value: veuAberto)
+        TelaDeAbertura(
+            abertura: abertura, alvo: navegacao.lugarDaBola, aoComecarAQueda: {},
+            aoPousar: { veuAberto = true },
+            aoTerminar: {
+                navegacao.bolaNoLugar = true
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    comAbertura = false
+                }
+            },
+            aoTocarNaBola: {}, aoTentarDeNovo: { Task { await abrir() } }
+        )
+    }
+
     private func abrir() async {
-        guard biblioteca == nil else { return }
-        do {
-            let nova = try Biblioteca(
-                sincronizarComICloud: politicaDeInicializacaoExterna.permiteServicosExternos
+        guard !ambiente.aberturaConcluida else { return }
+        if biblioteca == nil {
+            abertura = .abrindo
+            do {
+                try await ambiente.abrir(politicaDeInicializacaoExterna)
+            } catch {
+                abertura = .falhou(error.localizedDescription)
+                return
+            }
+        }
+        guard !Task.isCancelled else { return }
+        abertura = .pronta
+        atualizarEspacoDaBiblioteca()
+        await ambiente.concluirAbertura(politicaDeInicializacaoExterna)
+        guard !Task.isCancelled else { return }
+        #if DEBUG
+        if Demonstracao.ativa { await aplicarDemonstracao() }
+        #endif
+        // Consulta o banco público depois de carregar a biblioteca, para a rede lenta não atrasar a primeira tela.
+        if politicaDeInicializacaoExterna.permiteServicosExternos { Task { await reconciliarEquipesExcluidas() } }
+        ambiente.marcarAberturaConcluida()
+#if OMU_PERF
+        if PerfProbe.ativada {
+            await tarefaDeSelecaoDeEspaco?.value
+            PerfProbe.shared.registrarBibliotecaPronta()
+        }
+#endif
+    }
+
+    #if DEBUG
+    private func irParaATelaPedida() {
+        guard let tela = Demonstracao.tela else { return }
+        switch tela {
+        case .conversas: navegacao.lugar = .conversas
+        case .favoritas: navegacao.lugar = .favoritas
+        case .tarefas: navegacao.lugar = .tarefas
+        case .midias: navegacao.lugar = .midias
+        case .apagadas: navegacao.lugar = .apagadas
+        case .perfil: navegacao.lugar = .perfil
+        case .equipe:
+            equipeAtivaID = "demo-produto"
+            navegacao.lugar = .equipe
+        case .equipeMembro:
+            equipeAtivaID = "demo-pesquisa"
+            navegacao.lugar = .equipe
+        case .pastaVazia:
+            navegacao.lugar = .pasta("Arquivo")
+        }
+    }
+
+    private func aplicarDemonstracao() async {
+        perfil.limparParaDemonstracao()
+        contextoDaConta = .perfil
+        irParaATelaPedida()
+        if let loja = ambiente.loja, (Demonstracao.conversa != nil || Demonstracao.secao != nil),
+           let id = Demonstracao.escolherConversa(em: loja.cartoes) {
+            let foco = Demonstracao.secao.map { FocoNaConversa(secao: $0) }
+            navegacao.abrir(id, foco: foco)
+        }
+        if let termo = Demonstracao.busca {
+            navegacao.busca.texto = termo
+        }
+        guard let abertura = Demonstracao.abrir else { return }
+        switch abertura {
+        case .ficha:
+            let id = navegacao.aberta ?? ambiente.loja?.cartoes.first?.id
+            if let id, let conversa = biblioteca?.arquivo(id: id.rawValue) {
+                ambiente.abrirFicha(de: conversa)
+            }
+        case .tarefa:
+            navegacao.lugar = .tarefas
+        case .avisos:
+            break
+        case .ajustes:
+            abrirAjustes()
+        case .gravacao:
+            await ambiente.alternarGravacao()
+            irParaATelaPedida()
+            if Demonstracao.gravacaoPausada {
+                try? await Task.sleep(for: .milliseconds(1_800))
+                await modelo.pausar()
+            }
+        case .painel:
+            await ambiente.alternarGravacao()
+            if Demonstracao.gravacaoPausada {
+                try? await Task.sleep(for: .milliseconds(1_800))
+                await modelo.pausar()
+            }
+            NotificationCenter.default.post(name: .mostrarPainelDemonstracao, object: nil)
+        }
+    }
+    #endif
+
+#if OMU_PERF
+    private func iniciarCenarioDaSonda() {
+        PerfProbe.shared.iniciarCenario(
+            importar: { url in await modelo.importar(url) },
+            navegar: { tela in
+                switch tela {
+                case "biblioteca": navegacao.lugar = .conversas
+                case "tarefas": navegacao.lugar = .tarefas
+                case "midias": navegacao.lugar = .midias
+                default: break
+                }
+            },
+            buscar: { texto in
+                PerfProbe.shared.registrarBuscaSolicitada(texto)
+                navegacao.busca.texto = texto
+            },
+            abrirDetalhe: { id in navegacao.abrir(ArquivoID(rawValue: id)) }
+        )
+    }
+#endif
+
+    private func abrirFichaPendente(_ pendentes: Set<ArquivoID>?) {
+        guard exibirFichaAutomaticamente, ambiente.ficha == nil,
+              let conversa = pendentes?.first.flatMap({ biblioteca?.arquivo(id: $0.rawValue) })
+        else { return }
+        ambiente.abrirFicha(de: conversa, nova: true)
+    }
+
+    // MARK: - Reuniões do Calendar
+
+    private var reunioesPendentes: AnyView? {
+        guard let agenda = ambiente.googleCalendar, !agenda.reunioesPendentes.isEmpty else { return nil }
+        return AnyView(
+            ReunioesNaLista(
+                reunioes: agenda.reunioesPendentes,
+                podeGravar: !modelo.gravando && !modelo.finalizando && !modelo.importando && !modelo.iniciando,
+                aoGravar: { reuniao in Task { await ambiente.gravar(reuniao) } },
+                aoImportar: importarAudio(da:), aoIgnorar: agenda.ignorarPendente
             )
-            nova.processamentoAutomatico = processamentoAutomatico
-            if politicaDeInicializacaoExterna.permiteServicosExternos {
-                nova.aoNotificar = { titulo, mensagem, tipo in
-                    notificacoes.registrar(titulo: titulo, mensagem: mensagem, tipo: tipo)
-                }
-            } else {
-                nova.aoNotificar = nil
-            }
-            nova.aoConcluirProcessamento = { [weak nova] arquivo in
-#if OMU_PERF
-                PerfProbe.shared.registrarPipelineFim(arquivo)
-#endif
-                guard arquivosAguardandoFicha.contains(arquivo.id) else { return }
-                arquivosAguardandoFicha.remove(arquivo.id)
-                // Sempre marca como pendente; a exibição automática é decidida pela View (onChange de
-                // arquivosComFichaPendente + preferência) para manter a decisão de UI na camada de View.
-                nova?.marcarFichaPendente(arquivo.id)
-            }
-            biblioteca = nova
+        )
+    }
 
-            if politicaDeInicializacaoExterna.permiteServicosExternos {
-                let conexao = GranolaViewModel()
-                conexao.aoNotificar = { titulo, mensagem, tipo in
-                    notificacoes.registrar(titulo: titulo, mensagem: mensagem, tipo: tipo)
-                }
-                granola = conexao
-
-                let conexaoGoogle = GoogleCalendarViewModel()
-                conexaoGoogle.aoNotificar = { titulo, mensagem, tipo in
-                    notificacoes.registrar(titulo: titulo, mensagem: mensagem, tipo: tipo)
-                }
-                googleCalendar = conexaoGoogle
-            }
-
-#if OMU_PERF
-            let pastaModelos = PerfProbe.configuracao?.modelos ?? nova.armazenamento.pastaDeModelos
-            let gerenciador = ModelosViewModel(
-                pastaDoContainer: pastaModelos,
-                ignorarPastaEscolhidaPersistida: PerfProbe.ativada
-            )
-#else
-            let pastaModelos = nova.armazenamento.pastaDeModelos
-            let gerenciador = ModelosViewModel(
-                pastaDoContainer: pastaModelos
-            )
-#endif
-            gerenciador.verificar()
-            nova.pastaDeModelos = gerenciador.pasta
-            nova.modoDeResumo = gerenciador.modo
-            gerenciador.aoMudarModo = { [weak nova] modo in
-                nova?.modoDeResumo = modo
-            }
-            // Conversas recusadas por falta de modelos voltam à fila quando o
-            // download termina, sem a pessoa precisar pedir de novo.
-            gerenciador.aoFicarPronto = { [weak nova, weak gerenciador] in
-                guard let nova, let gerenciador else { return }
-                nova.pastaDeModelos = gerenciador.pasta
-                nova.retomarProcessamentosPendentes()
-            }
-            modelos = gerenciador
-
-            // Mantenha o handler na raiz para sobreviver ao redesenho da biblioteca. Capture a pendência por
-            // referência para evitar ler um @State obsoleto.
-            let caixaPendente = pendenteEmGravacao
-            modelo.aoCancelarGravacao = {
-                caixaPendente.pendente = nil
-                focoNaGravacao = false
-            }
-            let gcalCapturado = googleCalendar
-            modelo.aoProduzirAudio = { titulo, pasta, duracao, notas, dataDeGravacao, usavaFones in
-                if let pendente = caixaPendente.pendente {
-                    // Gravação iniciada a partir de uma reunião pendente do Calendar: o título vem do
-                    // evento, não do relógio.
-                    let audioURL = nova.armazenamento.resolver(relativo: pasta)
-                        .appendingPathComponent(Armazenamento.Nome.microfone)
-                    let criado = await gcalCapturado?.importarAudioParaReuniao(
-                        pendente,
-                        audioURL: audioURL,
-                        biblioteca: nova,
-                        duracao: duracao,
-                        notas: notas,
-                        usavaFones: usavaFones
-                    )
-                    caixaPendente.pendente = nil
-                    focoNaGravacao = false
-                    // O áudio recém-gravado não fica órfão no disco por isso: entra como gravação
-                    // comum, com o título do evento.
-                    if criado == nil {
-                        let avulso = await nova.registrar(
-                            titulo: pendente.titulo,
-                            pastaRelativa: pasta,
-                            duracao: duracao,
-                            notas: notas,
-                            usavaFones: usavaFones
-                        )
-                        if avulso != nil {
-                            notificacoes.registrar(
-                                titulo: "Gravação salva como conversa avulsa".localized,
-                                mensagem: "Não foi possível vinculá-la à reunião \"%@\"; o áudio está na biblioteca.".localized(pendente.titulo),
-                                tipo: .aviso
-                            )
-                        }
-                    }
-                } else {
-                    // Gravação normal
-                    if let arquivo = await nova.registrar(
-                        titulo: titulo,
-                        pastaRelativa: pasta,
-                        duracao: duracao,
-                        notas: notas,
-                        dataDeGravacao: dataDeGravacao,
-                        usavaFones: usavaFones
-                    ) {
-                        if let pastaDaBibliotecaSelecionada {
-                            PreferenciasVisuaisDoArquivo.definirPasta(
-                                pastaDaBibliotecaSelecionada,
-                                para: arquivo.id
-                            )
-                        }
-                        if nova.processamentoAutomatico {
-                            arquivosAguardandoFicha.insert(arquivo.id)
-                        } else {
-#if OMU_PERF
-                            switch PerfProbe.configuracao?.cenario.lowercased() {
-                            case "i1", "s1-import": return
-                            case "u3":
-                                PerfProbe.shared.registrarNavegacaoSolicitada("detalhe")
-                                conversaAberta.append(arquivo.id.rawValue)
-                                return
-                            default: break
-                            }
-#endif
-                            abrirFichaDaEntrevista(para: arquivo)
-                        }
-                    }
-                }
-            }
-            await nova.preparar()
-            atualizarEspacoDaBiblioteca()
-            // Anexos, pastas e tarefas que passaram do prazo da lixeira. As
-            // conversas saem pela própria biblioteca, ao carregar.
-            if politicaDeInicializacaoExterna.permiteServicosExternos {
-                ExpurgoDaLixeira.lojasAuxiliares()
-            }
-            // Gravações que um encerramento forçado deixou sem registro. Fora do host de testes; e nunca
-            // enquanto o gravador não souber dizer quais pastas são dele (uma importação copiando).
-            if politicaDeInicializacaoExterna.permiteServicosExternos,
-               let pastasEmUso = modelo.pastasEmUso {
-                await nova.recuperarGravacoesOrfas(ignorando: pastasEmUso)
-            }
-            // Consulta o banco público depois de carregar a biblioteca para que a rede lenta não atrase a
-            // primeira tela.
-            if politicaDeInicializacaoExterna.permiteServicosExternos {
-                Task { await reconciliarEquipesExcluidas() }
-                Task { await nova.sincronizarComICloud() }
-            }
-#if OMU_PERF
-            if PerfProbe.ativada {
-                await tarefaDeSelecaoDeEspaco?.value
-                PerfProbe.shared.registrarBibliotecaPronta()
-            }
-#endif
-        } catch {
-            falhaDeAbertura = "Não foi possível abrir a biblioteca: %@".localized(error.localizedDescription)
+    private func importarAudio(da pendente: ReuniaoPendenteCalendar) {
+        guard let biblioteca else { return }
+        let painel = NSOpenPanel()
+        painel.title = "Escolha o arquivo de áudio da reunião".localized
+        painel.allowedContentTypes = [.audio, .mpeg4Audio, .mp3, .wav]
+        painel.allowsMultipleSelection = false
+        guard painel.runModal() == .OK, let url = painel.url else { return }
+        Task {
+            let acesso = url.startAccessingSecurityScopedResource()
+            defer { if acesso { url.stopAccessingSecurityScopedResource() } }
+            await ambiente.googleCalendar?.importarAudioParaReuniao(pendente, audioURL: url, biblioteca: biblioteca)
         }
     }
 
     private func conectarGoogleCalendarSeAutorizado() async {
-        guard let googleCalendar, let biblioteca,
+        guard let agenda = ambiente.googleCalendar, let biblioteca,
               CredenciaisGoogle.estaConfigurado,
-              googleCalendar.temAutorizacaoPersistida
+              agenda.temAutorizacaoPersistida
         else { return }
-        await googleCalendar.conectar(biblioteca: biblioteca, interativo: false)
+        await agenda.conectar(biblioteca: biblioteca, interativo: false)
     }
 
-    private func abrirFichaDaEntrevista(para arquivo: Arquivo) {
-        biblioteca?.limparFichaPendente(arquivo.id)
-        let metadados = PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
-        arquivoParaConfigurar = arquivo
-        ficha = FichaDaEntrevista(
-            titulo: arquivo.resumo?.titulo ?? arquivo.titulo,
-            entrevistado: metadados.entrevistado,
-            emailDoEntrevistado: metadados.emailDoEntrevistado,
-            entrevistadores: metadados.entrevistadores,
-            emailDosEntrevistadores: metadados.emailDosEntrevistadores,
-            descricao: metadados.descricao,
-            formato: metadados.formato,
-            participantes: "\(max(1, metadados.participantes ?? 1))",
-            data: arquivo.criadoEm,
-            duracao: arquivo.duracao.comoDuracaoPorExtenso
-        )
-    }
-
-    private func abrirFichaPendenteSeNecessario(_ pendentes: Set<ArquivoID>?) {
-        guard exibirFichaAutomaticamente,
-              arquivoParaConfigurar == nil,
-              let id = pendentes?.first,
-              let arquivo = biblioteca?.arquivos.first(where: { $0.id == id })
-        else { return }
-
-        abrirFichaDaEntrevista(para: arquivo)
-    }
-
-    @ViewBuilder
-    private func destinoDaConversa(_ id: UUID) -> some View {
-        if let biblioteca, biblioteca.arquivo(id: id) != nil {
-            ArquivoCompletoCarregado(id: id, biblioteca: biblioteca) { arquivo in
-                self.detalheDaConversa(arquivo, na: biblioteca)
-                    // O player é montado de novo quando o áudio chega do iCloud.
-                    .id(biblioteca.versaoDoAudio[arquivo.id, default: 0])
-                    .safeAreaInset(edge: .top) {
-                        if biblioteca.baixandoAudioDoICloud.contains(arquivo.id) {
-                            AvisoDeAudioDoICloud()
-                        }
-                    }
-                    .task(id: arquivo.id) {
-                        await biblioteca.baixarAudioDoICloudSeNecessario(arquivo)
-                    }
-            }
-        }
-    }
-
-    private func detalheDaConversa(_ arquivo: Arquivo, na biblioteca: Biblioteca) -> some View {
-        ArquivoDetalheView(
-            arquivo: arquivo,
-            audio: biblioteca.audio(de: arquivo),
-            audioSecundario: biblioteca.audioSecundario(de: arquivo),
-            importado: biblioteca.importado(arquivo),
-            estado: biblioteca.estado(de: arquivo),
-            processando: biblioteca.estaProcessando(arquivo),
-            naFila: biblioteca.estaNaFila(arquivo),
-            responsaveisDisponiveis: responsaveisDaEquipeAtiva,
-            aoTranscrever: { biblioteca.enfileirarProcessamento(arquivo) },
-            // Só o resumo e os próximos passos, sobre a transcrição atual —
-            // refazer a transcrição apagaria as correções feitas à mão.
-            aoGerarNovoResumo: { biblioteca.enfileirarNovoResumo(arquivo) },
-            aoAtualizarNotas: { notas in
-                await biblioteca.atualizarNotas(notas, de: arquivo)
-            },
-            aoNotificarTarefa: { titulo, mensagem in
-                notificacoes.registrar(titulo: titulo, mensagem: mensagem, tipo: .aviso)
-            },
-            aoAtualizarMetadados: { titulo, data, duracao in
-                Task {
-                    await biblioteca.atualizarMetadados(
-                        arquivo,
-                        titulo: titulo,
-                        criadoEm: data,
-                        duracao: duracao
-                    )
-                }
-            },
-            aoAtualizarTranscricao: { trechos in
-                await biblioteca.atualizarTrechos(trechos, de: arquivo)
-            },
-            aoDitar: { url in try await biblioteca.transcreverDitado(url) }
-        )
-    }
-
-    private func salvarFichaDaEntrevista() {
-        guard let arquivo = arquivoParaConfigurar,
-              let biblioteca
-        else { return }
-
-        let tituloLimpo = ficha.titulo.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !tituloLimpo.isEmpty else { return }
-
-        // Participantes deixou de ser um campo digitável na ficha: sai da soma dos nomes que a pessoa acabou
-        // de preencher. Ler do estado antigo deixava sempre "1", independente de quantos nomes havia.
-        let quantidade = max(
-            1,
-            nomesInformados(ficha.entrevistado) + nomesInformados(ficha.entrevistadores)
-        )
-        let metadados = MetadadosVisuaisDoArquivo(
-            entrevistado: ficha.entrevistado.trimmingCharacters(in: .whitespacesAndNewlines),
-            emailDoEntrevistado: ficha.emailDoEntrevistado.trimmingCharacters(in: .whitespacesAndNewlines),
-            entrevistadores: ficha.entrevistadores.trimmingCharacters(in: .whitespacesAndNewlines),
-            emailDosEntrevistadores: ficha.emailDosEntrevistadores.trimmingCharacters(in: .whitespacesAndNewlines),
-            descricao: ficha.descricao.trimmingCharacters(in: .whitespacesAndNewlines),
-            formato: ficha.formato.trimmingCharacters(in: .whitespacesAndNewlines),
-            participantes: quantidade
-        )
-
-        // Antes de sobrescrever: depois, os metadados antigos já não estão por aqui para comparar, e a
-        // foto ficaria presa numa chave que nada mais lê.
-        let metadadosAntigos = PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
-        FotosDePessoas.migrarAoEditarNomes(de: metadadosAntigos.entrevistado, para: metadados.entrevistado)
-        FotosDePessoas.migrarAoEditarNomes(de: metadadosAntigos.entrevistadores, para: metadados.entrevistadores)
-
-        PreferenciasVisuaisDoArquivo.definirMetadados(metadados, para: arquivo.id)
-
-        // A duração não é editável na ficha: continua sendo a do próprio áudio.
-        let duracao = arquivo.duracao
-        Task {
-            await biblioteca.atualizarMetadados(arquivo, titulo: tituloLimpo, criadoEm: ficha.data, duracao: duracao)
-            await MainActor.run {
-                arquivoParaConfigurar = nil
-                // Ao concluir a ficha, abre a conversa pelo mesmo destino do cartão.
-                conversaAberta.append(arquivo.id.rawValue)
-            }
-        }
-    }
-
-    private func nomesInformados(_ texto: String) -> Int {
-        texto
-            .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .count
-    }
+    // MARK: - Importação e gravação
 
     /// A URL de dropDestination vem autorizada pelo arraste. startAccessingSecurityScopedResource retornaria
     /// falso e abortaria uma importação válida.
@@ -770,41 +572,44 @@ struct ContentView: View {
         extensoesDeAudio.sorted().compactMap { UTType(filenameExtension: $0) }
     }
 
-    private func abrirLixeira() {
-        telaSelecionada = .biblioteca
-        secaoDaBiblioteca = .lixeira
+    /// A bola: parada, começa; com uma gravação aberta, só mostra a tela dela.
+    private func gravarOuVoltar() {
+        guard !comAbertura, biblioteca != nil, podeGravar else { return }
+        guard !modelo.gravando else { return voltarParaGravacao() }
+        Task { await ambiente.alternarGravacao() }
     }
 
-    private func abrirTarefas() {
-        telaSelecionada = .tarefas
-        secaoDaBiblioteca = .todos
+    /// Traz a pessoa de volta à tela da gravação, de onde quer que ela esteja.
+    private func voltarParaGravacao() {
+        withAnimation(OmuTema.Movimento.padrao) { navegacao.abrirGravacao() }
     }
 
-    private func abrirMidias() {
-        telaSelecionada = .midias
-        secaoDaBiblioteca = .todos
+    private func renomear() {
+        let limpo = nomeNovo.trimmingCharacters(in: .whitespacesAndNewlines)
+        defer { renomeando = nil }
+        guard !limpo.isEmpty, let id = renomeando, let arquivo = biblioteca?.arquivo(id: id.rawValue) else { return }
+        Task { await biblioteca?.renomear(arquivo, para: limpo) }
     }
 
-    private func abrirPerfil() {
-        guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
-        telaSelecionada = .perfil
-        secaoDaBiblioteca = .todos
-    }
+    // MARK: - Conta e equipes
 
-    private func abrirEquipe() {
-        guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
-        telaSelecionada = .equipe
-        secaoDaBiblioteca = .todos
+    private func abrirPerfil() { navegacao.lugar = .perfil }
+    private func abrirEquipe() { navegacao.lugar = .equipe }
+
+    private func avisarGravacaoAntesDeTrocarEspaco() {
+        avisos.erro("Finalize a gravação em andamento antes de trocar de espaço.".localized)
     }
 
     private func selecionarPerfilPessoal() {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
+        guard !bloqueadoParaTrocarEspaco else { return avisarGravacaoAntesDeTrocarEspaco() }
         contextoDaConta = .perfil
         atualizarEspacoDaBiblioteca()
     }
 
     private func usarEquipe(_ equipe: EquipeDisponivel) {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
+        guard !bloqueadoParaTrocarEspaco else { return avisarGravacaoAntesDeTrocarEspaco() }
         contextoDaConta = .equipe
         equipeAtivaID = equipe.id
         garantirEspacoParaEquipe(id: equipe.id)
@@ -822,6 +627,10 @@ struct ContentView: View {
     /// esconde a equipe nem apaga este Mac por uma ação que falhou no CloudKit.
     private func excluirEquipe(_ equipe: EquipeDisponivel) async throws {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
+        guard !bloqueadoParaTrocarEspaco else {
+            avisos.erro("Finalize a gravação em andamento antes de excluir a equipe.".localized)
+            return
+        }
         try await servicoDeEquipesCloudKit.excluirEquipeGlobalmente(equipe)
         try await limparDadosLocais(da: equipe)
         MembrosDasEquipes.remover(equipeID: equipe.id)
@@ -839,26 +648,32 @@ struct ContentView: View {
     /// A exclusão da zona remota não acorda Macs desligados.
     private func reconciliarEquipesExcluidas() async {
         guard politicaDeInicializacaoExterna.permiteServicosExternos else { return }
-        let candidatas = equipes.filter { $0.zonaCloudKit != nil }
-        for equipe in candidatas {
-            do {
-                guard try await servicoDeEquipesCloudKit.equipeFoiExcluida(equipe) else { continue }
+        let resultado = await ReconciliacaoDeEquipes.reconciliar(
+            equipes: equipes,
+            equipeEmUsoAtual: { contextoDaConta == .equipe ? equipeAtiva?.id : nil },
+            bloqueadaParaTroca: { bloqueadoParaTrocarEspaco },
+            foiExcluida: { try await servicoDeEquipesCloudKit.equipeFoiExcluida($0) },
+            limparLocal: { equipe in
                 try await limparDadosLocais(da: equipe)
                 MembrosDasEquipes.remover(equipeID: equipe.id)
-                equipes.removeAll { $0.id == equipe.id }
-                if equipeAtivaID == equipe.id {
-                    equipeAtivaID = ""
-                    contextoDaConta = .perfil
-                }
-            } catch {
-                // Uma falha transitória não autoriza apagar conteúdo local.
-                // A próxima abertura ou troca de equipe tenta de novo.
             }
-        }
+        )
+        guard !resultado.removidas.isEmpty else { return }
+        let idsRemovidos = Set(resultado.removidas.map(\.id))
+        equipes.removeAll { idsRemovidos.contains($0.id) }
         EquipesDoUsuario.salvar(equipes)
-        if equipeAtivaID.isEmpty {
-            await biblioteca?.usarEspaco(Biblioteca.espacoPessoal())
+        if idsRemovidos.contains(equipeAtivaID) {
+            equipeAtivaID = ""
         }
+        guard let removida = resultado.equipeAtivaRemovida else { return }
+        tarefaDeSelecaoDeEspaco?.cancel()
+        equipeAtivaID = ""
+        contextoDaConta = .perfil
+        await biblioteca?.usarEspaco(Biblioteca.espacoPessoal())
+        avisos.mostrar(
+            "A equipe “%@” foi excluída. Você voltou para o espaço pessoal.".localized(removida.nome),
+            simbolo: "person.3"
+        )
     }
 
     /// Complementa a exclusão do SwiftData: tarefas, anexos, aparência e lixeiras vivem em stores locais
@@ -897,7 +712,7 @@ struct ContentView: View {
                 EquipesDoUsuario.salvar(equipes)
                 usarEquipe(publicada)
             } catch {
-                falhaDeAbertura = "Não foi possível criar a equipe no iCloud: %@".localized(error.localizedDescription)
+                avisos.erro("Não foi possível criar a equipe no iCloud: %@".localized(error.localizedDescription))
             }
         }
     }
@@ -914,7 +729,7 @@ struct ContentView: View {
                 equipes = EquipesDoUsuario.carregar()
                 usarEquipe(equipe)
             } catch {
-                falhaDeAbertura = "Não foi possível entrar na equipe: %@".localized(error.localizedDescription)
+                avisos.erro("Não foi possível entrar na equipe: %@".localized(error.localizedDescription))
             }
         }
     }
@@ -983,10 +798,11 @@ struct ContentView: View {
     }
 
     private func sairDoPerfil() {
+        guard !bloqueadoParaTrocarEspaco else { return avisarGravacaoAntesDeTrocarEspaco() }
         perfil.sair()
         contextoDaConta = .perfil
         atualizarEspacoDaBiblioteca()
-        voltarParaBiblioteca()
+        navegacao.lugar = .conversas
     }
 
     /// Limpa apenas os dados que pertencem à conta local atual. Preferências do app e modelos baixados são
@@ -997,8 +813,8 @@ struct ContentView: View {
             await modelo.cancelar()
         }
 
-        await googleCalendar?.encerrarLocalmenteParaExclusaoDoPerfil()
-        await granola?.encerrarLocalmenteParaExclusaoDoPerfil()
+        await ambiente.googleCalendar?.encerrarLocalmenteParaExclusaoDoPerfil()
+        await ambiente.granola?.encerrarLocalmenteParaExclusaoDoPerfil()
 
         // Capture o ID do espaço pessoal antes de remover sua chave para preservar os dados da equipe ativa.
         let espacoPessoalExcluido = Biblioteca.espacoPessoal()
@@ -1015,12 +831,10 @@ struct ContentView: View {
         equipes.removeAll()
         equipeAtivaID = ""
         contextoDaConta = .perfil
-        consulta = ""
-        conversaAberta.removeAll()
-        pastaDaBibliotecaSelecionada = nil
-        secaoDaBiblioteca = .todos
-        focoNaGravacao = false
-        telaSelecionada = .biblioteca
+        navegacao.busca.texto = ""
+        navegacao.selecao = []
+        navegacao.lugar = .conversas
+        ambiente.pastas?.reler()
 
         // A chave do espaço pessoal foi removida pela cascata. Abrir um novo espaço vazio impede que a
         // interface continue exibindo a equipe que estava ativa e simula o próximo relançamento do app.
@@ -1030,258 +844,50 @@ struct ContentView: View {
             EspacoPessoalNoICloud.publicar(Biblioteca.espacoPessoal())
         }
     }
-
-    /// A raiz do app: biblioteca, em "Todas", sem conversa aberta e fora da captura. Em qualquer outro lugar
-    /// o chevron aparece.
-    private var naTelaInicial: Bool {
-        conversaAberta.isEmpty
-            && !focoNaGravacao
-            && telaSelecionada == .biblioteca
-            && secaoDaBiblioteca == .todos
-    }
-
-    /// Um passo por vez, e sempre em direção à tela inicial: fecha a conversa, sai da captura, volta para
-    /// a biblioteca.
-    private func voltar() {
-        if !conversaAberta.isEmpty {
-            conversaAberta.removeLast()
-            return
-        }
-        if focoNaGravacao {
-            withAnimation(.snappy(duration: 0.18)) { focoNaGravacao = false }
-            return
-        }
-        voltarParaBiblioteca()
-    }
-
-    /// Selo que segue a pessoa por todas as telas enquanto a gravação continua rodando fora da tela de
-    /// captura.
-    @ViewBuilder
-    private var seloDeGravacaoEmAndamento: some View {
-        if modelo.gravando && !focoNaGravacao {
-            HStack(spacing: PapagaioTema.Espaco.curto) {
-                // O corpo do selo continua sendo o atalho de volta: é o gesto
-                // mais provável de quem vê "Gravando" em outra tela.
-                Button {
-                    voltarParaGravacao()
-                } label: {
-                    HStack(spacing: PapagaioTema.Espaco.curto) {
-                        Circle()
-                            .fill(modelo.pausado ? PapagaioTema.aviso : PapagaioTema.perigo)
-                            .frame(width: 9, height: 9)
-
-                        Text(modelo.pausado ? "Pausado".localized : "Gravando".localized)
-                            .font(.callout.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-
-                        Text(modelo.tempoDeGravacao.comoCronometro)
-                            .font(.system(.callout, design: .monospaced))
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(PapagaioTema.texto)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Voltar para a gravação em andamento".localized)
-
-                Divider().frame(height: 18)
-
-                // Pausar e cancelar sem precisar voltar: quem está no meio de
-                // outra tarefa quer resolver ali, não navegar até a captura.
-                BotaoDoSelo(
-                    simbolo: modelo.pausado ? "play.fill" : "pause.fill",
-                    ajuda: modelo.pausado ? "Continuar gravação".localized : "Pausar gravação".localized
-                ) {
-                    Task {
-                        if modelo.pausado {
-                            await aoContinuarGravacao()
-                        } else {
-                            await aoPausarGravacao()
-                        }
-                    }
-                }
-
-                BotaoDoSelo(simbolo: "stop.fill", ajuda: "Finalizar gravação".localized) {
-                    Task { await aoAlternarGravacao() }
-                }
-
-                BotaoDoSelo(simbolo: "xmark", ajuda: "Cancelar gravação".localized, perigo: true) {
-                    confirmandoCancelamentoDaGravacao = true
-                }
-            }
-            .padding(.horizontal, PapagaioTema.Espaco.largo)
-            .frame(height: PapagaioTema.Altura.padrao)
-            .background(PapagaioTema.superficie, in: Capsule())
-            .overlay { Capsule().stroke(PapagaioTema.borda, lineWidth: 1) }
-            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-            .padding(PapagaioTema.Espaco.secao)
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            .confirmationDialog(
-                "Cancelar a gravação?".localized,
-                isPresented: $confirmandoCancelamentoDaGravacao,
-                titleVisibility: .visible
-            ) {
-                Button("Cancelar gravação".localized, role: .destructive) {
-                    Task { await aoCancelarGravacao() }
-                }
-                Button("Continuar gravando".localized, role: .cancel) {}
-            } message: {
-                Text("O áudio capturado até agora é descartado.".localized)
-            }
-        }
-    }
-
-    /// Traz a pessoa de volta à tela de captura, de onde quer que ela esteja.
-    private func voltarParaGravacao() {
-        conversaAberta.removeAll()
-        telaSelecionada = .biblioteca
-        secaoDaBiblioteca = .todos
-        withAnimation(.snappy(duration: 0.18)) { focoNaGravacao = true }
-    }
-
-    /// Finalizar a partir do selo: encerra a captura e desliga o foco, para a
-    /// pessoa cair na biblioteca já com a conversa nova entrando na fila.
-    private func aoAlternarGravacao() async {
-        await modelo.alternarGravacao()
-        withAnimation(.snappy(duration: 0.18)) {
-            focoNaGravacao = modelo.gravando
-        }
-    }
-
-    private func aoPausarGravacao() async { await modelo.pausar() }
-    private func aoContinuarGravacao() async { await modelo.continuar() }
-
-    /// Botão "Cancelar" da tela de gravação: confirma antes, como o selo. O contexto (pendente do
-    /// Calendar, foco) é limpo por `modelo.aoCancelarGravacao` quando o cancelamento acontece .
-    private func aoPedirCancelamentoDaGravacao() async {
-        await modelo.cancelarComConfirmacao()
-    }
-
-    private func aoCancelarGravacao() async {
-        await modelo.cancelar()
-        // Cancelar não produz áudio: sem isto, a próxima gravação comum seria
-        // erroneamente roteada para a pendente do Calendar marcada antes.
-        pendenteEmGravacao.pendente = nil
-        focoNaGravacao = false
-    }
-
-    private func voltarParaBiblioteca() {
-        telaSelecionada = .biblioteca
-        secaoDaBiblioteca = .todos
-    }
-
-    /// Toda mudança de origem dos pesos passa por aqui. Antes, voltar para a
-    /// pasta do app deixava a `Biblioteca` apontando para a pasta externa.
-    private func escolherPastaDeModelos(_ url: URL) {
-        modelos?.escolher(url)
-        sincronizarPastaDeModelos()
-    }
-
-    private func usarPastaDoApp() {
-        modelos?.usarOContainer()
-        sincronizarPastaDeModelos()
-    }
-
-    private func sincronizarPastaDeModelos() {
-        guard let modelos else { return }
-        biblioteca?.pastaDeModelos = modelos.pasta
-    }
 }
 
-/// O cartão usa um preview sem timestamps de palavra. O detalhe só é criado
-/// depois que o repositório reidrata a conversa completa.
-private struct ArquivoCompletoCarregado<Conteudo: View>: View {
-    let id: UUID
-    let biblioteca: Biblioteca
-    let conteudo: (Arquivo) -> Conteudo
-
-    @State private var arquivo: Arquivo?
-    @State private var erro: String?
-
-    init(
-        id: UUID,
-        biblioteca: Biblioteca,
-        @ViewBuilder conteudo: @escaping (Arquivo) -> Conteudo
-    ) {
-        self.id = id
-        self.biblioteca = biblioteca
-        self.conteudo = conteudo
-    }
-
-    var body: some View {
-        Group {
-            if let arquivo {
-                conteudo(arquivo)
-            } else if let erro {
-                VStack(spacing: 12) {
-                    Text(erro)
-                        .multilineTextAlignment(.center)
-                    Button("Tentar novamente") {
-                        Task { @MainActor in await carregar() }
-                    }
-                }
-                .padding()
-            } else {
-                ProgressView()
-            }
-        }
-        // Recarregar por ela é o que mantém a tela de detalhe trabalhando sobre a versão atual: sem isso,
-        // ela seguia com a cópia da abertura e cada correção desfazia a anterior.
-        .task(id: Chave(id: id, revisao: biblioteca.revisao(de: id))) { await carregar() }
-    }
-
-    private struct Chave: Equatable {
-        let id: UUID
-        let revisao: Int
+enum ReconciliacaoDeEquipes {
+    struct Resultado: Equatable {
+        let equipesRestantes: [EquipeDisponivel]
+        let removidas: [EquipeDisponivel]
+        let equipeAtivaRemovida: EquipeDisponivel?
     }
 
     @MainActor
-    private func carregar() async {
-        // Só esvazia ao trocar de conversa. Numa recarga da mesma conversa a versão antiga fica na tela
-        // até a nova chegar — trocar por um spinner destruiria o estado do detalhe (aba, rolagem, player).
-        if arquivo?.id.rawValue != id {
-            arquivo = nil
-        }
-        erro = nil
-        do {
-            guard let completo = try await biblioteca.buscarArquivoCompleto(id: id) else {
-                guard !Task.isCancelled else { return }
-                arquivo = nil
-                erro = "A conversa não está mais disponível na biblioteca.".localized
-                return
+    static func reconciliar(
+        equipes: [EquipeDisponivel],
+        equipeEmUsoAtual: @MainActor () -> String?,
+        bloqueadaParaTroca: @MainActor () -> Bool,
+        foiExcluida: (EquipeDisponivel) async throws -> Bool,
+        limparLocal: @MainActor (EquipeDisponivel) async throws -> Void
+    ) async -> Resultado {
+        var restantes = equipes
+        var removidas: [EquipeDisponivel] = []
+        var ativaRemovida: EquipeDisponivel?
+        let candidatas = equipes.filter { $0.zonaCloudKit != nil }
+        for equipe in candidatas {
+            if bloqueadaParaTroca(), equipe.id == equipeEmUsoAtual() { continue }
+            do {
+                guard try await foiExcluida(equipe) else { continue }
+                try await limparLocal(equipe)
+                restantes.removeAll { $0.id == equipe.id }
+                removidas.append(equipe)
+                if equipe.id == equipeEmUsoAtual() {
+                    ativaRemovida = equipe
+                }
+            } catch {
+                // Uma falha transitória não autoriza apagar conteúdo local.
+                // A próxima abertura ou troca de equipe tenta de novo.
             }
-            guard !Task.isCancelled else { return }
-            if arquivo != completo {
-                arquivo = completo
-            }
-        } catch {
-            guard !Task.isCancelled else { return }
-            // Falha ao recarregar não derruba o que já está na tela.
-            guard arquivo == nil else { return }
-            erro = "Não foi possível abrir a conversa: %@".localized(error.localizedDescription)
         }
+        return Resultado(
+            equipesRestantes: restantes,
+            removidas: removidas,
+            equipeAtivaRemovida: ativaRemovida
+        )
     }
 }
 
 #Preview {
-    ContentView(gravador: GravadorViewModel())
-}
-
-/// Faixa discreta enquanto o áudio de uma conversa gravada em outro aparelho chega do iCloud.
-private struct AvisoDeAudioDoICloud: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            ProgressView()
-                .controlSize(.small)
-            Text("Baixando o áudio do iCloud…")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
-        .padding(.top, 8)
-        .accessibilityElement(children: .combine)
-    }
+    ContentView(ambiente: AmbienteDoMac(gravador: GravadorViewModel()))
 }

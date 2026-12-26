@@ -1,4 +1,5 @@
 import Foundation
+import PapagaioCore
 import Testing
 @testable import Papagaio
 
@@ -69,4 +70,43 @@ func importarMidiaDesfazCopiaQuandoPersistenciaFalha() throws {
     let pastaDeMidia = conversa.appendingPathComponent(NomeDeArquivoSeguro.gerar(de: "Conversa"))
     #expect(FileManager.default.fileExists(atPath: origem.path))
     #expect((try FileManager.default.contentsOfDirectory(atPath: pastaDeMidia.path)).isEmpty)
+}
+
+@MainActor
+@Test("Adicionar mídia relê o disco para não sobrescrever anexo restaurado por fora e posta notificação")
+func adicionarMidiaReleDiscoEPostaNotificacao() throws {
+    let raiz = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let conversa = raiz.appendingPathComponent("Gravacoes/Conversa", isDirectory: true)
+    let anexoA = raiz.appendingPathComponent("a.txt")
+    let anexoB = raiz.appendingPathComponent("b.txt")
+    try FileManager.default.createDirectory(at: conversa, withIntermediateDirectories: true)
+    try Data("a".utf8).write(to: anexoA)
+    try Data("b".utf8).write(to: anexoB)
+    let arquivoID = ArquivoID()
+    defer {
+        MidiasDaConversa.remover(arquivoID)
+        try? FileManager.default.removeItem(at: raiz)
+    }
+
+    var notificacoes = 0
+    let observador = NotificationCenter.default.addObserver(
+        forName: MidiasDaConversa.mudaram, object: nil, queue: nil
+    ) { notificacao in
+        if (notificacao.object as? ArquivoID) == arquivoID { notificacoes += 1 }
+    }
+    defer { NotificationCenter.default.removeObserver(observador) }
+
+    let vm = MidiasDaConversaViewModel(
+        arquivoID: arquivoID, pastaDaConversa: conversa, tituloDaConversa: "Conversa", audiosDaGravacao: []
+    )
+    vm.carregar()
+    // Outro caminho gravou o anexo A no disco enquanto este VM estava em memória com lista vazia.
+    let destinoA = try MidiasDaConversa.copiar(anexoA, para: conversa, tituloDaConversa: "Conversa")
+    try MidiasDaConversa.salvar([try MidiasDaConversa.anexo(para: destinoA)], para: arquivoID)
+
+    vm.adicionar(anexoB)
+
+    let nomes = Set(MidiasDaConversa.carregar(arquivoID).map(\.nome))
+    #expect(nomes == ["a.txt", "b.txt"])
+    #expect(notificacoes >= 2)
 }

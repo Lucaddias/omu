@@ -22,11 +22,13 @@ enum LixeiraDeMidia {
         }
     }
 
-    static func itens(em defaults: UserDefaults = .standard) -> [MidiaNaLixeira] {
+    static func itens(no espaco: EspacoID? = nil, em defaults: UserDefaults = .standard) -> [MidiaNaLixeira] {
         guard let dados = defaults.data(forKey: chave),
               let itens = try? JSONDecoder().decode([MidiaNaLixeira].self, from: dados)
         else { return [] }
-        return itens.sorted { $0.apagadoEm > $1.apagadoEm }
+        return itens
+            .filter { EspacoDaLixeira.pertence($0.espacoID, ao: espaco, em: defaults) }
+            .sorted { $0.apagadoEm > $1.apagadoEm }
     }
 
     /// Move o arquivo para a subpasta de lixeira da conversa e registra o item.
@@ -40,6 +42,7 @@ enum LixeiraDeMidia {
         conversaTitulo: String,
         pastaDaConversa: URL,
         em defaults: UserDefaults = .standard,
+        espaco: EspacoID? = nil,
         aposMover: () throws -> Void = {}
     ) throws {
         try validarOrigem(url, naPastaDaConversa: pastaDaConversa)
@@ -64,7 +67,8 @@ enum LixeiraDeMidia {
             tipo: tipo,
             daGravacao: daGravacao,
             caminhoOriginal: url.path,
-            caminhoNaLixeira: destino.path
+            caminhoNaLixeira: destino.path,
+            espacoID: espaco?.rawValue.uuidString
         )
         var atuais = itens(em: defaults)
         atuais.append(item)
@@ -154,31 +158,41 @@ enum LixeiraDeMidia {
     }
 
     @discardableResult
-    static func restaurarTudo() -> Bool {
+    static func restaurarTudo(
+        no espaco: EspacoID? = nil,
+        em defaults: UserDefaults = .standard,
+        armazenamento: Armazenamento? = nil
+    ) -> Bool {
         var restaurouTudo = true
-        for item in itens() where !restaurar(item) {
+        for item in itens(no: espaco, em: defaults) where !restaurar(item, em: defaults, armazenamento: armazenamento) {
             restaurouTudo = false
         }
         return restaurouTudo
     }
 
-    /// Tenta todos os itens, mas preserva os registros cujos arquivos não puderam ser removidos. Assim uma
-    /// falha não vira sucesso falso nem deixa lixo inacessível no disco.
+    /// Tenta todos os itens do espaço, mas preserva os de outros espaços e os que não puderam ser removidos.
     static func esvaziar(
+        no espaco: EspacoID? = nil,
         em defaults: UserDefaults = .standard,
         armazenamento: Armazenamento? = nil
     ) throws {
         let armazenamento = try armazenamento ?? Armazenamento.padrao()
-        var falhas: [MidiaNaLixeira] = []
+        var mantidos: [MidiaNaLixeira] = []
+        var falhas = 0
         for item in itens(em: defaults) {
+            guard EspacoDaLixeira.pertence(item.espacoID, ao: espaco, em: defaults) else {
+                mantidos.append(item)
+                continue
+            }
             do {
                 try apagarArquivo(do: item, armazenamento: armazenamento)
             } catch {
-                falhas.append(item)
+                mantidos.append(item)
+                falhas += 1
             }
         }
-        salvar(falhas, em: defaults)
-        if !falhas.isEmpty { throw Erro.falhaAoEsvaziar(falhas.count) }
+        salvar(mantidos, em: defaults)
+        if falhas > 0 { throw Erro.falhaAoEsvaziar(falhas) }
     }
 
     /// Descarta referências a mídias de uma conversa cuja pasta já foi removida pela exclusão definitiva.
@@ -283,6 +297,7 @@ enum LixeiraDeMidia {
     ) {
         guard let dados = try? JSONEncoder().encode(itens) else { return }
         defaults.set(dados, forKey: chave)
+        NotificationCenter.default.post(name: PrazoDaLixeira.mudou, object: nil)
     }
 
     private static let chave = "midiaNaLixeira"

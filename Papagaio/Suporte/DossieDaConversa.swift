@@ -10,12 +10,14 @@ enum DossieDaConversa {
         if !anexos.isEmpty {
             texto += "\n## \("Mídia".localized)\n\n"
             texto += anexos
-                .map { "- \($0.nome) — \($0.tipoVisual), \($0.data.formatted(date: .numeric, time: .omitted))" }
+                .map { "- \($0.nome) — \($0.tipoVisual.localized), \($0.data.formatted(date: .numeric, time: .omitted))" }
                 .joined(separator: "\n")
             texto += "\n"
         }
 
-        let tarefas = TarefasGeraisStore.carregar(arquivo)
+        let tarefas = (TarefasDaConversa.guardadas(arquivo.id) ?? [])
+            .filter { !$0.pendenteDeRevisao }
+            .map(RegraDePrazoDaTarefa.ajustada)
         if !tarefas.isEmpty {
             texto += "\n## \("Tarefas".localized)\n\n"
             texto += tarefas.map(linhaDaTarefa).joined(separator: "\n")
@@ -28,7 +30,9 @@ enum DossieDaConversa {
     /// O documento leva o que a tela mostra: as vozes com os nomes de "Quem
     /// é quem?", a ficha da conversa e os rótulos no idioma do app.
     static func opcoes(para arquivo: Arquivo) -> OpcoesDeExportacao {
-        let nomes = PreferenciasVisuaisDoArquivo.nomesDeVoz(arquivo.id)
+        let escolhidos = PreferenciasVisuaisDoArquivo.nomesDeVoz(arquivo.id)
+        let importada = arquivo.importadoEm != nil
+        let vozes = TranscricaoParaLer.montar(arquivo.trechos, importada: importada).vozes
         let ficha = PreferenciasVisuaisDoArquivo.metadados(arquivo.id)
         func pessoas(_ texto: String) -> String {
             texto.split(whereSeparator: \.isNewline)
@@ -38,11 +42,15 @@ enum DossieDaConversa {
         }
         return OpcoesDeExportacao(
             traduzir: { $0.localized },
-            nomeDeVoz: { RotuloDeVoz.exibicao($0, nomes: nomes) },
+            nomeDeVoz: { rotulo in
+                let voz = vozes.first { $0.id == rotulo }
+                    ?? VozDaConversa.identificar([(rotulo: rotulo, canal: nil)], importada: importada)[0]
+                return NomesDasVozes.nome(de: voz, em: escolhidos)
+            },
             falantePreservado: { FalantePreservadoParaTrecho.obter(para: $0, arquivo: arquivo.id) },
             ficha: [
-                ("Entrevistados".localized, pessoas(ficha.entrevistado)),
-                ("Entrevistadores".localized, pessoas(ficha.entrevistadores)),
+                ("Equipe".localized, pessoas(ficha.entrevistadores)),
+                ("Convidados".localized, pessoas(ficha.entrevistado)),
                 ("Modalidade".localized, ficha.formato.isEmpty ? "" : ficha.formato.localized),
                 ("Descrição".localized, ficha.descricao.replacingOccurrences(of: "\n", with: " ")),
             ]
@@ -290,12 +298,12 @@ enum DossieDaConversa {
 
     private static func linhaDaTarefa(_ tarefa: TarefaDaConversa) -> String {
         let marca = tarefa.status == .concluida ? "x" : " "
-        var detalhes = [tarefa.prioridade.rawValue]
+        var detalhes = [tarefa.prioridade.titulo]
         if let responsavel = tarefa.responsavel, !responsavel.isEmpty {
             detalhes.append(responsavel)
         }
         if let prazo = tarefa.prazo {
-            detalhes.append("até \(prazo.formatted(date: .numeric, time: .omitted))")
+            detalhes.append("até %@".localized(prazo.formatted(date: .numeric, time: .omitted)))
         }
         return "- [\(marca)] \(tarefa.titulo) — \(detalhes.joined(separator: " · "))"
     }

@@ -29,7 +29,7 @@ struct RetratosDaCasca {
         func tela(_ estado: OmuIOSStore.Abertura, em tempo: TimeInterval) -> some View {
             ZStack {
                 OmuIOSTema.fundo.ignoresSafeArea()
-                TelaDeAberturaIOS(
+                TelaDeAbertura(
                     abertura: estado, alvo: nil, aoComecarAQueda: {}, aoPousar: {}, aoTerminar: {},
                     aoTocarNaBola: {}, aoTentarDeNovo: {}, parada: tempo
                 )

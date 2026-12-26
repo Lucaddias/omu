@@ -14,7 +14,7 @@ enum CodigoDeEquipeNosAjustes {
 
 struct ConviteDeEquipeNosAjustes: View {
     let entrar: (String) async -> String?
-    let avisos: AvisosIOS
+    let avisos: Avisos
 
     @Environment(\.dismiss) private var fechar
     @Environment(\.dynamicTypeSize) private var tamanho
@@ -24,7 +24,7 @@ struct ConviteDeEquipeNosAjustes: View {
     @State private var erro: String?
 
     init(
-        entrar: @escaping (String) async -> String?, avisos: AvisosIOS,
+        entrar: @escaping (String) async -> String?, avisos: Avisos,
         codigoInicial: String = "", verificando: Bool = false, erroInicial: String? = nil
     ) {
         self.entrar = entrar

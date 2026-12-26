@@ -26,7 +26,9 @@ final class Biblioteca {
         }
     }
 
-    private(set) var arquivos: [Arquivo] = []
+    private(set) var arquivos: [Arquivo] = [] {
+        didSet { geracaoDaLista += 1 }
+    }
     /// Arquivos removidos da listagem principal, mas ainda recuperáveis. A
     /// mídia continua no container até a exclusão definitiva.
     private(set) var arquivosNaLixeira: [Arquivo] = []
@@ -67,7 +69,12 @@ final class Biblioteca {
     }
 
     /// Contador que sobe a cada mudança gravada numa conversa.
-    private(set) var revisoes: [ArquivoID: Int] = [:]
+    private(set) var revisoes: [ArquivoID: Int] = [:] {
+        didSet { geracaoDeRevisoes += 1 }
+    }
+    @ObservationIgnored private(set) var geracaoDaLista = 0
+    @ObservationIgnored private(set) var geracaoDeCarga = 0
+    @ObservationIgnored private(set) var geracaoDeRevisoes = 0
 
     func revisao(de id: UUID) -> Int {
         revisoes[ArquivoID(rawValue: id)] ?? 0
@@ -143,7 +150,7 @@ final class Biblioteca {
     }
 
     private let repositorio: SwiftDataRepository
-    private let salvarReuniaoNoRepositorio: @Sendable (Arquivo) async throws -> Void
+    private let salvarNoRepositorio: @Sendable (Arquivo) async throws -> Void
     private let ciclo = CicloDeVidaDeModelos()
     /// O container CloudKit não pertence ao ciclo de abertura da biblioteca pessoal. A criação lazy
     /// permite testes unsigned e evita inicializar uma conta externa quando nenhuma equipe está ativa.
@@ -175,8 +182,11 @@ final class Biblioteca {
         sincronizadorCloudKitArmazenado = novo
         return novo
     }
-    private var espaco: EspacoID
-    private var equipeCloudKit: EquipeDisponivel?
+    private(set) var espaco: EspacoID
+    private(set) var equipeCloudKit: EquipeDisponivel?
+    /// Mapeia cada espaço de equipe já conhecido para que edições/gravações pendentes continuem
+    /// achando a fila CloudKit certa mesmo após a pessoa trocar de espaço.
+    private var equipesPorEspaco: [EspacoID: EquipeDisponivel] = [:]
     /// Espaços cuja exclusão já começou não aceitam mais gravações tardias.
     private var espacosExcluidos: Set<EspacoID> = []
 
@@ -188,6 +198,8 @@ final class Biblioteca {
     private var audioNoICloud: SincronizadorDeAudioNoICloud?
     @ObservationIgnored
     private var tarefaDeEnvioDeAudio: Task<Void, Never>?
+    /// O áudio pessoal vai para o iCloud e pode ser baixado dele.
+    var levaAudioAoICloud: Bool { audioNoICloud != nil }
     /// Conversas cujo áudio está vindo do iCloud agora.
     private(set) var baixandoAudioDoICloud: Set<ArquivoID> = []
     /// Sobe quando o áudio de uma conversa chega do iCloud, para o detalhe montar o player de novo.
@@ -230,7 +242,7 @@ final class Biblioteca {
             self.armazenamento = armazenamento
             self.pastaDeModelos = configuracao.modelos
             self.repositorio = repositorio
-            self.salvarReuniaoNoRepositorio = { arquivo in
+            self.salvarNoRepositorio = { arquivo in
                 try await repositorio.salvar(arquivo)
             }
             self.filaCloudKit = FilaPersistenteCloudKit(
@@ -266,7 +278,7 @@ final class Biblioteca {
         self.armazenamento = armazenamento
         self.pastaDeModelos = armazenamento.pastaDeModelos
         self.repositorio = repositorio
-        self.salvarReuniaoNoRepositorio = { arquivo in
+        self.salvarNoRepositorio = { arquivo in
             try await repositorio.salvar(arquivo)
         }
         self.filaCloudKit = FilaPersistenteCloudKit(
@@ -300,7 +312,7 @@ final class Biblioteca {
         self.armazenamento = armazenamento
         self.pastaDeModelos = armazenamento.pastaDeModelos
         self.repositorio = repositorio
-        self.salvarReuniaoNoRepositorio = salvarArquivo ?? { arquivo in
+        self.salvarNoRepositorio = salvarArquivo ?? { arquivo in
             try await repositorio.salvar(arquivo)
         }
         self.motorInjetado = motor
@@ -329,7 +341,7 @@ final class Biblioteca {
 
     /// O espaço individual é um só e precisa sobreviver a relançamentos: sem
     /// isto, cada abertura criaria um espaço novo e a lista voltaria vazia.
-    static func espacoPessoal(em defaults: UserDefaults = .standard) -> EspacoID {
+    nonisolated static func espacoPessoal(em defaults: UserDefaults = .standard) -> EspacoID {
         let chave = "espacoIndividual"
         if let guardado = defaults.string(forKey: chave),
            let id = UUID(uuidString: guardado) {
@@ -346,7 +358,7 @@ final class Biblioteca {
     private var cargaAtual = UUID()
     /// O espaço cuja lista está em `arquivos`. Entre trocar de espaço e a carga terminar a lista fica
     /// vazia — e quem conclui "esta conversa não existe mais" olhando para ela apagaria pedidos válidos.
-    private var espacoDaListaCarregada: EspacoID?
+    private(set) var espacoDaListaCarregada: EspacoID?
 
     func usarEspaco(_ novoEspaco: EspacoID, equipeCloudKit: EquipeDisponivel? = nil) async {
         contextoDoEspaco = UUID()
@@ -357,6 +369,9 @@ final class Biblioteca {
         tarefaDeAtualizacaoDaEquipe = nil
         let mudouDeEspaco = espaco != novoEspaco
         self.equipeCloudKit = equipeCloudKit
+        if let equipeCloudKit, equipeCloudKit.zonaCloudKit != nil {
+            equipesPorEspaco[novoEspaco] = equipeCloudKit
+        }
         if equipeCloudKit == nil {
             estadoDaSincronizacaoCloudKit = .local
         }
@@ -366,6 +381,7 @@ final class Biblioteca {
             espaco = novoEspaco
             arquivos.removeAll()
             arquivosNaLixeira.removeAll()
+            geracaoDeCarga += 1
             espacoDaListaCarregada = nil
             fases.removeAll()
             erros.removeAll()
@@ -428,6 +444,7 @@ final class Biblioteca {
                   !Task.isCancelled else { return }
             arquivos = ativos
             arquivosNaLixeira = excluidos
+            geracaoDeCarga += 1
             espacoDaListaCarregada = espacoDaCarga
             erroDeCarregamento = nil
             agendarEnvioDeAudioNoICloud()
@@ -448,6 +465,24 @@ final class Biblioteca {
 
     // MARK: - Entrada de áudio
 
+    func espacoFoiExcluido(_ espacoAlvo: EspacoID) -> Bool {
+        espacosExcluidos.contains(espacoAlvo)
+    }
+
+    private func equipe(do espacoAlvo: EspacoID, preferindo equipeExplicita: EquipeDisponivel? = nil) -> EquipeDisponivel? {
+        if let equipeExplicita, equipeExplicita.zonaCloudKit != nil {
+            if equipeExplicita.espacoID.flatMap(UUID.init(uuidString:)) == espacoAlvo.rawValue
+                || equipeExplicita.espacoID == nil {
+                return equipeExplicita
+            }
+        }
+        if espacoAlvo == espaco, let equipeCloudKit { return equipeCloudKit }
+        if let conhecida = equipesPorEspaco[espacoAlvo] { return conhecida }
+        return EquipesDoUsuario.carregar().first {
+            $0.zonaCloudKit != nil && $0.espacoID.flatMap(UUID.init(uuidString:)) == espacoAlvo.rawValue
+        }
+    }
+
     /// Registra um áudio recém-gravado ou importado. As notas são criadas antes da fila, para que os saves
     /// do pipeline apenas as preservem junto de transcrição e resumo.
     @discardableResult
@@ -457,10 +492,13 @@ final class Biblioteca {
         duracao: TimeInterval,
         notas: [NotaDaConversa] = [],
         dataDeGravacao: Date? = nil,
-        usavaFones: Bool? = nil
+        usavaFones: Bool? = nil,
+        espacoDestino: EspacoID? = nil,
+        equipeDestino: EquipeDisponivel? = nil
     ) async -> Arquivo? {
-        let espacoDestino = espaco
-        guard !espacosExcluidos.contains(espacoDestino) else {
+        let espacoAlvo = espacoDestino ?? espaco
+        let equipeAlvo = equipe(do: espacoAlvo, preferindo: equipeDestino)
+        guard !espacosExcluidos.contains(espacoAlvo) else {
             if !pastaRelativa.isEmpty {
                 try? armazenamento.removerGravacao(relativa: pastaRelativa)
             }
@@ -471,7 +509,7 @@ final class Biblioteca {
             criadoEm: dataDeGravacao ?? Date(),
             duracao: duracao,
             pastaRelativa: pastaRelativa,
-            espaco: espacoDestino,
+            espaco: espacoAlvo,
             notas: notas,
             importadoEm: dataDeGravacao != nil ? Date() : nil,
             // Sem isto o pipeline nunca sabia que a gravação foi feita pelo
@@ -479,12 +517,12 @@ final class Biblioteca {
             usavaFones: usavaFones
         )
         do {
-            try await repositorio.salvar(arquivo)
+            try await salvarNoRepositorio(arquivo)
         } catch {
             erros[arquivo.id.rawValue] = "Não foi possível salvar: %@".localized(error.localizedDescription)
             return nil
         }
-        if espacosExcluidos.contains(espacoDestino) {
+        if espacosExcluidos.contains(espacoAlvo) {
             if !pastaRelativa.isEmpty {
                 try? armazenamento.removerGravacao(relativa: pastaRelativa)
             }
@@ -492,12 +530,17 @@ final class Biblioteca {
             return nil
         }
         // Trocar de perfil enquanto o save aguardava não move o arquivo para o novo espaço nem o insere na
-        // lista errada.
-        guard espaco == espacoDestino else { return arquivo }
-        arquivos.insert(arquivo, at: 0)
-        await sincronizar(arquivo)
+        // lista errada, mas ainda agenda sincronização e processamento para o espaço capturado.
+        if espaco == espacoAlvo {
+            arquivos.insert(arquivo, at: 0)
+        }
+        await sincronizar(arquivo, equipeDestino: equipeAlvo)
         if processamentoAutomatico {
-            enfileirarProcessamento(arquivo)
+            if espaco == espacoAlvo {
+                enfileirarProcessamento(arquivo)
+            } else {
+                filaPersistida.registrar(arquivo.id, espaco: arquivo.espaco, somenteResumo: false)
+            }
         }
         return arquivo
     }
@@ -736,6 +779,7 @@ final class Biblioteca {
             arquivos.removeAll { $0.id == arquivo.id }
             arquivos.append(restaurado)
             arquivos.sort { $0.criadoEm > $1.criadoEm }
+            revisoes[restaurado.id, default: 0] += 1
             await sincronizar(restaurado)
             return true
         } catch {
@@ -860,12 +904,14 @@ final class Biblioteca {
         if espaco == espacoExcluido {
             arquivos.removeAll()
             arquivosNaLixeira.removeAll()
+            geracaoDeCarga += 1
             fases.removeAll()
             iniciadoEm.removeAll()
             erros.removeAll()
             operacoesDeLixeiraEmAndamento.removeAll()
             erroDaLixeira = nil
         }
+        equipesPorEspaco[espacoExcluido] = nil
 
         exclusaoConcluida = true
         return arquivosDaConta.map(\.id)
@@ -874,6 +920,7 @@ final class Biblioteca {
     /// Descarta somente a outbox de uma equipe que acabou de ser removida no CloudKit. Não mistura essa
     /// limpeza com a conta pessoal: uma equipe diferente pode ter alterações pendentes legítimas.
     func descartarOperacoesPendentes(daEquipeComID equipeID: String) async throws {
+        equipesPorEspaco = equipesPorEspaco.filter { $0.value.id != equipeID }
         try await filaCloudKit.descartarOperacoes(daEquipeComID: equipeID)
         // Os dados locais da equipe vão sair; um marcador sobrevivente faria
         // uma futura reentrada baixar "só o que mudou" sobre uma base vazia.
@@ -959,35 +1006,40 @@ final class Biblioteca {
         }
     }
 
-    func atualizarNotas(_ notas: [NotaDaConversa], de arquivo: Arquivo) async {
-        guard !operacoesDeLixeiraEmAndamento.contains(arquivo.id) else { return }
-
-        do {
-            var editado = try await exigirArquivoCompleto(arquivo.id)
-            // Fechar a conversa chama isto mesmo sem edição. Regravar (e, em equipe, reenviar) algo
-            // idêntico marcava a conversa como "edição local pendente" de quem só leu.
-            guard editado.notas != notas else { return }
-            editado.notas = notas
-            try await repositorio.salvar(editado)
-            await publicar(editado)
-        } catch {
-            erros[arquivo.id.rawValue] = "Não foi possível salvar as notas: %@".localized(error.localizedDescription)
-        }
+    /// Só mexe nas notas pedidas, numa operação só do banco: outra tela ou o iCloud pode ter acabado de gravar uma
+    /// nota que quem pediu não conhece. Devolve todas as da conversa, ou `nil` se não deu para gravar.
+    func mudarNotas(
+        de id: ArquivoID, gravando: [NotaDaConversa] = [], apagando: Set<UUID> = []
+    ) async -> [NotaDaConversa]? {
+        guard !operacoesDeLixeiraEmAndamento.contains(id),
+              let notas = try? await repositorio.mudarNotas(de: id, gravando: gravando, apagando: apagando)
+        else { return nil }
+        if let editada = try? await exigirArquivoCompleto(id) { await publicar(editada) }
+        return notas
     }
 
     /// Salva a transcrição corrigida à mão. O resumo não é refeito: ele já foi gerado e regerar
     /// sozinho gastaria minutos de modelo sem a pessoa ter pedido.
-    func atualizarTrechos(_ trechos: [Trecho], de arquivo: Arquivo) async {
-        guard !operacoesDeLixeiraEmAndamento.contains(arquivo.id) else { return }
+    @discardableResult
+    func atualizarTrechos(_ trechos: [Trecho], de arquivo: Arquivo) async -> Bool {
+        await atualizarTrechos(trechos, deID: arquivo.id)
+    }
+
+    /// Lê direto do repositório por `ArquivoID`, para funcionar mesmo depois de uma troca de espaço.
+    @discardableResult
+    func atualizarTrechos(_ trechos: [Trecho], deID id: ArquivoID) async -> Bool {
+        guard !operacoesDeLixeiraEmAndamento.contains(id) else { return false }
 
         do {
-            var editado = try await exigirArquivoCompleto(arquivo.id)
-            guard editado.trechos != trechos else { return }
+            var editado = try await exigirArquivoCompleto(id)
+            guard editado.trechos != trechos else { return true }
             editado.trechos = trechos
             try await repositorio.salvar(editado)
             await publicar(editado)
+            return true
         } catch {
-            erros[arquivo.id.rawValue] = "Não foi possível salvar a transcrição: %@".localized(error.localizedDescription)
+            erros[id.rawValue] = "Não foi possível salvar a transcrição: %@".localized(error.localizedDescription)
+            return false
         }
     }
 
@@ -1728,29 +1780,32 @@ final class Biblioteca {
         revisoes[arquivo.id, default: 0] += 1
     }
 
-    /// Após a suspensão da edição, confira se o espaço continua aberto antes de exibir ou enviar ao
-    /// iCloud para não vazar à zona de outra equipe. O registro salvo permanece no espaço original.
+    /// Após a suspensão da edição, só mexe na lista se o espaço continua aberto, mas sempre
+    /// agenda a sincronização na equipe dona de `arquivo.espaco`.
     private func publicar(_ arquivo: Arquivo) async {
-        guard arquivo.espaco == espaco else { return }
-        if arquivo.apagadoEm == nil {
-            substituir(arquivo)
-        } else {
-            revisoes[arquivo.id, default: 0] += 1
+        if arquivo.espaco == espaco {
+            if arquivo.apagadoEm == nil {
+                substituir(arquivo)
+            } else {
+                revisoes[arquivo.id, default: 0] += 1
+            }
         }
         await sincronizar(arquivo)
     }
 
-    private func sincronizar(_ arquivo: Arquivo) async {
-        // Nunca para "a equipe ativa": só para a equipe dona do espaço da
-        // conversa, que é a que está aberta quando os espaços coincidem.
-        guard let equipeCloudKit, arquivo.espaco == espaco else { return }
-        estadoDaSincronizacaoCloudKit = .enviando
+    private func sincronizar(_ arquivo: Arquivo, equipeDestino: EquipeDisponivel? = nil) async {
+        // Nunca para "a equipe ativa": só para a equipe dona do espaço da conversa.
+        guard !espacosExcluidos.contains(arquivo.espaco),
+              let equipe = equipe(do: arquivo.espaco, preferindo: equipeDestino)
+        else { return }
+        let noEspacoAtivo = arquivo.espaco == espaco && equipeCloudKit?.id == equipe.id
+        if noEspacoAtivo { estadoDaSincronizacaoCloudKit = .enviando }
         do {
-            try await filaCloudKit.agendarEnvio(arquivo, para: equipeCloudKit)
-            dispararEnvioCloudKit(agruparEdicoes: true)
+            try await filaCloudKit.agendarEnvio(arquivo, para: equipe)
+            if noEspacoAtivo { dispararEnvioCloudKit(agruparEdicoes: true) }
         } catch {
             let mensagem = "Não foi possível guardar a sincronização pendente de %@: %@".localized(arquivo.titulo, error.localizedDescription)
-            estadoDaSincronizacaoCloudKit = .falhou(mensagem)
+            if noEspacoAtivo { estadoDaSincronizacaoCloudKit = .falhou(mensagem) }
             aoNotificar?("Conversa salva só neste Mac".localized, mensagem, .aviso)
         }
     }
@@ -2254,14 +2309,25 @@ final class Biblioteca {
         audioURL: URL,
         duracao: TimeInterval? = nil,
         notas: [NotaDaConversa] = [],
-        usavaFones: Bool? = nil
+        usavaFones: Bool? = nil,
+        espacoDestino: EspacoID? = nil,
+        equipeDestino: EquipeDisponivel? = nil
     ) async -> Arquivo? {
-        let espacoDestino = espaco
-        guard !espacosExcluidos.contains(espacoDestino) else { return nil }
+        let espacoAlvo = espacoDestino ?? espaco
+        let equipeAlvo = equipe(do: espacoAlvo, preferindo: equipeDestino)
+        guard !espacosExcluidos.contains(espacoAlvo) else { return nil }
         let idExterno = pendente.idExterno
-        guard !arquivos.contains(where: { $0.idExterno == idExterno }),
-              !arquivosNaLixeira.contains(where: { $0.idExterno == idExterno })
-        else { return nil }
+        if espaco == espacoAlvo {
+            guard !arquivos.contains(where: { $0.idExterno == idExterno }),
+                  !arquivosNaLixeira.contains(where: { $0.idExterno == idExterno })
+            else { return nil }
+        } else {
+            let ativos = (try? await repositorio.listarParaBiblioteca(espaco: espacoAlvo)) ?? []
+            let lixeira = (try? await repositorio.listarNaLixeiraParaBiblioteca(espaco: espacoAlvo)) ?? []
+            guard !ativos.contains(where: { $0.idExterno == idExterno }),
+                  !lixeira.contains(where: { $0.idExterno == idExterno })
+            else { return nil }
+        }
 
         // Sem pasta não há transcrição possível — falha antes de sujar o banco.
         guard FileManager.default.fileExists(atPath: audioURL.path) else {
@@ -2274,7 +2340,7 @@ final class Biblioteca {
             criadoEm: pendente.dataHora,
             duracao: duracao.map { $0.isFinite ? max(0, $0) : 0 } ?? 0,
             pastaRelativa: "",
-            espaco: espacoDestino,
+            espaco: espacoAlvo,
             trechos: [],
             notas: Self.combinarNotas(descricaoDoEvento: pendente.descricao, notasDaGravacao: notas),
             resumo: nil,
@@ -2325,14 +2391,14 @@ final class Biblioteca {
         }
 
         do {
-            try await salvarReuniaoNoRepositorio(arquivo)
+            try await salvarNoRepositorio(arquivo)
         } catch {
             desfazerPastaCriada()
             erros[arquivo.id.rawValue] = "Não foi possível criar arquivo da reunião: %@".localized(error.localizedDescription)
             return nil
         }
 
-        if espacosExcluidos.contains(espacoDestino) {
+        if espacosExcluidos.contains(espacoAlvo) {
             // Perfil excluído no meio do caminho: aqui sim a mídia sai toda,
             // inclusive a gravada agora — é o que a exclusão pediu.
             if !arquivo.pastaRelativa.isEmpty {
@@ -2341,17 +2407,11 @@ final class Biblioteca {
             try? await repositorio.descartarRegistro(arquivo.id)
             return nil
         }
-        guard espaco == espacoDestino else { return arquivo }
-
-        // Em memória ANTES de enfileirar: o loop da fila resolve o próximo arquivo buscando neste array —
-        // ausente aqui, o processamento morria silenciosamente no primeiro tick.
-        arquivos.insert(arquivo, at: 0)
-        arquivos.sort { $0.criadoEm > $1.criadoEm }
 
         let equipes = EquipesDoUsuario.carregar()
         let equipeAtivaID = UserDefaults.standard.string(forKey: "equipeAtiva") ?? ""
-        let equipe = equipes.first { $0.id == equipeAtivaID } ?? equipes.first
-        let classificacao = ClassificacaoDeParticipantes.classificar(pendente.participantes, equipe: equipe)
+        let equipeParaClassificar = equipeAlvo ?? equipes.first { $0.id == equipeAtivaID } ?? equipes.first
+        let classificacao = ClassificacaoDeParticipantes.classificar(pendente.participantes, equipe: equipeParaClassificar)
         let quantidadeDeParticipantes = max(
             1,
             classificacao.equipeNomes.split(separator: "\n").count
@@ -2370,9 +2430,20 @@ final class Biblioteca {
             para: arquivo.id
         )
 
-        await sincronizar(arquivo)
+        if espaco == espacoAlvo {
+            // Em memória ANTES de enfileirar: o loop da fila resolve o próximo arquivo buscando neste array —
+            // ausente aqui, o processamento morria silenciosamente no primeiro tick.
+            arquivos.insert(arquivo, at: 0)
+            arquivos.sort { $0.criadoEm > $1.criadoEm }
+        }
+
+        await sincronizar(arquivo, equipeDestino: equipeAlvo)
         if processamentoAutomatico {
-            enfileirarProcessamento(arquivo)
+            if espaco == espacoAlvo {
+                enfileirarProcessamento(arquivo)
+            } else {
+                filaPersistida.registrar(arquivo.id, espaco: arquivo.espaco, somenteResumo: false)
+            }
         }
         return arquivo
     }

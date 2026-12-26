@@ -20,8 +20,10 @@ final class ProcessadorIOS {
     }
 
     /// Conversas na fila ou em andamento.
-    private(set) var fases: [ArquivoID: FaseDeProcessamentoIOS] = [:]
-    private(set) var falhas: [ArquivoID: FalhaDeProcessamentoIOS]
+    private(set) var fases: [ArquivoID: FaseDoProcessamento] = [:]
+    private(set) var falhas: [ArquivoID: FalhaDoProcessamento]
+    /// O tempo que o iOS deu acabou com trabalho por fazer: só volta com o app aberto.
+    private(set) var pausadoEmSegundoPlano = false
 
     /// Pede o resumo à nuvem privada logo depois de transcrever. Desligado
     /// por padrão: o resumo sai do aparelho e gasta um limite diário.
@@ -31,6 +33,8 @@ final class ProcessadorIOS {
 
     /// A conversa mudou no banco: a lista e o detalhe precisam reler.
     @ObservationIgnored var aoMudar: @MainActor (ArquivoID) async -> Void = { _ in }
+    /// Entrou na fila, começou, parou ou falhou. O texto pode ser o mesmo.
+    @ObservationIgnored var aoMudarSituacao: @MainActor (ArquivoID) -> Void = { _ in }
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let modelos: ModelosIOS
@@ -71,7 +75,7 @@ final class ProcessadorIOS {
     var ocupado: Bool { !fases.isEmpty }
 
     /// A etapa mais avançada em andamento, para a pílula acima da barra.
-    var faseEmDestaque: FaseDeProcessamentoIOS? {
+    var faseEmDestaque: FaseDoProcessamento? {
         if let atual, let fase = fases[atual.pedido.id] { return fase }
         return fases.values.first
     }
@@ -111,6 +115,7 @@ final class ProcessadorIOS {
         fila.append(pedido)
         fases[pedido.id] = .naFila
         gravarFila()
+        aoMudarSituacao(pedido.id)
     }
 
     /// Conversa apagada: para o que estiver fazendo com ela e esquece tudo.
@@ -182,6 +187,7 @@ final class ProcessadorIOS {
             return
         }
         let pedido = fila.removeFirst()
+        pausadoEmSegundoPlano = false
         pedirFolego()
         execucoes += 1
         let numero = execucoes
@@ -202,6 +208,7 @@ final class ProcessadorIOS {
         // Um pedido de outra abertura não passou por `pedir`.
         guard pedido.somenteResumo || modelos.pronto else { return encerrar(id, falha: .faltaModelo) }
         fases[id] = pedido.somenteResumo ? .resumindo : .transcrevendo
+        aoMudarSituacao(id)
         tentativas[id, default: 0] += 1
         gravarTentativas()
         let chegouAoResumo = Marco()
@@ -252,7 +259,7 @@ final class ProcessadorIOS {
             guard !Task.isCancelled else { return }
             encerrar(id, falha: .resumo(motivo))
         } else {
-            encerrar(id, falha: FalhaDeProcessamentoIOS(erro))
+            encerrar(id, falha: FalhaDoProcessamento(erro))
         }
     }
 
@@ -272,7 +279,8 @@ final class ProcessadorIOS {
             if fase == .resumindo { resumo.passar() }
             Task { @MainActor [weak self] in
                 guard let self, self.atual?.numero == numero, self.fases[id] != nil else { return }
-                self.fases[id] = FaseDeProcessamentoIOS(fase)
+                self.fases[id] = FaseDoProcessamento(fase)
+                self.aoMudarSituacao(id)
                 if fase == .resumindo, self.atual?.pedido.somenteResumo == false {
                     self.atual?.pedido.somenteResumo = true
                     self.gravarFila()
@@ -281,11 +289,12 @@ final class ProcessadorIOS {
         }
     }
 
-    private func encerrar(_ id: ArquivoID, falha: FalhaDeProcessamentoIOS?) {
+    private func encerrar(_ id: ArquivoID, falha: FalhaDoProcessamento?) {
         fases[id] = nil
         tentativas[id] = nil
         gravarTentativas()
         definirFalha(falha, de: id)
+        aoMudarSituacao(id)
     }
 
     private func cancelarAtual() {
@@ -304,7 +313,8 @@ final class ProcessadorIOS {
         }
     }
 
-    private func perderFolego() {
+    /// À vista dos testes: o iOS chama isto quando o tempo acaba.
+    func perderFolego() {
         if let atual {
             cancelarAtual()
             tentativas[atual.pedido.id] = nil
@@ -312,6 +322,8 @@ final class ProcessadorIOS {
             fila.insert(atual.pedido, at: 0)
             fases[atual.pedido.id] = .naFila
         }
+        pausadoEmSegundoPlano = !fila.isEmpty
+        for pedido in fila { aoMudarSituacao(pedido.id) }
         soltarFolego()
     }
 
@@ -323,15 +335,17 @@ final class ProcessadorIOS {
 
     /// De volta ao app: continua de onde o iOS interrompeu.
     func voltarAoPrimeiroPlano() {
+        pausadoEmSegundoPlano = false
         andar()
     }
 
     // MARK: - Memória entre aberturas
 
-    private func definirFalha(_ falha: FalhaDeProcessamentoIOS?, de id: ArquivoID) {
+    private func definirFalha(_ falha: FalhaDoProcessamento?, de id: ArquivoID) {
         guard falhas[id] != falha else { return }
         falhas[id] = falha
         Self.gravar(falhas, em: Self.chaveDasFalhas, defaults)
+        aoMudarSituacao(id)
     }
 
     private func gravarTentativas() {

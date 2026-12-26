@@ -1,190 +1,134 @@
+import PapagaioCore
 import SwiftUI
 
-/// A janela flutuante permite notas por teclado e cronômetro a cada segundo. WidgetKit não oferece campo de
-/// texto, usa timeline e o Mac não tem Live Activities. A largura real habilita notas a partir de 300 pt e a
-/// lista acima de 440 pt. O padrão de 340 × 190 pt cabe em telas pequenas.
+/// A gravação sobre os outros programas: a mesma bola ouvindo, o tempo, e o campo para anotar sem sair da
+/// reunião. O que aparece depende da largura: no mínimo, só a bola e os botões; com folga, também as notas.
 struct PainelFlutuanteDeGravacao: View {
     @Bindable var gravador: GravadorViewModel
+    let aoConcluir: () async -> Void
     let aoAbrirNoApp: () -> Void
-    /// Só a própria pessoa aciona isso, pelo botão; nada acontece sozinho por causa de arrasto.
+    /// Só pelo botão: adivinhar pelo arrasto atrapalhava quem só queria mudar o painel de lugar.
     let aoAlternarTamanho: () -> Void
 
     @State private var largura: CGFloat = 0
-    @FocusState private var focoNaNota: Bool
+    @FocusState private var escrevendo: Bool
 
-    private var exibindoNota: Bool { largura >= 300 }
-    private var exibindoLista: Bool { largura >= 440 }
+    private var comNota: Bool { largura >= 300 }
+    private var comLista: Bool { largura >= 440 && !gravador.notasDaGravacao.isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.medio) {
+        VStack(alignment: .leading, spacing: OmuTema.Espaco.medio) {
             transporte
-
-            if exibindoNota {
-                campoDeNota
-            }
-
-            if exibindoLista, !gravador.notasDaGravacao.isEmpty {
-                Divider()
-                listaDeNotas
-            }
+            if comNota { campo }
+            if comLista { lista }
         }
-        .padding(PapagaioTema.Espaco.medio)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(PapagaioTema.fundo)
+        .padding(.horizontal, OmuTema.Espaco.largo)
+        .padding(.vertical, OmuTema.Espaco.medio)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: comLista ? .top : .center)
+        .background(OmuTema.fundo)
+        // A barra de título é invisível, mas ainda reserva o lugar dela.
+        .ignoresSafeArea()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura = $0 }
-        .animation(.snappy(duration: 0.2), value: exibindoNota)
-        .animation(.snappy(duration: 0.2), value: exibindoLista)
+        .animation(OmuTema.Movimento.rapido, value: comNota)
+        .animation(OmuTema.Movimento.rapido, value: comLista)
     }
-
-    // MARK: - Transporte
 
     private var transporte: some View {
-        HStack(spacing: PapagaioTema.Espaco.curto) {
-            // O ponto pisca só gravando: parado, ele viraria enfeite e a pessoa
-            // deixaria de notar a diferença entre gravando e pausado.
-            Circle()
-                .fill(gravador.pausado ? PapagaioTema.aviso : PapagaioTema.perigo)
-                .frame(width: 9, height: 9)
-                .opacity(gravador.pausado ? 1 : 0.35)
-                .animation(
-                    gravador.pausado
-                        ? .default
-                        : .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
-                    value: gravador.pausado
+        HStack(spacing: 10) {
+            Button(action: aoAbrirNoApp) {
+                OrbeDeVoz(
+                    medidor: gravador.medidorDaConversa, diametro: 30, captando: !gravador.pausado, pausado: gravador.pausado
                 )
-
-            Text(gravador.tempoDeGravacao.comoCronometro)
-                .font(.system(.title3, design: .monospaced).weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(PapagaioTema.texto)
-
-            Spacer(minLength: PapagaioTema.Espaco.curto)
-
-            BotaoDoSelo(
-                simbolo: gravador.pausado ? "play.fill" : "pause.fill",
-                ajuda: gravador.pausado ? "Continuar".localized : "Pausar".localized
-            ) {
-                Task {
-                    if gravador.pausado {
-                        await gravador.continuar()
-                    } else {
-                        await gravador.pausar()
-                    }
-                }
+                .frame(width: 42, height: 42)
+                .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .help("Abrir no app".localized)
+            .accessibilityLabel("Abrir no app".localized)
 
-            BotaoDoSelo(simbolo: "stop.fill", ajuda: "Finalizar gravação".localized) {
-                Task { await gravador.alternarGravacao() }
-            }
-
-            BotaoDoSelo(simbolo: "xmark", ajuda: "Cancelar gravação".localized, perigo: true) {
-                Task { await gravador.cancelarComConfirmacao() }
-            }
-
-            if exibindoNota {
-                // Só aparece com espaço de sobra: no mínimo, mais um botão aqui voltava a apertar tudo
-                // perto do cronômetro.
-                BotaoDoSelo(simbolo: "arrow.up.left.square", ajuda: "Abrir no app".localized) {
-                    aoAbrirNoApp()
-                }
-                BotaoDoSelo(simbolo: "pip.enter", ajuda: "Minimizar".localized) {
-                    aoAlternarTamanho()
-                }
-            } else {
-                // No mínimo, um botão só faz o trabalho dos dois de cima: volta pro tamanho de antes, de
-                // onde dá pra abrir a nota e (se precisar) voltar ao app pelo mesmo caminho de sempre.
-                BotaoDoSelo(simbolo: "arrow.up.left.and.arrow.down.right", ajuda: "Restaurar tamanho".localized) {
-                    aoAlternarTamanho()
-                }
-            }
-        }
-    }
-
-    // MARK: - Nota
-
-    /// Mesmo fluxo das outras duas telas: escreve e aperta Enter. Três lugares para a mesma tarefa, com
-    /// três gestos diferentes, é o tipo de inconsistência que a pessoa paga reaprendendo.
-    private var campoDeNota: some View {
-        VStack(alignment: .leading, spacing: PapagaioTema.Espaco.minimo) {
-            HStack(alignment: .top, spacing: PapagaioTema.Espaco.curto) {
-                Text(gravador.tempoDeGravacao.comoCronometro)
-                    .font(.system(.caption, design: .monospaced).weight(.semibold))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(FormatadorDeTempo.relogio(TimeInterval(gravador.segundos)))
+                    .font(.system(size: 19, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(PapagaioTema.destaqueEscuro)
-                    .padding(.top, 3)
-
-                TextField("Escreva e pressione Enter…".localized, text: $gravador.rascunhoDaNota, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1...4)
-                    .focused($focoNaNota)
-                    .onSubmit { salvarNota() }
+                    .foregroundStyle(OmuTema.texto)
+                Text(gravador.pausado ? "Pausado".localized : "Gravando".localized)
+                    .font(OmuTema.Tipo.selo)
+                    .foregroundStyle(OmuTema.textoSecundario)
             }
-            .padding(PapagaioTema.Espaco.curto)
-            .background(PapagaioTema.superficie, in: RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: PapagaioTema.raioDeControle, style: .continuous)
-                    .stroke(
-                        focoNaNota ? PapagaioTema.destaque.opacity(0.58) : PapagaioTema.borda,
-                        lineWidth: 1
-                    )
+            .fixedSize()
+            Spacer(minLength: 0)
+            botao(gravador.pausado ? "play.fill" : "pause.fill", gravador.pausado ? "Retomar".localized : "Pausar".localized) {
+                Task { gravador.pausado ? await gravador.continuar() : await gravador.pausar() }
             }
-
-            Text("Enter salva · Enter vazio marca o instante".localized)
-                .font(.caption2)
-                .foregroundStyle(PapagaioTema.textoSecundario)
+            .disabled(!gravador.gravando || gravador.finalizando)
+            botao("stop.fill", "Concluir".localized, principal: true) { Task { await aoConcluir() } }
+                .disabled(!gravador.gravando || gravador.finalizando)
+            botao(
+                comNota ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                comNota ? "Diminuir".localized : "Mostrar as notas".localized, acao: aoAlternarTamanho
+            )
         }
     }
 
-    private func salvarNota() {
+    private func botao(_ simbolo: String, _ ajuda: String, principal: Bool = false, acao: @escaping () -> Void) -> some View {
+        Button(action: acao) {
+            Image(systemName: simbolo)
+                .font(.system(size: 12, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(principal ? .white : OmuTema.texto)
+                .frame(width: 32, height: 32)
+                .background(principal ? OmuTema.gravar : OmuTema.superficie, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(ajuda)
+        .accessibilityLabel(ajuda)
+    }
+
+    private var campo: some View {
+        TextField("Escreva o que importa".localized, text: $gravador.rascunhoDaNota, axis: .vertical)
+            .textFieldStyle(.plain)
+            .font(OmuTema.Tipo.apoio)
+            .lineLimit(1...4)
+            .focused($escrevendo)
+            .onSubmit(guardar)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(OmuTema.superficieSuave, in: .rect(cornerRadius: 17))
+            .help("⏎ guarda. Vazio, marca o momento.".localized)
+    }
+
+    private func guardar() {
         if gravador.rascunhoDaNota.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             gravador.inserirMarcador()
         } else {
             gravador.adicionarNota()
         }
-        focoNaNota = true
+        escrevendo = true
     }
 
-    // MARK: - Notas registradas
-
-    private var listaDeNotas: some View {
+    /// As mais novas em cima: durante a reunião, importa conferir o que se acabou de escrever.
+    private var lista: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: PapagaioTema.Espaco.curto) {
-                // Mais recentes em cima: durante a gravação, o que interessa é conferir o que acabou de
-                // ser anotado.
+            LazyVStack(alignment: .leading, spacing: 7) {
                 ForEach(gravador.notasDaGravacao.reversed()) { nota in
-                    HStack(alignment: .firstTextBaseline, spacing: PapagaioTema.Espaco.curto) {
-                        Text(nota.start.comoCronometro)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(PapagaioTema.textoSecundario)
-
-                        Text(nota.texto.isEmpty ? "Marcador".localized : nota.texto)
-                            .font(.caption)
-                            .foregroundStyle(
-                                nota.texto.isEmpty
-                                    ? PapagaioTema.textoSecundario
-                                    : PapagaioTema.texto
-                            )
+                    HStack(alignment: .firstTextBaseline, spacing: OmuTema.Espaco.curto) {
+                        Text(FormatadorDeTempo.relogio(nota.start))
+                            .font(OmuTema.Tipo.relogio.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(OmuTema.destaqueEscuro)
+                        Text(nota.textoVisivel)
+                            .font(OmuTema.Tipo.apoio)
+                            .foregroundStyle(nota.semTexto ? OmuTema.textoSecundario : OmuTema.texto)
                             .lineLimit(2)
-
                         Spacer(minLength: 0)
-
-                        Button {
-                            gravador.removerNota(nota)
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.caption2)
-                                .foregroundStyle(PapagaioTema.textoSecundario)
-                                .frame(width: 22, height: 22)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Apagar nota".localized)
-
+                    }
+                    .contextMenu {
+                        Button("Apagar".localized, systemImage: "trash", role: .destructive) { gravador.removerNota(nota) }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxHeight: 120)
+        .scrollIndicators(.never)
     }
 }

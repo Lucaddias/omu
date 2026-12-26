@@ -7,18 +7,16 @@ import Testing
 // própria chave de `UserDefaults`.
 
 @MainActor
-private func viewModelLimpo() -> TarefasDaConversaViewModel {
-    TarefasDaConversaViewModel(arquivoID: ArquivoID())
-}
-
-@MainActor
 @Test("Prazo a dois dias ou menos promove a tarefa a prioridade alta")
 func prazoCurtoPromovePrioridade() {
-    let vm = viewModelLimpo()
-    vm.tituloDaTarefa = "Entregar proposta"
-    vm.prazoDaTarefa = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+    let arquivoID = ArquivoID()
+    defer { TarefasDaConversa.remover(arquivoID) }
+    let vm = TarefasDaConversaViewModel(arquivoID: arquivoID)
+    let rascunho = RascunhoDeTarefa()
+    rascunho.titulo = "Entregar proposta"
+    rascunho.prazo = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
 
-    vm.adicionar(origem: "Reunião")
+    vm.guardar(rascunho, origem: "Reunião")
 
     #expect(vm.tarefas.count == 1)
     #expect(vm.tarefas.first?.prioridade == .alta)
@@ -27,11 +25,14 @@ func prazoCurtoPromovePrioridade() {
 @MainActor
 @Test("Prazo folgado mantém a prioridade escolhida")
 func prazoFolgadoMantemPrioridade() {
-    let vm = viewModelLimpo()
-    vm.tituloDaTarefa = "Revisar contrato"
-    vm.prazoDaTarefa = Calendar.current.date(byAdding: .day, value: 10, to: Date()) ?? Date()
+    let arquivoID = ArquivoID()
+    defer { TarefasDaConversa.remover(arquivoID) }
+    let vm = TarefasDaConversaViewModel(arquivoID: arquivoID)
+    let rascunho = RascunhoDeTarefa()
+    rascunho.titulo = "Revisar contrato"
+    rascunho.prazo = Calendar.current.date(byAdding: .day, value: 10, to: Date()) ?? Date()
 
-    vm.adicionar(origem: "Reunião")
+    vm.guardar(rascunho, origem: "Reunião")
 
     #expect(vm.tarefas.first?.prioridade == .media)
 }
@@ -39,12 +40,15 @@ func prazoFolgadoMantemPrioridade() {
 @MainActor
 @Test("Concluída não sobe de prioridade mesmo com prazo estourado")
 func concluidaNaoSobePorPrazo() {
-    let vm = viewModelLimpo()
-    vm.tituloDaTarefa = "Já feita"
-    vm.statusDaTarefa = .concluida
-    vm.prazoDaTarefa = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+    let arquivoID = ArquivoID()
+    defer { TarefasDaConversa.remover(arquivoID) }
+    let vm = TarefasDaConversaViewModel(arquivoID: arquivoID)
+    let rascunho = RascunhoDeTarefa()
+    rascunho.titulo = "Já feita"
+    rascunho.status = .concluida
+    rascunho.prazo = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
 
-    vm.adicionar(origem: "Reunião")
+    vm.guardar(rascunho, origem: "Reunião")
 
     #expect(vm.tarefas.first?.prioridade == .media)
     #expect(vm.tarefas.first?.status == .concluida)
@@ -53,9 +57,11 @@ func concluidaNaoSobePorPrazo() {
 @MainActor
 @Test("Primeira carga cria tarefas dos próximos passos do resumo")
 func cargaCriaBaseDosProximosPassos() {
-    let vm = viewModelLimpo()
+    let arquivoID = ArquivoID()
+    defer { TarefasDaConversa.remover(arquivoID) }
+    let vm = TarefasDaConversaViewModel(arquivoID: arquivoID)
     let passos = [
-        ProximoPasso(descricao: "Fechar o contrato", responsavel: "Luca"),
+        ProximoPasso(descricao: "Fechar o contrato", responsavel: "Ana"),
         ProximoPasso(descricao: "Enviar minuta", responsavel: nil),
         ProximoPasso(descricao: "Agendar assinatura", responsavel: nil),
     ]
@@ -79,8 +85,7 @@ func sugestoesChegamDepoisDoResumo() {
     antes.carregar(base: [], tituloDaConversa: "Kickoff", dataDaConversa: Date())
     #expect(antes.tarefas.isEmpty)
     // Uma tarefa escrita à mão enquanto a conversa transcreve.
-    antes.tituloDaTarefa = "Criada à mão"
-    antes.adicionar(origem: "Kickoff")
+    antes.adicionar("Criada à mão", origem: "Kickoff")
 
     let depois = TarefasDaConversaViewModel(arquivoID: arquivoID)
     depois.carregar(
@@ -130,9 +135,10 @@ func edicaoNaoInventaPrazo() throws {
     )
     let sugestao = try #require(vm.tarefas.first)
 
-    vm.iniciarEdicao(sugestao)
-    vm.tituloDaTarefa = "Enviar a minuta revisada"
-    vm.salvarEdicao()
+    vm.editar(sugestao)
+    let rascunho = try #require(vm.rascunho)
+    rascunho.titulo = "Enviar a minuta revisada"
+    vm.guardar(rascunho, origem: "Kickoff")
 
     #expect(vm.tarefas.first?.titulo == "Enviar a minuta revisada")
     #expect(vm.tarefas.first?.prazo == nil)
@@ -142,9 +148,9 @@ func edicaoNaoInventaPrazo() throws {
 @Test("Recarga devolve o que foi salvo, sem duplicar a base")
 func recargaNaoDuplica() {
     let arquivoID = ArquivoID()
+    defer { TarefasDaConversa.remover(arquivoID) }
     let vm = TarefasDaConversaViewModel(arquivoID: arquivoID)
-    vm.tituloDaTarefa = "Criada à mão"
-    vm.adicionar(origem: "Reunião")
+    vm.adicionar("Criada à mão", origem: "Reunião")
 
     let outra = TarefasDaConversaViewModel(arquivoID: arquivoID)
     outra.carregar(

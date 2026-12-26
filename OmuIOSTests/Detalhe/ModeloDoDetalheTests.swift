@@ -15,7 +15,7 @@ struct ModeloDoDetalheTests {
     private func aberto(
         _ loja: OmuIOSStore, _ id: ArquivoID, foco: FocoNaConversa? = nil
     ) async -> ModeloDoDetalhe {
-        let modelo = ModeloDoDetalhe(store: loja, conversa: id, foco: foco)
+        let modelo = ModeloDoDetalhe(loja: loja, conversa: id, foco: foco)
         modelo.entrar()
         await modelo.carregar()
         return modelo
@@ -58,7 +58,7 @@ struct ModeloDoDetalheTests {
         modelo.busca.termo = "a"
         modelo.procurar()
         try #require(await LojaDeTeste.esperar { modelo.busca.ocorrencias.count > 10 })
-        var lugares: Set<OcorrenciaIOS.Lugar> = []
+        var lugares: Set<OcorrenciaNaConversa.Lugar> = []
         for _ in modelo.busca.ocorrencias {
             modelo.irParaOcorrencia(1)
             guard case let .resumo(destino)? = modelo.rolagem?.destino else {
@@ -125,7 +125,7 @@ struct ModeloDoDetalheTests {
         let loja = await LojaDeTeste.aberta()
         let id = try conversa("Reunião com a Padaria", em: loja)
         let antes = try #require(try await loja.abrirConversa(id)).notas
-        let modelo = ModeloDoDetalhe(store: loja, conversa: id)
+        let modelo = ModeloDoDetalhe(loja: loja, conversa: id)
         modelo.entrar()
         defer { modelo.sair() }
         modelo.notas.rascunho = "Rápida"
@@ -228,9 +228,9 @@ struct ModeloDoDetalheTests {
         }
         let trechos = SementesDeConversas.trechos(falas, duracao: 7_200)
         let relogio = ContinuousClock()
-        var transcricao = TranscricaoIOS.vazia
+        var transcricao = TranscricaoParaLer.vazia
         let montar = await relogio.measure {
-            transcricao = await Task.detached { TranscricaoIOS.montar(trechos, importada: false) }.value
+            transcricao = await Task.detached { TranscricaoParaLer.montar(trechos, importada: false) }.value
         }
         let textos: BuscaNaConversa.Textos = transcricao.falas.map { (.fala($0.id), $0.texto) }
         let buscar = await relogio.measure {

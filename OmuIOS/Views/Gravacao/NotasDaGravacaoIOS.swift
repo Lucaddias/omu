@@ -49,10 +49,10 @@ struct NotaRapidaIOS: View {
             }
 
             if let inicio = rascunho.inicio {
-                Text("Nota em \(FormatadorDeTempoIOS.relogio(inicio))")
+                Text("Nota em \(FormatadorDeTempo.relogio(inicio))")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(OmuIOSTema.textoSecundario)
-                    .accessibilityLabel("Nota em \(FormatadorDeTempoIOS.falado(inicio))")
+                    .accessibilityLabel("Nota em \(FormatadorDeTempo.falado(inicio))")
             }
 
             // Campo de uma linha para a tecla ✓ enviar também com teclado físico.
@@ -91,7 +91,7 @@ struct NotaRapidaIOS: View {
 
 struct NotasDaGravacaoIOS: View {
     let gravador: GravadorIOS
-    let avisos: AvisosIOS
+    let avisos: Avisos
 
     @Environment(\.dismiss) private var fechar
     @State private var editando: NotaDaConversa?
@@ -138,10 +138,10 @@ struct NotasDaGravacaoIOS: View {
             VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.minimo) {
                 Text(nota.tipo == .marcador ? "Marcador" : nota.texto)
                     .foregroundStyle(OmuIOSTema.texto)
-                Text(FormatadorDeTempoIOS.relogio(nota.start))
+                Text(FormatadorDeTempo.relogio(nota.start))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(OmuIOSTema.textoSecundario)
-                    .accessibilityLabel(FormatadorDeTempoIOS.falado(nota.start))
+                    .accessibilityLabel(FormatadorDeTempo.falado(nota.start))
             }
             .accessibilityElement(children: .combine)
             .accessibilityActions {

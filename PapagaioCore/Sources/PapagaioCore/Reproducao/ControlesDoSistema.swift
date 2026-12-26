@@ -1,8 +1,7 @@
-#if os(iOS)
 import Foundation
 import MediaPlayer
 
-/// O player na tela bloqueada, na Central de Controle e nos botões do fone.
+/// O player na tela bloqueada, na Central de Controle, nos botões do fone e nas teclas de mídia do Mac.
 @MainActor
 public final class ControlesDoSistema {
     nonisolated static let salto: TimeInterval = 10
@@ -46,6 +45,10 @@ public final class ControlesDoSistema {
             MPNowPlayingInfoPropertyPlaybackRate: reprodutor.tocando ? ritmo : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: ritmo,
         ]
+        #if os(macOS)
+        // No Mac o sistema não deduz do ritmo se está tocando.
+        MPNowPlayingInfoCenter.default().playbackState = reprodutor.tocando ? .playing : .paused
+        #endif
     }
 
     public func desativar() {
@@ -58,6 +61,9 @@ public final class ControlesDoSistema {
         }
         alvos = []
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        #if os(macOS)
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+        #endif
     }
 
     isolated deinit {
@@ -118,4 +124,3 @@ public final class ControlesDoSistema {
         atualizar()
     }
 }
-#endif

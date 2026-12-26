@@ -363,13 +363,13 @@ actor ServidorOAuthLocal {
 
     func iniciar() async throws -> Int {
         guard !esperaAtiva else {
-            throw ErroOAuthGoogle.servidorLocalFalhou("já existe uma espera pelo callback")
+            throw ErroOAuthGoogle.servidorLocalFalhou("já existe uma espera pelo callback".localized)
         }
         parar()
         conexao = ConexaoOAuthLocal()
         let socket = Darwin.socket(AF_INET, SOCK_STREAM, 0)
         guard socket >= 0 else {
-            throw ErroOAuthGoogle.servidorLocalFalhou("socket falhou")
+            throw ErroOAuthGoogle.servidorLocalFalhou("socket falhou".localized)
         }
 
         var opt = 1
@@ -387,7 +387,7 @@ actor ServidorOAuthLocal {
         }
         guard bindResult == 0 else {
             close(socket)
-            throw ErroOAuthGoogle.servidorLocalFalhou("bind falhou")
+            throw ErroOAuthGoogle.servidorLocalFalhou("bind falhou".localized)
         }
 
         var len = socklen_t(MemoryLayout<sockaddr_in>.size)
@@ -398,14 +398,14 @@ actor ServidorOAuthLocal {
         }
         guard getsockResult == 0 else {
             close(socket)
-            throw ErroOAuthGoogle.servidorLocalFalhou("getsockname falhou")
+            throw ErroOAuthGoogle.servidorLocalFalhou("getsockname falhou".localized)
         }
 
         let porta = Int(UInt16(addr.sin_port).byteSwapped)
 
         guard listen(socket, 1) == 0 else {
             close(socket)
-            throw ErroOAuthGoogle.servidorLocalFalhou("listen falhou")
+            throw ErroOAuthGoogle.servidorLocalFalhou("listen falhou".localized)
         }
 
         self.listener = FileHandle(fileDescriptor: socket, closeOnDealloc: true)
@@ -415,10 +415,10 @@ actor ServidorOAuthLocal {
 
     func aguardarCodigo() async throws -> String {
         guard !esperaAtiva else {
-            throw ErroOAuthGoogle.servidorLocalFalhou("já existe uma espera pelo callback")
+            throw ErroOAuthGoogle.servidorLocalFalhou("já existe uma espera pelo callback".localized)
         }
         guard let listener else {
-            throw ErroOAuthGoogle.servidorLocalFalhou("servidor não iniciado")
+            throw ErroOAuthGoogle.servidorLocalFalhou("servidor não iniciado".localized)
         }
         esperaAtiva = true
         defer { esperaAtiva = false }
@@ -547,7 +547,7 @@ actor ServidorOAuthLocal {
             if pronto < 0 {
                 if conexao.cancelada { throw CancellationError() }
                 if errno == EINTR { continue }
-                throw ErroOAuthGoogle.servidorLocalFalhou("poll do callback falhou")
+                throw ErroOAuthGoogle.servidorLocalFalhou("poll do callback falhou".localized)
             }
             guard pronto > 0 else { continue }
             if conexao.cancelada { throw CancellationError() }
@@ -563,7 +563,7 @@ actor ServidorOAuthLocal {
             if cliente >= 0 { return cliente }
             if errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK { continue }
             if conexao.cancelada { throw CancellationError() }
-            throw ErroOAuthGoogle.servidorLocalFalhou("accept do callback falhou")
+            throw ErroOAuthGoogle.servidorLocalFalhou("accept do callback falhou".localized)
         }
         throw CancellationError()
     }
@@ -595,7 +595,7 @@ actor ServidorOAuthLocal {
                     resposta.count - enviados
                 )
                 guard quantidade > 0 else {
-                    throw ErroOAuthGoogle.servidorLocalFalhou("resposta HTTP falhou")
+                    throw ErroOAuthGoogle.servidorLocalFalhou("resposta HTTP falhou".localized)
                 }
                 enviados += quantidade
             }

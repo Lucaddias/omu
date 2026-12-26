@@ -96,7 +96,7 @@ private struct LinhaViva: View {
     var body: some View {
         let situacao = store.situacao(de: cartao)
         NavigationLink(value: DestinoIOS.conversa(cartao.id)) {
-            LinhaDaConversaIOS(
+            LinhaDaConversa(
                 cartao: cartao, situacao: situacao, regua: regua, grupo: grupo,
                 pasta: mostrarPasta ? store.pastas.pasta(de: cartao.id) : nil
             ) {

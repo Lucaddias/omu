@@ -21,5 +21,18 @@
 	<string>$(GOOGLE_CLIENT_ID)</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>O Ōmu grava o áudio da reunião para transcrever a fala do seu interlocutor.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.papagaio.conversa</string>
+			<key>UTTypeDescription</key>
+			<string>Conversa do Ōmu</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

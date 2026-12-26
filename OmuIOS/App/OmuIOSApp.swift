@@ -1,22 +1,40 @@
 import SwiftUI
+import UIKit
 
 @main
 struct OmuIOSApp: App {
+    @UIApplicationDelegateAdaptor(DelegadoOmuIOS.self) private var delegado
+
     var body: some Scene {
         WindowGroup {
-            // Os testes de unidade rodam dentro do app e criam os próprios
-            // objetos: o hospedeiro não pode abrir a biblioteca de verdade.
-            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
-                Color.clear
-            } else {
-                Raiz()
-            }
+            if let store = delegado.store { Raiz(store: store) } else { Color.clear }
         }
     }
 }
 
+/// Dono do estado: o iOS pode abrir o app em segundo plano, sem janela, só para entregar uma gravação do relógio.
+@MainActor
+final class DelegadoOmuIOS: NSObject, UIApplicationDelegate {
+    /// `nil` nos testes de unidade: o hospedeiro não pode abrir a biblioteca de verdade.
+    let store: OmuIOSStore?
+
+    override init() {
+        let emTestes = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        store = emTestes ? nil : OmuIOSStore()
+        super.init()
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        store?.relogio.ativar()
+        return true
+    }
+}
+
 private struct Raiz: View {
-    @State private var store = OmuIOSStore()
+    let store: OmuIOSStore
     @State private var navegador = NavegadorIOS()
 
     var body: some View {

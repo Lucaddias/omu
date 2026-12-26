@@ -14,19 +14,21 @@ final class JanelaFlutuanteDeGravacao {
 
     /// Tamanho inicial: o "padrão" da `PainelFlutuanteDeGravacao`, com o campo
     /// de nota visível. Cabe folgado em qualquer Mac, inclusive num Air de 13".
-    private static let tamanhoInicial = NSSize(width: 360, height: 190)
+    private static let tamanhoInicial = NSSize(width: 340, height: 100)
 
     /// Os limites do arraste continuam valendo com o painel minimizado.
-    private static let tamanhoMinimo = NSSize(width: 240, height: 84)
+    private static let tamanhoMinimo = NSSize(width: 252, height: 70)
     private static let tamanhoMaximo = NSSize(width: 620, height: 460)
 
-    func exibir(gravador: GravadorViewModel, aoAbrirNoApp: @escaping () -> Void) {
+    func exibir(
+        gravador: GravadorViewModel, aoConcluir: @escaping () async -> Void, aoAbrirNoApp: @escaping () -> Void
+    ) {
         if let painel {
             // A aparência pode ter mudado em Configurações desde a última vez que o painel apareceu —
             // sem atualizar aqui, ele ficava preso na aparência de quando nasceu até o app reiniciar.
             observarAparenciaSeNecessario()
             atualizarAparencia()
-            painel.orderFrontRegardless()
+            aparecer(painel)
             return
         }
 
@@ -36,6 +38,7 @@ final class JanelaFlutuanteDeGravacao {
 
         let conteudo = PainelFlutuanteDeGravacao(
             gravador: gravador,
+            aoConcluir: aoConcluir,
             aoAbrirNoApp: aoAbrirNoApp,
             aoAlternarTamanho: { [weak self] in self?.alternarTamanho() }
         )
@@ -67,39 +70,26 @@ final class JanelaFlutuanteDeGravacao {
         novo.maxSize = Self.tamanhoMaximo
         // As cores do PapagaioTema são resolvidas pela NSAppearance do painel.
         novo.appearance = aparenciaAtual.nsAppearance
-        novo.contentView = NSHostingView(rootView: conteudo)
+        let hospedeiro = NSHostingView(rootView: conteudo)
+        // Quem manda no tamanho é a janela: sem isto, cada quadro da bola remede o painel inteiro.
+        hospedeiro.sizingOptions = []
+        novo.contentView = hospedeiro
 
         let destino = retanguloDeDestino(para: novo)
 
-        // Se sabemos de onde o cartão de gravação está saindo na janela principal, o painel nasce ali —
-        // mas dentro do teto acima, nunca maior — e encolhe animado até o canto, como o PiP do FaceTime.
-        if let origem = gravador.origemDoPainelNaTela, origem.width > 40, origem.height > 40 {
-            novo.setFrame(dentroDosLimites(origem), display: false)
-            novo.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { contexto in
-                contexto.duration = 0.32
-                contexto.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                novo.animator().setFrame(destino, display: true)
-            }
-        } else {
-            novo.setFrame(destino, display: false)
-            novo.orderFrontRegardless()
-        }
-
+        novo.setFrame(destino, display: false)
+        aparecer(novo)
         painel = novo
     }
 
-    /// Encaixa um retângulo dentro do piso/teto do painel, preservando o centro — usado para o cartão de
-    /// origem, que costuma ser bem maior que os 620×460 do teto.
-    private func dentroDosLimites(_ retangulo: NSRect) -> NSRect {
-        let largura = min(max(retangulo.width, Self.tamanhoMinimo.width), Self.tamanhoMaximo.width)
-        let altura = min(max(retangulo.height, Self.tamanhoMinimo.height), Self.tamanhoMaximo.height)
-        return NSRect(
-            x: retangulo.midX - largura / 2,
-            y: retangulo.midY - altura / 2,
-            width: largura,
-            height: altura
-        )
+    /// Entra sem pular na frente do que a pessoa está fazendo.
+    private func aparecer(_ painel: NSPanel) {
+        painel.alphaValue = 0
+        painel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { contexto in
+            contexto.duration = 0.22
+            painel.animator().alphaValue = 1
+        }
     }
 
     /// Lida direto do `UserDefaults`, e não via `@AppStorage`: esta classe não é uma `View`, e o painel
@@ -129,27 +119,9 @@ final class JanelaFlutuanteDeGravacao {
         }
     }
 
-    /// Some com o painel.
-    func esconder(origem: CGRect? = nil) {
-        guard let painel else { return }
-        self.painel = nil
-
-        guard let origem, origem.width > 40, origem.height > 40 else {
-            painel.close()
-            return
-        }
-
-        NSAnimationContext.runAnimationGroup { contexto in
-            contexto.duration = 0.26
-            contexto.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            painel.animator().setFrame(origem, display: true)
-        } completionHandler: {
-            // O AppKit conclui animações de janela na main thread, mas a
-            // assinatura antiga deste callback não carrega essa anotação.
-            MainActor.assumeIsolated {
-                painel.close()
-            }
-        }
+    /// Sai da frente, mas guarda o lugar e o tamanho que a pessoa escolheu.
+    func esconder() {
+        painel?.orderOut(nil)
     }
 
     // MARK: - Minimizar / restaurar

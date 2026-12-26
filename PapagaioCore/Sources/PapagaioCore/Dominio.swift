@@ -166,7 +166,7 @@ public struct Trecho: Sendable, Identifiable, Codable, Equatable {
 
     /// Reconstruir o `Trecho` campo a campo era o que fazia o selo de confiança sumir a cada
     /// transformação.
-    func com(texto novoTexto: String, palavras novas: [Palavra]) -> Trecho {
+    public func com(texto novoTexto: String, palavras novas: [Palavra]) -> Trecho {
         Trecho(
             id: id,
             start: start,
