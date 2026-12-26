@@ -59,7 +59,7 @@ struct TranscricaoNosAjustes: View {
             if mostraWhisper {
                 GrupoDeAjustes("Tamanho do Whisper") {
                     ForEach(ModeloWhisper.allCases, id: \.self) { perfil in
-                        escolha(perfil.tituloNosAjustes, detalhe: perfil.detalheNosAjustes,
+                        escolha("\(perfil.nomeNosAjustes) · \(EspacoDosAjustes.formatar(perfil.peso.bytes))", detalhe: perfil.detalheNosAjustes,
                                 selecionada: modelos.modelo == perfil) { modelos.modelo = perfil }
                     }
                 }
@@ -169,28 +169,6 @@ struct TranscricaoNosAjustes: View {
                 .buttonStyle(.omuPrincipal(larguraTotal: true))
                 .disabled(motivo != nil)
             }
-        }
-    }
-}
-
-private extension ModeloWhisper {
-    var tituloNosAjustes: String {
-        let nome: String
-        switch self {
-        case .tiny: nome = "Compacto"
-        case .base: nome = "Leve"
-        case .small: nome = "Equilibrado"
-        case .turbo: nome = "Detalhado"
-        }
-        return "\(nome) · \(EspacoDosAjustes.formatar(peso.bytes))"
-    }
-
-    var detalheNosAjustes: String {
-        switch self {
-        case .tiny: "Ocupa menos espaço. Indicado para falas claras, com pouco ruído."
-        case .base: "Um pouco mais de detalhe sem ocupar muito espaço."
-        case .small: "Mais capacidade para reconhecer palavras em falas variadas."
-        case .turbo: "Mais espaço e memória para lidar com conversas difíceis."
         }
     }
 }

@@ -10,13 +10,13 @@ struct Esqueleto: View {
     private let larguras: [CGFloat] = [1, 0.94, 0.62, 0.88, 0.97, 0.45]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: OmuIOSTema.Espaco.medio) {
+        VStack(alignment: .leading, spacing: OmuTema.Espaco.medio) {
             ForEach(0..<linhas, id: \.self) { indice in
                 Capsule()
-                    .fill(OmuIOSTema.superficieSuave)
+                    .fill(OmuTema.superficieSuave)
                     .frame(height: 12)
                     .containerRelativeFrame(.horizontal, alignment: .leading) { largura, _ in
-                        max(40, (largura - 2 * OmuIOSTema.Espaco.pagina) * larguras[indice % larguras.count])
+                        max(40, (largura - 2 * OmuTema.Espaco.pagina) * larguras[indice % larguras.count])
                     }
             }
         }

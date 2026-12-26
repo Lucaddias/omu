@@ -15,7 +15,7 @@ struct BarraDeAbasIOS: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
             botaoDeAba(.conversas, titulo: "Conversas", simbolo: "waveform")
-            BotaoDeGravar(gravador: gravador, diametro: medidas.bola, aoTocar: aoTocarGravar)
+            BotaoDeGravar(estado: .init(gravador), diametro: medidas.bola, aoTocar: aoTocarGravar)
                 // A tela de gravação cresce a partir da bola e volta para ela.
                 .matchedTransitionSource(id: idDaBola, in: espacoDaBola) {
                     $0.clipShape(.rect(cornerRadius: medidas.bola / 2))
@@ -84,108 +84,10 @@ struct BarraDeAbasIOS: View {
     }
 }
 
-/// A bola de voz na barra. Parada, começa uma gravação; com uma gravação
-/// aberta, mostra o tempo e só reabre a tela.
-struct BotaoDeGravar: View {
-    let gravador: GravadorIOS
-    let diametro: CGFloat
-    let aoTocar: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
-
-    private var parou: Bool {
-        if case .interrompido = gravador.estado { true } else { false }
-    }
-
-    var body: some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            aoTocar()
-        } label: {
-            ZStack {
-                if gravador.captando && !reduzirMovimento {
-                    AnelPulsante(diametro: diametro)
-                }
-                BolaDeVoz(diametro: diametro)
-                    .shadow(color: OmuIOSTema.gravar.opacity(0.3), radius: 8, y: 3)
-                conteudo
-                    .foregroundStyle(.white)
-            }
-            .frame(width: diametro, height: diametro)
-            .contentShape(Circle())
-            .accessibilityHidden(true)
-        }
-        .buttonStyle(.bola)
-        .animation(OmuIOSTema.Movimento.padrao, value: gravador.emCurso)
-        .accessibilityLabel(gravador.emCurso ? "Abrir gravação" : "Gravar conversa")
-        .accessibilityValue(valorFalado)
-        .accessibilityShowsLargeContentViewer {
-            Label(gravador.emCurso ? "Abrir gravação" : "Gravar", systemImage: "mic.fill")
-        }
-    }
-
-    @ViewBuilder
-    private var conteudo: some View {
-        if gravador.emCurso {
-            VStack(spacing: 2) {
-                // Parada, escreve o estado: um ⏸ aqui pareceria um botão de
-                // pausar, e a pessoa acharia que ainda está gravando.
-                if gravador.captando {
-                    Image(systemName: "waveform")
-                        .font(.system(size: diametro * 0.24, weight: .semibold))
-                        .symbolEffect(.variableColor.iterative, isActive: !reduzirMovimento)
-                } else {
-                    Text(parou ? "Parou" : "Pausada")
-                        .font(.system(size: max(12, diametro * 0.15), weight: .bold, design: .rounded))
-                }
-                Text(FormatadorDeTempoIOS.relogio(TimeInterval(gravador.segundos)))
-                    .font(.system(size: max(12, diametro * 0.145), weight: .bold, design: .rounded))
-                    .monospacedDigit()
-            }
-            .transition(.scale.combined(with: .opacity))
-        } else {
-            Image(systemName: "mic.fill")
-                .font(.system(size: diametro * 0.41, weight: .semibold))
-                .transition(.scale.combined(with: .opacity))
-        }
-    }
-
-    private var valorFalado: String {
-        guard gravador.emCurso else { return "" }
-        let tempo = FormatadorDeTempoIOS.falado(TimeInterval(gravador.segundos))
-        if parou { return "Interrompida, \(tempo)" }
-        return gravador.captando ? tempo : "Pausada, \(tempo)"
-    }
-}
-
-/// Afunda um pouco ao toque, como uma bola de verdade.
-private struct EstiloDeBola: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduzirMovimento ? 0.93 : 1)
-            .brightness(configuration.isPressed ? -0.05 : 0)
-            .animation(.spring(response: 0.26, dampingFraction: 0.6), value: configuration.isPressed)
-    }
-}
-
-private extension ButtonStyle where Self == EstiloDeBola {
-    static var bola: EstiloDeBola { .init() }
-}
-
-private struct AnelPulsante: View {
-    let diametro: CGFloat
-    @State private var expandido = false
-
-    var body: some View {
-        Circle()
-            .stroke(OmuIOSTema.gravar.opacity(expandido ? 0 : 0.45), lineWidth: 3)
-            .frame(width: diametro, height: diametro)
-            .scaleEffect(expandido ? 1.3 : 1)
-            .onAppear {
-                withAnimation(.easeOut(duration: 1.5).repeatForever(autoreverses: false)) { expandido = true }
-            }
-            .allowsHitTesting(false)
+extension EstadoDaBola {
+    @MainActor
+    init(_ gravador: GravadorIOS) {
+        self.init(emCurso: gravador.emCurso, captando: gravador.captando, segundos: gravador.segundos)
+        if case .interrompido = gravador.estado { parou = true }
     }
 }

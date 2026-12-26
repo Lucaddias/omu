@@ -30,7 +30,7 @@ final class BibliotecaIOS {
     @ObservationIgnored let armazenamento: Armazenamento
     @ObservationIgnored private let icloud: ICloudPessoalIOS
     @ObservationIgnored private let pastas: PastasIOS
-    @ObservationIgnored private let avisos: AvisosIOS
+    @ObservationIgnored private let avisos: Avisos
     @ObservationIgnored private var repositorio: SwiftDataRepository?
 
     /// Conversa nova com áudio neste aparelho: hora de transcrever.
@@ -49,7 +49,7 @@ final class BibliotecaIOS {
     /// Saindo do banco agora: o pedido de remoção no iCloud ainda não vale.
     @ObservationIgnored private var apagandoDeVez: Set<ArquivoID> = []
 
-    init(armazenamento: Armazenamento, icloud: ICloudPessoalIOS, pastas: PastasIOS, avisos: AvisosIOS) {
+    init(armazenamento: Armazenamento, icloud: ICloudPessoalIOS, pastas: PastasIOS, avisos: Avisos) {
         self.armazenamento = armazenamento
         self.icloud = icloud
         self.pastas = pastas

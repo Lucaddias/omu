@@ -14,10 +14,10 @@ struct Esmaecer: View {
     var body: some View {
         VStack(spacing: 0) {
             LinearGradient(
-                colors: [OmuIOSTema.fundo.opacity(0), OmuIOSTema.fundo], startPoint: .top, endPoint: .bottom
+                colors: [OmuTema.fundo.opacity(0), OmuTema.fundo], startPoint: .top, endPoint: .bottom
             )
             .frame(height: queda)
-            OmuIOSTema.fundo.frame(height: max(0, altura) + Self.alem)
+            OmuTema.fundo.frame(height: max(0, altura) + Self.alem)
         }
         .offset(y: Self.alem)
         .allowsHitTesting(false)

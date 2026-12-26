@@ -16,12 +16,12 @@ struct VeuDaAbertura: View {
             let raio = aberto && !reduzirMovimento ? alcance : 0
             ZStack {
                 FuroCircular(centro: centro, raio: raio)
-                    .fill(OmuIOSTema.fundo, style: FillStyle(eoFill: true))
+                    .fill(OmuTema.fundo, style: FillStyle(eoFill: true))
                     .opacity(aberto && reduzirMovimento ? 0 : 1)
                 ForEach(0..<3, id: \.self) { indice in
                     AnelDaOnda(centro: centro, raio: raio, atraso: CGFloat(indice) * 34, alcance: alcance)
                         .stroke(
-                            OmuIOSTema.gravar.opacity(0.5 - Double(indice) * 0.15),
+                            OmuTema.gravar.opacity(0.5 - Double(indice) * 0.15),
                             lineWidth: 3 - CGFloat(indice)
                         )
                 }

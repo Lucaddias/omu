@@ -9,24 +9,24 @@ struct EstadoVazio<Acoes: View>: View {
     @ViewBuilder var acoes: () -> Acoes
 
     var body: some View {
-        VStack(spacing: OmuIOSTema.Espaco.largo) {
+        VStack(spacing: OmuTema.Espaco.largo) {
             Image(systemName: simbolo)
                 .font(.system(.largeTitle, weight: .regular))
-                .foregroundStyle(OmuIOSTema.destaqueEscuro)
+                .foregroundStyle(OmuTema.destaqueEscuro)
                 .accessibilityHidden(true)
-            VStack(spacing: OmuIOSTema.Espaco.curto) {
+            VStack(spacing: OmuTema.Espaco.curto) {
                 Text(titulo)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(OmuIOSTema.texto)
+                    .font(OmuTema.Tipo.secao)
+                    .foregroundStyle(OmuTema.texto)
                     .accessibilityAddTraits(.isHeader)
                 Text(mensagem)
-                    .font(.subheadline)
-                    .foregroundStyle(OmuIOSTema.textoSecundario)
+                    .font(OmuTema.Tipo.apoio)
+                    .foregroundStyle(OmuTema.textoSecundario)
             }
             .multilineTextAlignment(.center)
             acoes()
         }
-        .padding(OmuIOSTema.Espaco.amplo)
+        .padding(OmuTema.Espaco.amplo)
         .frame(maxWidth: 420)
     }
 }

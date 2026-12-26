@@ -7,15 +7,7 @@ import PapagaioCore
 /// parte, sem iCloud e sem encostar nas conversas de verdade.
 @MainActor
 struct AmbienteOmuIOS {
-    /// Cenários de conversas prontas, só em Debug.
-    enum Semente: String, Sendable, CaseIterable {
-        /// Biblioteca vazia: primeiro uso.
-        case vazia
-        /// Conversas com resumo, sem resumo, esperando e sem áudio, em várias datas e pastas.
-        case padrao
-        /// Trezentas conversas longas (mais de um ano de reuniões), para medir desempenho.
-        case grande
-    }
+    typealias Semente = CenarioDeExemplo
 
     /// Raiz de `Gravacoes/` e `Models/`.
     var raiz: URL

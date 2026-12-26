@@ -21,13 +21,13 @@ struct ImagemDeLancamentoTests {
             return
         }
         let lancamento = try #require(UIImage(named: "BolaDeAbertura"))
-        #expect(lancamento.size == CGSize(width: TelaDeAberturaIOS.diametro, height: TelaDeAberturaIOS.diametro))
+        #expect(lancamento.size == CGSize(width: TelaDeAbertura.diametro, height: TelaDeAbertura.diametro))
         let diferenca = try diferencaMedia(lancamento, desenhar(escala: 3))
         #expect(diferenca < 0.006, "A bola mudou: gere a imagem de lançamento de novo.")
     }
 
     private func desenhar(escala: CGFloat) throws -> UIImage {
-        let desenho = ImageRenderer(content: BolaDoPapagaio(diametro: TelaDeAberturaIOS.diametro))
+        let desenho = ImageRenderer(content: BolaDoPapagaio(diametro: TelaDeAbertura.diametro))
         desenho.scale = escala
         return try #require(desenho.uiImage)
     }

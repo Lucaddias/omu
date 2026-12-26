@@ -1,13 +1,12 @@
 import Observation
 import SwiftUI
-import UIKit
 
-/// Aviso curto que aparece logo acima da barra. Um por vez: o novo toma o
+/// Aviso curto que aparece sobre a tela. Um por vez: o novo toma o
 /// lugar do anterior, porque o que acabou de acontecer é o que interessa.
 /// Menos o erro, que espera a pessoa: o que vier depois aguarda a vez.
 @MainActor
 @Observable
-final class AvisosIOS {
+final class Avisos {
     enum Tom: Sendable { case neutro, sucesso, erro }
 
     struct Acao {
@@ -51,7 +50,7 @@ final class AvisosIOS {
 
         expiracao?.cancel()
         guard aviso.tom != .erro else { return }
-        let assistida = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+        let assistida = Plataforma.comTecnologiaAssistiva
         let segundos: Double = aviso.acao == nil ? (assistida ? 8 : 3.5) : (assistida ? 20 : 10)
         expiracao = Task { [weak self] in
             try? await Task.sleep(for: .seconds(segundos))

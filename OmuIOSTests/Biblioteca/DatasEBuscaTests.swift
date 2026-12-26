@@ -111,7 +111,7 @@ struct DatasEBuscaTests {
     // MARK: - Avisos
 
     @Test func erroEsperaAPessoaEONovoAguardaAVez() {
-        let avisos = AvisosIOS()
+        let avisos = Avisos()
         avisos.erro("Não foi salvo")
         avisos.mostrar("Áudio importado")
         #expect(avisos.atual?.texto == "Não foi salvo")

@@ -13,17 +13,13 @@ protocol FazSomIOS: AnyObject {
 @MainActor
 @Observable
 final class OmuIOSStore {
-    enum Abertura: Equatable {
-        case abrindo
-        case pronta
-        case falhou(String)
-    }
+    typealias Abertura = EstadoDaAbertura
 
     private(set) var abertura: Abertura = .abrindo
 
     let ambiente: AmbienteOmuIOS
     let armazenamento: Armazenamento
-    let avisos = AvisosIOS()
+    let avisos = Avisos()
     let pastas: PastasIOS
     let equipes: EquipesIOS
     let icloud: ICloudPessoalIOS

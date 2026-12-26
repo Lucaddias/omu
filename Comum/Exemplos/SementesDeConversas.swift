@@ -8,7 +8,7 @@ import PapagaioCore
 enum SementesDeConversas {
     @MainActor @discardableResult
     static func plantar(
-        _ semente: AmbienteOmuIOS.Semente,
+        _ semente: CenarioDeExemplo,
         em repositorio: SwiftDataRepository,
         armazenamento: Armazenamento,
         espaco: EspacoID,

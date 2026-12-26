@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A bola coral: a mesma na abertura, no botão da barra e no orbe da
 /// gravação. A luz é discreta e vem do alto à esquerda; a média sobre o
-/// círculo é `OmuIOSTema.gravar`.
+/// círculo é `OmuTema.gravar`.
 struct BolaDeVoz: View {
     let diametro: CGFloat
 

@@ -4,8 +4,8 @@ import SwiftUI
 /// volta dela. Pausada, encolhe e perde a cor, para ninguém achar que ainda
 /// grava. É uma peça só em todos os estados: trocar de view faria a bola se
 /// dissolver em outra.
-struct OrbeDeVozIOSView: View {
-    let medidor: MedidorDeVozIOS
+struct OrbeDeVoz: View {
+    let medidor: MedidorDeVoz
     let diametro: CGFloat
     let captando: Bool
     var pausado = false
@@ -19,18 +19,19 @@ struct OrbeDeVozIOSView: View {
         let instante = ProcessInfo.processInfo.systemUptime
         ZStack {
             onda(energia, instante * 0.8 + 2, alcance: 0.40, balanco: 0.8)
-                .fill(OmuIOSTema.gravar.opacity(0.10))
+                .fill(OmuTema.gravar.opacity(0.10))
             onda(energia, instante * 0.9 + 1, alcance: 0.20, balanco: 0.9)
-                .fill(OmuIOSTema.gravar.opacity(0.20))
+                .fill(OmuTema.gravar.opacity(0.20))
             onda(energia, instante, alcance: 0.04, balanco: 1)
                 .fill(BolaDeVoz.preenchimento)
         }
         .frame(width: diametro, height: diametro)
-        .animation(.linear(duration: 0.055), value: energia)
+        // Pequeno, o contorno pode andar no passo da voz: interpolar pediria 120 desenhos por segundo.
+        .animation(diametro < 64 ? nil : .linear(duration: 0.055), value: energia)
         .saturation(pausado ? 0.18 : 1)
         .opacity(pausado ? 0.55 : 1)
         .scaleEffect(pausado && !reduzirMovimento ? 0.8 : 1)
-        .animation(pausado ? OmuIOSTema.Movimento.bola : OmuIOSTema.Movimento.rapido, value: pausado)
+        .animation(pausado ? OmuTema.Movimento.bola : OmuTema.Movimento.rapido, value: pausado)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }

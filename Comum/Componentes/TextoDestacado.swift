@@ -13,8 +13,8 @@ extension Text {
               ) {
             if let faixa = Range(achado, in: atribuido) {
                 atribuido[faixa].inlinePresentationIntent = .stronglyEmphasized
-                atribuido[faixa].backgroundColor = OmuIOSTema.destaqueSuave
-                atribuido[faixa].foregroundColor = OmuIOSTema.destaqueEscuro
+                atribuido[faixa].backgroundColor = OmuTema.destaqueSuave
+                atribuido[faixa].foregroundColor = OmuTema.destaqueEscuro
             }
             inicio = achado.upperBound
         }

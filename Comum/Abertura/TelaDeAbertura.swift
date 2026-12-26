@@ -1,10 +1,16 @@
 import SwiftUI
 
+enum EstadoDaAbertura: Equatable {
+    case abrindo
+    case pronta
+    case falhou(String)
+}
+
 /// A abertura. Começa idêntica à imagem de lançamento, fala enquanto a
 /// biblioteca é lida e, quando ela está pronta, cai na barra e vira o botão
 /// de gravar. Nada se dissolve: a bola é a mesma do começo ao fim.
-struct TelaDeAberturaIOS: View {
-    let abertura: OmuIOSStore.Abertura
+struct TelaDeAbertura: View {
+    let abertura: EstadoDaAbertura
     /// Centro e diâmetro do botão da barra, em coordenadas da tela.
     let alvo: Alvo?
     let aoComecarAQueda: () -> Void
@@ -89,9 +95,15 @@ struct TelaDeAberturaIOS: View {
         )))
         .onTapGesture(perform: aoTocarNaBola)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(falhou ? "" : "Abrindo suas conversas")
+        .accessibilityLabel(falhou ? "" : "Abrindo suas conversas".localized)
         .accessibilityHidden(falhou || caindo)
     }
+
+    #if os(macOS)
+    private static let ondeEstao: LocalizedStringKey = "Elas continuam guardadas neste Mac."
+    #else
+    private static let ondeEstao: LocalizedStringKey = "Elas continuam guardadas neste aparelho."
+    #endif
 
     private static let instanteDoPouso: TimeInterval = 0.47
 
@@ -159,23 +171,23 @@ struct TelaDeAberturaIOS: View {
 
     @ViewBuilder
     private func legenda(em tamanho: CGSize, centro: CGPoint) -> some View {
-        let abaixo = centro.y + Self.diametro / 2 + OmuIOSTema.Espaco.amplo
+        let abaixo = centro.y + Self.diametro / 2 + OmuTema.Espaco.amplo
         if falhou {
-            VStack(spacing: OmuIOSTema.Espaco.pagina) {
-                VStack(spacing: OmuIOSTema.Espaco.curto) {
+            VStack(spacing: OmuTema.Espaco.pagina) {
+                VStack(spacing: OmuTema.Espaco.curto) {
                     Text("Não foi possível abrir suas conversas")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(OmuIOSTema.texto)
+                        .font(OmuTema.Tipo.secao)
+                        .foregroundStyle(OmuTema.texto)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Elas continuam guardadas neste aparelho.")
-                        .font(.subheadline)
-                        .foregroundStyle(OmuIOSTema.textoSecundario)
+                    Text(Self.ondeEstao)
+                        .font(OmuTema.Tipo.apoio)
+                        .foregroundStyle(OmuTema.textoSecundario)
                 }
                 Button("Tentar de novo", action: aoTentarDeNovo).buttonStyle(.omuPrincipal)
                 if gravando { Button("Voltar para a gravação", action: aoTocarNaBola).buttonStyle(.omuSecundario) }
             }
             .multilineTextAlignment(.center)
-            .padding(.horizontal, OmuIOSTema.Espaco.amplo)
+            .padding(.horizontal, OmuTema.Espaco.amplo)
             .frame(width: min(tamanho.width, 460))
             .fixedSize(horizontal: false, vertical: true)
             .modifier(AbaixoDaBola(topo: abaixo, x: centro.x))
@@ -185,10 +197,10 @@ struct TelaDeAberturaIOS: View {
             // não cabe tudo: ele para antes da borda.
             let depoisDasOndas = centro.y + Self.diametro / 2 * OndasDeVoz.alcance
             Text("Abrindo suas conversas…")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(OmuIOSTema.textoSecundario)
+                .font(OmuTema.Tipo.apoio.weight(.medium))
+                .foregroundStyle(OmuTema.textoSecundario)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, OmuIOSTema.Espaco.amplo)
+                .padding(.horizontal, OmuTema.Espaco.amplo)
                 .frame(width: tamanho.width)
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(AbaixoDaBola(
@@ -207,7 +219,7 @@ struct TelaDeAberturaIOS: View {
         case .abrindo:
             try? await Task.sleep(for: Self.paciencia)
             guard !Task.isCancelled else { return }
-            withAnimation(OmuIOSTema.Movimento.padrao) { demorando = true }
+            withAnimation(OmuTema.Movimento.padrao) { demorando = true }
         case .falhou:
             break
         case .pronta:
@@ -286,7 +298,7 @@ private struct OndasDeVoz: View {
                     x: centro.x - raio, y: centro.y - raio, width: raio * 2, height: raio * 2
                 ))
                 contexto.stroke(
-                    circulo, with: .color(OmuIOSTema.gravar.opacity(0.34 * pow(1 - vida, 1.6))),
+                    circulo, with: .color(OmuTema.gravar.opacity(0.34 * pow(1 - vida, 1.6))),
                     lineWidth: 2.5 * (1 - vida) + 0.5
                 )
             }

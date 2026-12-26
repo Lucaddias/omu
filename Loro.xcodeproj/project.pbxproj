@@ -144,6 +144,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		E10800000000000000000010 /* Comum */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Comum;
+			sourceTree = "<group>";
+		};
 		E10500000000000000000010 /* OmuIOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -268,6 +273,7 @@
 			isa = PBXGroup;
 			children = (
 				PA00000000000000000003 /* Papagaio */,
+				E10800000000000000000010 /* Comum */,
 				E10500000000000000000010 /* OmuIOS */,
 				E10700000000000000000010 /* OmuIOSTests */,
 				E10700000000000000000020 /* OmuIOSUITests */,
@@ -348,6 +354,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				E10800000000000000000010 /* Comum */,
 				E10500000000000000000010 /* OmuIOS */,
 			);
 			name = OmuIOS;
@@ -374,6 +381,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				E10800000000000000000010 /* Comum */,
 				PA00000000000000000003 /* Papagaio */,
 			);
 			name = Loro;

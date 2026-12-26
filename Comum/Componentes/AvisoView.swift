@@ -2,8 +2,8 @@ import SwiftUI
 
 /// O aviso em exibição: o que aconteceu e, quando dá, o botão que desfaz ou
 /// resolve.
-struct AvisoIOSView: View {
-    let avisos: AvisosIOS
+struct AvisoView: View {
+    let avisos: Avisos
     /// De onde ele entra e para onde a pessoa o arrasta.
     var borda: VerticalEdge = .bottom
     @Environment(\.dynamicTypeSize) private var texto
@@ -13,16 +13,16 @@ struct AvisoIOSView: View {
         Group {
             if let aviso = avisos.atual {
                 conteudo(aviso)
-                    .padding(.leading, OmuIOSTema.Espaco.largo)
-                    .padding(.trailing, temBotao(aviso) ? OmuIOSTema.Espaco.minimo : OmuIOSTema.Espaco.largo)
-                    .padding(.vertical, temBotao(aviso) ? OmuIOSTema.Espaco.minimo : OmuIOSTema.Espaco.medio)
+                    .padding(.leading, OmuTema.Espaco.largo)
+                    .padding(.trailing, temBotao(aviso) ? OmuTema.Espaco.minimo : OmuTema.Espaco.largo)
+                    .padding(.vertical, temBotao(aviso) ? OmuTema.Espaco.minimo : OmuTema.Espaco.medio)
                     .frame(maxWidth: 480)
                     .background(
-                        OmuIOSTema.superficie,
-                        in: RoundedRectangle(cornerRadius: OmuIOSTema.Raio.cartao, style: .continuous)
+                        OmuTema.superficie,
+                        in: RoundedRectangle(cornerRadius: OmuTema.Raio.cartao, style: .continuous)
                     )
                     .shadow(color: .black.opacity(0.16), radius: 16, y: 4)
-                    .padding(.horizontal, OmuIOSTema.Espaco.largo)
+                    .padding(.horizontal, OmuTema.Espaco.largo)
                     .gesture(DragGesture(minimumDistance: 12).onEnded { gesto in
                         let paraFora = borda == .bottom ? gesto.translation.height : -gesto.translation.height
                         if paraFora > 0 { avisos.dispensar() }
@@ -36,23 +36,23 @@ struct AvisoIOSView: View {
                     .id(aviso.id)
             }
         }
-        .animation(OmuIOSTema.Movimento.padrao, value: avisos.atual?.id)
+        .animation(OmuTema.Movimento.padrao, value: avisos.atual?.id)
     }
 
-    private func temBotao(_ aviso: AvisosIOS.Aviso) -> Bool {
+    private func temBotao(_ aviso: Avisos.Aviso) -> Bool {
         aviso.acao != nil || aviso.tom == .erro
     }
 
-    private func conteudo(_ aviso: AvisosIOS.Aviso) -> some View {
+    private func conteudo(_ aviso: Avisos.Aviso) -> some View {
         let empilhar = texto.isAccessibilitySize
         let disposicao = empilhar
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(spacing: OmuIOSTema.Espaco.medio))
+            : AnyLayout(HStackLayout(spacing: OmuTema.Espaco.medio))
         return disposicao {
             Label {
                 Text(aviso.texto)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(OmuIOSTema.texto)
+                    .font(OmuTema.Tipo.apoio.weight(.medium))
+                    .foregroundStyle(OmuTema.texto)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(aviso.falado)
             } icon: {
@@ -60,26 +60,29 @@ struct AvisoIOSView: View {
                     .foregroundStyle(cor(aviso.tom))
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, temBotao(aviso) ? OmuIOSTema.Espaco.curto : 0)
+            .padding(.vertical, temBotao(aviso) ? OmuTema.Espaco.curto : 0)
             if temBotao(aviso) {
                 if !empilhar { Spacer(minLength: 0) }
                 Button(aviso.acao?.titulo ?? "OK") {
                     if aviso.acao == nil { avisos.dispensar() } else { avisos.executarAcao() }
                 }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(OmuIOSTema.destaqueEscuro)
-                .padding(.horizontal, OmuIOSTema.Espaco.medio)
-                .frame(minHeight: OmuIOSTema.alvoDeToque)
+                .font(OmuTema.Tipo.apoio.weight(.bold))
+                .foregroundStyle(OmuTema.destaqueEscuro)
+                .padding(.horizontal, OmuTema.Espaco.medio)
+                .frame(minHeight: OmuTema.alvoDeToque)
                 .contentShape(Rectangle())
+                #if os(macOS)
+                .buttonStyle(.plain)
+                #endif
             }
         }
     }
 
-    private func cor(_ tom: AvisosIOS.Tom) -> Color {
+    private func cor(_ tom: Avisos.Tom) -> Color {
         switch tom {
-        case .neutro: OmuIOSTema.textoSecundario
-        case .sucesso: OmuIOSTema.sucesso
-        case .erro: OmuIOSTema.perigo
+        case .neutro: OmuTema.textoSecundario
+        case .sucesso: OmuTema.sucesso
+        case .erro: OmuTema.perigo
         }
     }
 }
@@ -88,28 +91,28 @@ extension View {
     /// Folhas e telas cheias cobrem o rodapé da raiz: sem isto, o aviso sai
     /// atrás delas, onde ninguém vê. Nelas ele vem do alto, porque embaixo
     /// ficam os botões: "Esvaziar lixeira", "Concluir".
-    func comAvisos(_ avisos: AvisosIOS) -> some View {
+    func comAvisos(_ avisos: Avisos) -> some View {
         overlay(alignment: .top) {
-            AvisoIOSView(avisos: avisos, borda: .top).padding(.top, 60)
+            AvisoView(avisos: avisos, borda: .top).padding(.top, 60)
         }
     }
 }
 
 /// O que o app está fazendo por baixo: transcrevendo, baixando.
-struct PilulaDeAtividadeIOS: View {
+struct PilulaDeAtividade: View {
     let texto: String
 
     var body: some View {
-        HStack(spacing: OmuIOSTema.Espaco.curto) {
+        HStack(spacing: OmuTema.Espaco.curto) {
             ProgressView().controlSize(.small)
             Text(texto)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(OmuIOSTema.texto)
+                .font(OmuTema.Tipo.nota.weight(.semibold))
+                .foregroundStyle(OmuTema.texto)
                 .lineLimit(1)
                 .contentTransition(.opacity)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, OmuIOSTema.Espaco.curto)
+        .padding(.vertical, OmuTema.Espaco.curto)
         .glassEffect(.regular, in: Capsule())
         .accessibilityElement(children: .combine)
     }

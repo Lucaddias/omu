@@ -345,7 +345,7 @@ private struct MostruarioDoPapagaio: View {
             }
         }
         .padding(20)
-        .background(OmuIOSTema.fundo)
+        .background(OmuTema.fundo)
     }
 }
 

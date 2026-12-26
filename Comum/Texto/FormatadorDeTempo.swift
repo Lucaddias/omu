@@ -1,7 +1,7 @@
 import Foundation
 
 /// Tempo escrito para gente ler, ver correr ou ouvir pelo VoiceOver.
-enum FormatadorDeTempoIOS {
+enum FormatadorDeTempo {
     private static func partes(_ segundos: TimeInterval) -> (horas: Int, minutos: Int, segundos: Int) {
         // `Int(.nan)` e `Int(.infinity)` encerram o processo.
         let total = segundos.isFinite ? Int(min(max(0, segundos), 359_999)) : 0
@@ -28,15 +28,15 @@ enum FormatadorDeTempoIOS {
     static func falado(_ segundos: TimeInterval) -> String {
         let (h, m, s) = partes(segundos)
         var partes: [String] = []
-        if h > 0 { partes.append(h == 1 ? "1 hora" : "\(h) horas") }
-        if m > 0 { partes.append(m == 1 ? "1 minuto" : "\(m) minutos") }
-        if s > 0 || partes.isEmpty { partes.append(s == 1 ? "1 segundo" : "\(s) segundos") }
+        if h > 0 { partes.append(h == 1 ? "1 hora".localized : "%d horas".localized(h)) }
+        if m > 0 { partes.append(m == 1 ? "1 minuto".localized : "%d minutos".localized(m)) }
+        if s > 0 || partes.isEmpty { partes.append(s == 1 ? "1 segundo".localized : "%d segundos".localized(s)) }
         return partes.formatted(.list(type: .and).locale(locale))
     }
 
-    /// "14:20".
-    static func hora(_ data: Date) -> String {
-        data.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale))
+    /// "14:20" em português; "2:20 PM" em inglês dos EUA.
+    static func hora(_ data: Date, locale: Locale = Self.locale) -> String {
+        data.formatted(.dateTime.hour().minute().locale(locale))
     }
 
     /// "Hoje, 14:20", "Ontem, 9:05", "Terça, 15 de dezembro, 14:20",
@@ -46,9 +46,9 @@ enum FormatadorDeTempoIOS {
     }
 
     static func dia(_ data: Date, agora: Date = .now, calendario: Calendar = .current) -> String {
-        if calendario.isDate(data, inSameDayAs: agora) { return "Hoje" }
+        if calendario.isDate(data, inSameDayAs: agora) { return "Hoje".localized }
         if let ontem = calendario.date(byAdding: .day, value: -1, to: agora),
-           calendario.isDate(data, inSameDayAs: ontem) { return "Ontem" }
+           calendario.isDate(data, inSameDayAs: ontem) { return "Ontem".localized }
         let mesmoAno = calendario.isDate(data, equalTo: agora, toGranularity: .year)
         let texto = mesmoAno
             ? data.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).locale(locale))
@@ -56,6 +56,10 @@ enum FormatadorDeTempoIOS {
         return texto.prefix(1).uppercased(with: locale) + texto.dropFirst()
     }
 
-    /// O app ainda só existe em português; o formato acompanha o texto.
-    private static let locale = Locale(identifier: "pt_BR")
+    /// O formato acompanha o idioma do texto. O app do iPhone ainda só existe em português.
+    #if os(macOS)
+    static var locale: Locale { LocalizacaoDoApp.localeAtual }
+    #else
+    static let locale = Locale(identifier: "pt_BR")
+    #endif
 }
